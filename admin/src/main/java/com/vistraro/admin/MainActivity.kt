@@ -175,7 +175,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
       }
       "Appointments"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
        item{Text("Appointments",fontSize=22.sp,fontWeight=FontWeight.Bold,color=INK)}
-       items(appointments){a->val o=a.asJsonObject;Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(12.dp)){Text(o.str("booking_code")+" · "+label(o.str("status")),fontWeight=FontWeight.Bold,color=INK);Text(o.str("patient_name_snapshot")+" · "+o.str("patient_phone_snapshot"),color=MUTED,fontSize=11.sp);Text("Consultation ₹"+(o.get("consultation_fee_paise")?.asInt?:0)/100.0+" + Platform ₹"+(o.get("booking_fee_paise")?.asInt?:0)/100.0,color=TEAL,fontSize=11.sp)}}}
+       items(appointments.toList()){a->val o=a.asJsonObject;Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(12.dp)){Text(o.str("booking_code")+" · "+label(o.str("status")),fontWeight=FontWeight.Bold,color=INK);Text(o.str("patient_name_snapshot")+" · "+o.str("patient_phone_snapshot"),color=MUTED,fontSize=11.sp);Text("Consultation ₹"+(o.get("consultation_fee_paise")?.asInt?:0)/100.0+" + Platform ₹"+(o.get("booking_fee_paise")?.asInt?:0)/100.0,color=TEAL,fontSize=11.sp)}}}
       }
       "Settings"->Column(Modifier.weight(1f).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
        Text("Platform booking fee",fontSize=22.sp,fontWeight=FontWeight.Bold,color=INK)
@@ -206,11 +206,11 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
     item{Text(d.str("full_name")+" · "+d.str("status"),color=TEAL,fontWeight=FontWeight.Bold)}
     listOf("phone","email","date_of_birth","gender","specialty","registration_number","qualification","experience_years","bio","clinic_address","city","state","consultation_fee_paise","rejection_reason").forEach{k->item{val v=d.get(k);if(v!=null&&!v.isJsonNull)Text(label(k)+": "+if(k=="consultation_fee_paise")"₹"+v.asInt/100.0 else v.asString,color=INK,fontSize=12.sp)}} 
     item{Text("CLINICS",color=TEAL,fontWeight=FontWeight.Bold)}
-    items(detail.clinics){c->val o=c.asJsonObject;Text(o.str("name")+" · "+o.str("address")+" · "+o.str("city"),color=INK,fontSize=12.sp)}
+    items(detail.clinics.toList()){c->val o=c.asJsonObject;Text(o.str("name")+" · "+o.str("address")+" · "+o.str("city"),color=INK,fontSize=12.sp)}
     item{Text("VERIFICATION DOCUMENTS",color=TEAL,fontWeight=FontWeight.Bold)}
-    items(detail.documents){doc->Column{Text(label(doc.type)+": "+doc.name,color=INK,fontSize=12.sp);if(doc.url!=null)TextButton(onClick={onOpen(doc.url)}){Text("OPEN DOCUMENT") } else Text("Document link unavailable",color=MUTED,fontSize=10.sp)}}
+    items(detail.documents){doc->Column{Text(label(doc.type)+": "+doc.name,color=INK,fontSize=12.sp);doc.url?.let{url->TextButton(onClick={onOpen(url)}){Text("OPEN DOCUMENT")}}?:Text("Document link unavailable",color=MUTED,fontSize=10.sp)}}
     item{Text("WEEKLY SCHEDULE",color=TEAL,fontWeight=FontWeight.Bold)}
-    items(detail.schedules){s->val o=s.asJsonObject;Text("Day "+o.get("weekday").asInt+": "+o.str("start_time")+" – "+o.str("end_time"),color=INK,fontSize=11.sp)}
+    items(detail.schedules.toList()){s->val o=s.asJsonObject;Text("Day "+o.get("weekday").asInt+": "+o.str("start_time")+" – "+o.str("end_time"),color=INK,fontSize=11.sp)}
    }
   }
  },confirmButton={Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){TextButton(enabled=!busy,onClick={onStatus(d.str("id"),"verified")}){Text("APPROVE")};TextButton(enabled=!busy,onClick={onStatus(d.str("id"),"rejected")}){Text("REJECT")};TextButton(enabled=!busy,onClick={onStatus(d.str("id"),"suspended")}){Text("SUSPEND")}}},dismissButton={TextButton(onClick=onClose){Text("CLOSE")}})
