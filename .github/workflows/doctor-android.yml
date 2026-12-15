@@ -3,6 +3,9 @@ on:
   push:
     branches: [doctor-app]
   workflow_dispatch:
+concurrency:
+  group: vistraro-doctor-android-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
