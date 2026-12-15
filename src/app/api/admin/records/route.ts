@@ -18,7 +18,10 @@ export async function GET(request: NextRequest) {
   const limit = Math.min(Math.max(Number(request.nextUrl.searchParams.get("limit") ?? 100), 1), 200);
   const query = request.nextUrl.searchParams.get("q")?.trim() ?? "";
   const table = type === "activity" ? "admin_audit_logs" : type;
-  let builder = context.supabase.from(table).select(tables[type]).order("created_at", { ascending: false }).limit(limit);
+  // The selected columns and table are validated against the allowlist above.
+  // Supabase generated union types become excessively complex for this dynamic query.
+  const db = context.supabase as any;
+  let builder: any = db.from(table).select(tables[type]).order("created_at", { ascending: false }).limit(limit);
 
   if (query) {
     const searchable: Partial<Record<keyof typeof tables, string>> = {
