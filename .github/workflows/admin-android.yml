@@ -1,0 +1,32 @@
+name: Vistraro Super Admin Android APK
+on:
+  push:
+    branches: [doctor-app]
+    paths:
+      - 'admin/**'
+      - 'settings.gradle.kts'
+      - 'build.gradle.kts'
+      - '.github/workflows/admin-android.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build Super Admin debug APK
+        run: gradle --no-daemon :admin:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vistraro-super-admin-debug-apk
+          path: admin/build/outputs/apk/debug/admin-debug.apk
+          if-no-files-found: error
+          retention-days: 7
