@@ -6,7 +6,13 @@ on:
       - '.github/workflows/export-source.yml'
       - 'HOSTINGER-DEPLOYMENT.md'
       - 'supabase/functions/**'
-      - 'tsconfig.json'\n      - 'src/**'\n      - 'supabase/migrations/**'\n      - 'middleware.ts'\n      - 'next.config.ts'\n      - 'package.json'\n      - 'package-lock.json'
+      - 'tsconfig.json'
+      - 'src/**'
+      - 'supabase/migrations/**'
+      - 'middleware.ts'
+      - 'next.config.ts'
+      - 'package.json'
+      - 'package-lock.json'
 jobs:
   export:
     runs-on: ubuntu-latest
