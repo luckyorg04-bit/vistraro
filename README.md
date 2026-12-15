@@ -13,6 +13,7 @@ Apply in order:
 1. `supabase/migrations/202612150000_core_schema.sql`
 2. `supabase/migrations/202612150001_admin_core.sql`
 3. `supabase/migrations/202612150002_first_admin_bootstrap.sql`
+4. `supabase/migrations/202612150003_lock_admin_allowlist.sql`
 
 They create the doctors, patients, clinics, appointments, payments, admin allowlist and audit tables; indexes; updated-at and audit triggers; RLS policies; and a one-time first-owner bootstrap.
 
