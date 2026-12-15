@@ -116,14 +116,14 @@ private class Api(private val ctx:Context){
   if(c !in 200..299)throw Exception(msg(raw,"Appointment fetch failed"))
   return JsonParser.parseString(raw).asJsonArray.map{it.asJsonObject}
  }
- suspend fun syncQueue(clinic:String,doctor:String):Pair<Int,Int>{
+ suspend fun syncQueue(clinic:String,doctor:String):Triple<Int,Int,Boolean>{
   val rows=appointments(doctor);val last=rows.mapNotNull{it.get("token_number")?.takeIf{v->!v.isJsonNull}?.asInt}.maxOrNull()?:0
   val(c,raw)=req("rest/v1/clinic_token_state?on_conflict=clinic_id","POST",JsonObject().apply{addProperty("clinic_id",clinic);addProperty("doctor_id",doctor);addProperty("last_token",last)}.toString(),mapOf("Prefer" to "resolution=merge-duplicates,return=representation"))
   if(c !in 200..299)throw Exception(msg(raw,"Queue sync failed"))
-  val(q,qr)=req("rest/v1/clinic_token_state?select=current_token,last_token&clinic_id=eq."+clinic+"&limit=1")
+  val(q,qr)=req("rest/v1/clinic_token_state?select=current_token,last_token,is_accepting&clinic_id=eq."+clinic+"&limit=1")
   if(q !in 200..299)throw Exception(msg(qr,"Queue state unavailable"))
-  val a=JsonParser.parseString(qr).asJsonArray;if(a.size()==0)return 0 to last
-  val o=a[0].asJsonObject;return o.get("current_token").asInt to o.get("last_token").asInt
+  val a=JsonParser.parseString(qr).asJsonArray;if(a.size()==0)return Triple(0,last,true)
+  val o=a[0].asJsonObject;return Triple(o.get("current_token").asInt,o.get("last_token").asInt,o.get("is_accepting")?.asBoolean?:true)
  }
  suspend fun next(clinic:String):Int{val(c,raw)=req("rest/v1/rpc/advance_clinic_token","POST",JsonObject().apply{addProperty("p_clinic_id",clinic)}.toString());if(c !in 200..299)throw Exception(msg(raw,"Next patient failed"));return JsonParser.parseString(raw).asInt}
  suspend fun toggle(clinic:String,enabled:Boolean){val(c,raw)=req("rest/v1/clinic_token_state?clinic_id=eq."+clinic,"PATCH",JsonObject().apply{addProperty("is_accepting",enabled)}.toString());if(c !in 200..299)throw Exception(msg(raw,"Queue setting failed"))}
@@ -139,12 +139,12 @@ private class Api(private val ctx:Context){
  val fields=remember{mutableStateMapOf<String,String>().apply{putAll(mapOf("name" to "","email" to "","phone" to "","dob" to "","gender" to "","specialty" to "","reg" to "","qualification" to "","experience" to "","bio" to "","clinic" to "","address" to "","city" to "","state" to "","postal" to "","fee" to "0","booking" to "5","opening" to "09:00:00","closing" to "18:00:00","slot" to "15"))}}
  var docs by remember{mutableStateOf(listOf<Doc>())};var docType by remember{mutableStateOf("medical_registration")}
  fun task(block:suspend()->Unit){scope.launch{busy=true;error="";note="";try{block()}catch(t:Throwable){error=t.message?:"Request failed"}finally{busy=false}}}
- fun refresh(){task{profile=api.profile();if(profile!=null){clinics=api.clinics(profile!!.id);appointments=api.appointments(profile!!.id);if(clinicId.isBlank())clinicId=clinics.firstOrNull()?.id?:"";if(clinicId.isNotBlank()){val q=api.syncQueue(clinicId,profile!!.id);current=q.first;last=q.second}}}}
+ fun refresh(){task{profile=api.profile();if(profile!=null){clinics=api.clinics(profile!!.id);appointments=api.appointments(profile!!.id);if(clinicId.isBlank())clinicId=clinics.firstOrNull()?.id?:"";if(clinicId.isNotBlank()){val q=api.syncQueue(clinicId,profile!!.id);current=q.first;last=q.second;accepting=q.third}}}}
  LaunchedEffect(logged){if(logged)refresh()}
- LaunchedEffect(logged,clinicId,profile?.id){if(logged&&profile!=null&&clinicId.isNotBlank()){while(true){try{val q=api.syncQueue(clinicId,profile!!.id);current=q.first;last=q.second;appointments=api.appointments(profile!!.id)}catch(_:Throwable){};delay(5000)}}}
+ LaunchedEffect(logged,clinicId,profile?.id){if(logged&&profile!=null&&clinicId.isNotBlank()){while(true){try{val q=api.syncQueue(clinicId,profile!!.id);current=q.first;last=q.second;accepting=q.third;appointments=api.appointments(profile!!.id)}catch(_:Throwable){};delay(5000)}}}
  MaterialTheme(colorScheme=darkColorScheme(primary=MINT,secondary=BLUE,background=BG,surface=PANEL,onSurface=WHITE)){
   Surface(Modifier.fillMaxSize(),color=BG){
-   if(!logged)Auth(phone,otp,otpSent,busy,error,{phone=it},{otp=it},{otpSent=true;otp=""}){if(otp=="123456")task{api.authAnonymous();fields["phone"]=phone;logged=true}else error="Incorrect OTP. Use 123456 in demo mode."}
+   if(!logged)Auth(phone,otp,otpSent,busy,error,{phone=it},{otp=it},{otpSent=true;otp=""},{otpSent=false;otp=""}){if(otp=="123456")task{api.authAnonymous();fields["phone"]=phone;logged=true}else error="Incorrect OTP. Use 123456 in demo mode."}
    else if(profile==null&&!busy)Registration(fields,docs,docType,busy,error,{docType=it},{docs=it}){task{api.register(fields.toMap(),docs);profile=api.profile();note="Application submitted for Super Admin review."}}
    else if(profile==null)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=MINT)}
    else if(profile!!.status !in listOf("active","verified"))Pending(profile!!,busy,error,{refresh()},{api.logout();logged=false;profile=null})
@@ -152,7 +152,7 @@ private class Api(private val ctx:Context){
   }
  }
 }
-@Composable private fun Auth(phone:String,otp:String,otpSent:Boolean,busy:Boolean,error:String,onPhone:(String)->Unit,onOtp:(String)->Unit,onSend:()->Unit,onVerify:()->Unit){
+@Composable private fun Auth(phone:String,otp:String,otpSent:Boolean,busy:Boolean,error:String,onPhone:(String)->Unit,onOtp:(String)->Unit,onSend:()->Unit,onBack:()->Unit,onVerify:()->Unit){
  Column(Modifier.fillMaxSize().padding(horizontal=24.dp),verticalArrangement=Arrangement.Center){
   Text("VISTRARO",color=MINT,fontSize=32.sp,fontWeight=FontWeight.Black,letterSpacing=3.sp)
   Text("DOCTOR APP",color=BLUE,fontSize=12.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
@@ -168,7 +168,7 @@ private class Api(private val ctx:Context){
      OutlinedTextField(otp,onOtp,label={Text("6-digit OTP")},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("123456")})
      Text("Demo mode: use OTP 123456. No SMS is sent.",color=MINT,fontSize=12.sp)
      Button(onClick=onVerify,enabled=!busy&&otp.length==6,modifier=Modifier.fillMaxWidth().height(52.dp)){Text(if(busy)"PLEASE WAIT" else "VERIFY & CONTINUE")}
-     TextButton(onClick=onSend){Text("Change mobile number",color=BLUE)}
+     TextButton(onClick=onBack){Text("Change mobile number",color=BLUE)}
     }
     if(error.isNotBlank())Text(error,color=Color(0xFFFF8795),fontSize=12.sp)
    }
