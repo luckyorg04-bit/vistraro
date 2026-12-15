@@ -1,7 +1,7 @@
 # Vistraro Web + QR Booking — Hostinger Deployment
 
 ## What is included
-- Admin web application (Next.js 15 / React 19).
+- Admin web application (Next.js 15 / React 19), served at `/admin` with secure login at `/admin/login`.
 - Public patient booking page: `/book/{clinic-qr-slug}`.
 - Cashfree payment return/status page: `/booking/status`.
 - Supabase migrations and environment template.
@@ -33,7 +33,7 @@ The default Vistraro platform booking fee is ₹5 per new patient booking. It is
 
 ## QR booking flow
 1. The doctor Android app generates a URL in this format:
-   `https://pleasant-forestgreen-toad-77.hostingersite.com/book/{clinic-qr-slug}`
+   `https://YOUR_DOMAIN/book/{clinic-qr-slug}`
 2. The web route loads the clinic through the public Supabase RPCs `get_public_clinic(p_slug)` and `get_public_queue(p_slug)`.
 3. The patient enters their name, mobile number, appointment date/time and optional note.
 4. The app requests a Cashfree order from the `cashfree-create-order` Edge Function.
@@ -46,11 +46,13 @@ The ZIP contains the deployed function source under `supabase/functions/`:
 - `cashfree-webhook`
 - `booking-status`
 
-These are already deployed and active in the connected Supabase project. Do not redeploy them just to fix a Hostinger 404. If setting up a new Supabase project, deploy each with `supabase functions deploy <function-name> --no-verify-jwt` after setting server-side secrets. Required Supabase Edge Function secrets: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `CASHFREE_ENV` (`SANDBOX` or `PRODUCTION`), and `PUBLIC_APP_URL=https://pleasant-forestgreen-toad-77.hostingersite.com`. `CASHFREE_API_VERSION` defaults to `2025-01-01`. `CASHFREE_WEBHOOK_SECRET` is optional; if set, it must equal the Cashfree client secret used to sign webhooks. Keep all secret keys in Supabase only. Never put service-role or Cashfree secret keys in Hostinger, the web ZIP, Android APKs, or any `NEXT_PUBLIC_*` variable. Configure Cashfree to send payment webhooks to the `cashfree-webhook` function URL.
+These are already deployed and active in the connected Supabase project. Do not redeploy them just to fix a Hostinger 404. If setting up a new Supabase project, deploy each with `supabase functions deploy <function-name> --no-verify-jwt` after setting server-side secrets. Required Supabase Edge Function secrets: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `CASHFREE_ENV` (`SANDBOX` or `PRODUCTION`), and `PUBLIC_APP_URL=https://YOUR_DOMAIN`. `CASHFREE_API_VERSION` defaults to `2025-01-01`. `CASHFREE_WEBHOOK_SECRET` is optional; if set, it must equal the Cashfree client secret used to sign webhooks. Keep all secret keys in Supabase only. Never put service-role or Cashfree secret keys in Hostinger, the web ZIP, Android APKs, or any `NEXT_PUBLIC_*` variable. Configure Cashfree to send payment webhooks to the `cashfree-webhook` function URL.
 
 The QR slug is a clinic identifier, not a patient or appointment identifier. Do not put patient data in the QR URL.
 
 ## 404 troubleshooting
+Admin dashboard: `/admin` (unauthenticated users are sent to `/admin/login`). Patient booking: `/book/<slug>`.
+
 If the home page works but `/book/<slug>` returns the Hostinger 404 page:
 - Confirm the deployed branch contains `src/app/book/[slug]/page.tsx`.
 - Confirm Hostinger is running the latest successful deployment from the intended branch.
