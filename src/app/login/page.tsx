@@ -2,14 +2,15 @@
 import { FormEvent, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { ShieldCheck } from "lucide-react";
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "@/lib/supabase-config";
 
 export default function LoginPage() {
  const [email,setEmail]=useState(""); const [password,setPassword]=useState("");
  const [error,setError]=useState(""); const [busy,setBusy]=useState(false);
  async function submit(e:FormEvent) {
   e.preventDefault(); setError(""); setBusy(true);
-  const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY??process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const url=SUPABASE_URL;
+  const key=SUPABASE_PUBLISHABLE_KEY;
   if(!url||!key){setError("Supabase is not configured. Add the project URL and publishable key to the deployment environment.");setBusy(false);return;}
   const supabase=createBrowserClient(url,key);
   const {error:authError}=await supabase.auth.signInWithPassword({email,password});
