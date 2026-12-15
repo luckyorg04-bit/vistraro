@@ -66,9 +66,10 @@ private class Api(private val ctx:Context){
  private val prefs=ctx.getSharedPreferences("doctor_auth",Context.MODE_PRIVATE)
  private val http=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).build()
  private val base=BuildConfig.SUPABASE_URL.trimEnd('/'); private val key=BuildConfig.SUPABASE_PUBLISHABLE_KEY
- private var access:String?=null; private var uid:String?=null
- fun restore():Boolean{access=prefs.getString("access",null);uid=prefs.getString("uid",null);return access!=null&&uid!=null}
- fun logout(){access=null;uid=null;prefs.edit().clear().apply()}
+ private var access:String?=null; private var uid:String?=null; private var demoMode=false
+ fun isDemo():Boolean=demoMode
+ fun restore():Boolean{demoMode=prefs.getBoolean("demo_mode",false);if(demoMode){access="DEMO";uid="demo-doctor";return true};access=prefs.getString("access",null);uid=prefs.getString("uid",null);return access!=null&&uid!=null}
+ fun logout(){access=null;uid=null;demoMode=false;prefs.edit().clear().apply()}
  private suspend fun req(path:String,method:String="GET",body:String?=null,extra:Map<String,String> = emptyMap(),mime:String="application/json"):Pair<Int,String> = withContext(Dispatchers.IO){
   val b=Request.Builder().url(base+"/"+path).header("apikey",key).header("Accept","application/json")
   access?.let{b.header("Authorization","Bearer "+it)};extra.forEach{(k,v)->b.header(k,v)}
@@ -80,25 +81,18 @@ private class Api(private val ctx:Context){
  suspend fun sendOtp(phone:String){
   val digits=phone.filter{it.isDigit()}
   val mobile=when{digits.length==12&&digits.startsWith("91")->digits.drop(2);digits.length==11&&digits.startsWith("0")->digits.drop(1);else->digits}
-  if(mobile.length!=10||mobile.firstOrNull() !in '6'..'9')throw Exception("Enter a valid Indian mobile number (10 digits).")
-  val payload=JsonObject().apply{addProperty("phone","+91"+mobile);addProperty("create_user",true)}
-  val(c,raw)=req("auth/v1/otp","POST",payload.toString())
-  if(c !in 200..299)throw Exception(msg(raw,"OTP could not be sent. Check Supabase Phone Auth and SMS provider configuration."))
+  if(mobile!="9999999999")throw Exception("Temporary demo login only: use mobile number 9999999999.")
+  demoMode=true
  }
  suspend fun verifyOtp(phone:String,otp:String){
   val digits=phone.filter{it.isDigit()}
   val mobile=when{digits.length==12&&digits.startsWith("91")->digits.drop(2);digits.length==11&&digits.startsWith("0")->digits.drop(1);else->digits}
-  if(otp.length !in 4..8||!otp.all{it.isDigit()})throw Exception("Enter the valid SMS OTP.")
-  val payload=JsonObject().apply{addProperty("phone","+91"+mobile);addProperty("token",otp);addProperty("type","sms")}
-  val(c,raw)=req("auth/v1/verify","POST",payload.toString())
-  if(c !in 200..299)throw Exception(msg(raw,"OTP verification failed. Request a new OTP and try again."))
-  val o=JsonParser.parseString(raw).asJsonObject
-  val a=o.get("access_token")?.asString
-  val u=o.getAsJsonObject("user")?.get("id")?.asString
-  if(a==null||u==null)throw Exception("Supabase did not return a verified phone session.")
-  access=a;uid=u;prefs.edit().putString("access",a).putString("uid",u).apply()
+  if(!demoMode||mobile!="9999999999")throw Exception("Temporary demo login only: request OTP using 9999999999.")
+  if(otp!="123456")throw Exception("Incorrect demo OTP. Use 123456.")
+  access="DEMO";uid="demo-doctor";prefs.edit().clear().putBoolean("demo_mode",true).apply()
  }
  suspend fun profile():Profile?{
+  if(demoMode)return Profile("demo-doctor","Dr. Demo","active","General Physician","demo@vistraro.test","+919999999999","DEMO-REG-001","MBBS",5,"Raipur","Chhattisgarh")
   val(c,raw)=req("rest/v1/doctors?select=id,full_name,status,specialty,email,phone,registration_number,qualification,experience_years,city,state&auth_user_id=eq."+uid+"&limit=1")
   if(c !in 200..299)throw Exception(msg(raw,"Profile load failed"))
   val a=JsonParser.parseString(raw).asJsonArray;if(a.size()==0)return null
@@ -156,34 +150,39 @@ private class Api(private val ctx:Context){
   }
  }
  suspend fun clinics(id:String):List<Clinic>{
+  if(demoMode)return listOf(Clinic("demo-clinic","Vistraro Demo Clinic","demo-clinic","Demo Road","Raipur","+919999999999",30000,"09:00:00","18:00:00",15,true))
   val(c,raw)=req("rest/v1/clinics?select=id,name,qr_slug,address,city,phone,consultation_fee_paise,opening_time,closing_time,slot_minutes,booking_enabled&doctor_id=eq."+id+"&order=created_at.asc")
   if(c !in 200..299)throw Exception(msg(raw,"Clinic fetch failed"))
   return JsonParser.parseString(raw).asJsonArray.map{val o=it.asJsonObject;Clinic(o.get("id").asString,o.get("name").asString,o.get("qr_slug")?.asString?:"",o.get("address")?.asString?:"",o.get("city")?.asString?:"",o.get("phone")?.asString?:"",o.get("consultation_fee_paise")?.asInt?:0,o.get("opening_time")?.asString?:"09:00:00",o.get("closing_time")?.asString?:"18:00:00",o.get("slot_minutes")?.asInt?:15,o.get("booking_enabled")?.asBoolean?:true)}
  }
  suspend fun updateClinic(id:String,name:String,address:String,city:String,phone:String,feePaise:Int,opening:String,closing:String,slot:Int,enabled:Boolean){
+  if(demoMode)return
   val body=JsonObject().apply{addProperty("name",name);addProperty("address",address);addProperty("city",city);addProperty("phone",phone);addProperty("consultation_fee_paise",feePaise);addProperty("opening_time",opening);addProperty("closing_time",closing);addProperty("slot_minutes",slot);addProperty("booking_enabled",enabled)}
   val(c,raw)=req("rest/v1/clinics?id=eq."+id,"PATCH",body.toString(),mapOf("Prefer" to "return=representation"))
   if(c !in 200..299)throw Exception(msg(raw,"Clinic settings could not be saved"))
  }
  suspend fun bookingFeeRupees():Double{
+  if(demoMode)return 5.0
   val(c,raw)=req("rest/v1/rpc/get_public_booking_fee","POST","{}")
   if(c !in 200..299)throw Exception(msg(raw,"Platform fee unavailable"))
   return JsonParser.parseString(raw).asInt/100.0
  }
  suspend fun appointments(id:String):List<JsonObject>{
+  if(demoMode)return emptyList()
   val(c,raw)=req("rest/v1/appointments?select=id,booking_code,patient_id,token_number,status,starts_at,patient_name_snapshot,patient_phone_snapshot,consultation_fee_paise,booking_fee_paise,patients(full_name,phone)&doctor_id=eq."+id+"&order=token_number.asc&limit=200")
   if(c !in 200..299)throw Exception(msg(raw,"Appointment fetch failed"))
   return JsonParser.parseString(raw).asJsonArray.map{it.asJsonObject}
  }
  suspend fun syncQueue(clinic:String,doctor:String):Triple<Int,Int,Boolean>{
+  if(demoMode)return Triple(0,0,true)
   val(q,raw)=req("rest/v1/rpc/get_doctor_queue","POST",JsonObject().apply{addProperty("p_clinic_id",clinic)}.toString())
   if(q !in 200..299)throw Exception(msg(raw,"Queue state unavailable"))
   val a=JsonParser.parseString(raw).asJsonArray;if(a.size()==0)return Triple(0,0,true)
   val o=a[0].asJsonObject;return Triple(o.get("current_token").asInt,o.get("last_token").asInt,o.get("is_accepting")?.asBoolean?:true)
  }
- suspend fun next(clinic:String):Int{val(c,raw)=req("rest/v1/rpc/advance_clinic_token","POST",JsonObject().apply{addProperty("p_clinic_id",clinic)}.toString());if(c !in 200..299)throw Exception(msg(raw,"Next patient failed"));return JsonParser.parseString(raw).asInt}
- suspend fun toggle(clinic:String,enabled:Boolean){val(c,raw)=req("rest/v1/rpc/set_clinic_queue_accepting","POST",JsonObject().apply{addProperty("p_clinic_id",clinic);addProperty("p_accepting",enabled)}.toString());if(c !in 200..299)throw Exception(msg(raw,"Queue setting failed"))}
- suspend fun appointmentStatus(id:String,status:String){val(c,raw)=req("rest/v1/appointments?id=eq."+id,"PATCH",JsonObject().apply{addProperty("status",status)}.toString());if(c !in 200..299)throw Exception(msg(raw,"Appointment update failed"))}
+ suspend fun next(clinic:String):Int{if(demoMode)return 0;val(c,raw)=req("rest/v1/rpc/advance_clinic_token","POST",JsonObject().apply{addProperty("p_clinic_id",clinic)}.toString());if(c !in 200..299)throw Exception(msg(raw,"Next patient failed"));return JsonParser.parseString(raw).asInt}
+ suspend fun toggle(clinic:String,enabled:Boolean){if(demoMode)return;val(c,raw)=req("rest/v1/rpc/set_clinic_queue_accepting","POST",JsonObject().apply{addProperty("p_clinic_id",clinic);addProperty("p_accepting",enabled)}.toString());if(c !in 200..299)throw Exception(msg(raw,"Queue setting failed"))}
+ suspend fun appointmentStatus(id:String,status:String){if(demoMode)return;val(c,raw)=req("rest/v1/appointments?id=eq."+id,"PATCH",JsonObject().apply{addProperty("status",status)}.toString());if(c !in 200..299)throw Exception(msg(raw,"Appointment update failed"))}
 }
 
 @Composable private fun DoctorApp(ctx:Context){
@@ -200,7 +199,7 @@ private class Api(private val ctx:Context){
  LaunchedEffect(logged,clinicId,profile?.id){if(logged&&profile!=null&&clinicId.isNotBlank()){while(true){try{val q=api.syncQueue(clinicId,profile!!.id);current=q.first;last=q.second;accepting=q.third;appointments=api.appointments(profile!!.id)}catch(_:Throwable){};delay(5000)}}}
  MaterialTheme(colorScheme=lightColorScheme(primary=MINT,secondary=BLUE,background=BG,surface=PANEL,onSurface=WHITE,error=Color(0xFFB42318))){
   Surface(Modifier.fillMaxSize(),color=BG){
-    if(!logged) Auth(phone,otp,otpSent,busy,error,{ v -> phone=v },{ v -> otp=v },{ task { api.sendOtp(phone); otpSent=true; otp=""; note="OTP sent. Check your SMS inbox." } },{ otpSent=false; otp="" },{ task { api.verifyOtp(phone,otp); fields["phone"]=phone; logged=true; note="Mobile number verified." } })
+    if(!logged) Auth(phone,otp,otpSent,busy,error,{ v -> phone=v },{ v -> otp=v },{ task { api.sendOtp(phone); otpSent=true; otp=""; note=if(api.isDemo())"Demo OTP: 123456 (testing only)." else "OTP sent. Check your SMS inbox." } },{ otpSent=false; otp="" },{ task { api.verifyOtp(phone,otp); fields["phone"]=phone; logged=true; note="Mobile number verified." } })
    else if(profile==null&&!busy)Registration(fields,docs,docType,busy,error,{docType=it},{docs=it}){task{api.register(fields.toMap(),docs);profile=api.profile();note="Application submitted for Super Admin review."}}
    else if(profile==null)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=MINT)}
    else if(profile!!.status !in listOf("active","verified"))Pending(profile!!,busy,error,{refresh()},{api.logout();logged=false;profile=null})
