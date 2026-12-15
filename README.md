@@ -1,35 +1,35 @@
 # Vistraro Super Admin
 
-Responsive administrative console starter for the Vistraro appointment-booking platform.
-
-## Stack
-- Next.js 15 / React 19 / TypeScript
-- Supabase client foundation
-- Responsive admin dashboard UI
+Responsive owner-only administration console for the Vistraro appointment-booking platform.
 
 ## Current implementation
-- Dashboard overview
-- Doctors, patients and appointments pages
-- Clinics, QR management, payments, reports, notifications, support and settings module scaffolds
-- Initial database schema draft in `supabase-schema-draft.sql`
+- Next.js 15 / React 19 / TypeScript.
+- Supabase SSR authentication and server-side Super Admin allowlist checks.
+- Live dashboard endpoint for doctor, patient, appointment, pending doctor and paid-revenue totals.
+- Record browsing for doctors, patients, appointments, clinics, payments and audit logs.
+- Doctor approve/reject/suspend, patient activate/suspend/block and appointment status controls.
+- Database audit triggers for operational record changes.
+- RLS policies restrict platform-wide access to the allowlisted `super_admin`.
 
-## Run locally
-1. Install Node.js 20+
-2. Run `npm install`
-3. Copy `.env.example` to `.env.local` and configure Supabase URL and anon key
-4. Run `npm run dev`
+## Supabase setup
+A dedicated Vistraro Supabase project is required. Do not connect this app to unrelated projects.
 
-## Important security status
-This is an initial UI and schema foundation, not a production-ready admin system. Displayed metrics and records are sample data. Authentication, trusted Super Admin allowlisting, RLS policies, server-side authorization, audit logging, and payment integration must be implemented and tested before production use. Never expose a Supabase service-role key in client-side code.
+1. Configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in the hosting environment.
+2. Run `supabase-schema-draft.sql` in the Supabase SQL editor.
+3. Run `supabase-admin-security.sql`.
+4. Run `supabase/migrations/202612150001_admin_core.sql`.
+5. Create the owner login in Supabase Authentication (email/password).
+6. Insert that Auth user's UUID into the allowlist:
+   ```sql
+   insert into public.admin_users(user_id, role)
+   values ('YOUR_AUTH_USER_UUID', 'super_admin');
+   ```
+7. Sign in at `/login`.
 
-## Hosting
-Node 20+, build command `npm run build`, start command `npm run start`.
+The browser receives only the publishable/anon key. Never add a service-role key to `NEXT_PUBLIC_*` variables or commit secrets.
 
-## Super Admin access setup
-1. Create a Supabase project and configure `.env.local` (or hosting environment variables) using `.env.example`.
-2. In Supabase SQL Editor, run `supabase-schema-draft.sql`, then `supabase-admin-security.sql`.
-3. Create the owner account in Supabase Authentication (email/password).
-4. Copy that Auth user's UUID and run the commented INSERT in `supabase-admin-security.sql`, assigning role `super_admin`.
-5. Deploy with the same environment variables configured. The middleware checks the signed-in user and calls the database security-definer function before granting admin access.
-
-The login uses Supabase SSR cookie sessions. The admin allowlist is checked server-side by middleware; do not rely on client-side UI visibility for authorization.
+## Important
+- Dashboard metrics and tables now read from the live database APIs; empty tables correctly show no records.
+- Third-party services (payment gateway, WhatsApp/SMS, email provider) are intentionally deferred until the core admin and app are complete.
+- Apply the SQL files to a dedicated Vistraro project before expecting live records. No existing Supabase project has been repurposed.
+- Production deployment/build verification remains pending.
