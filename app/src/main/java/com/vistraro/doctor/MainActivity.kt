@@ -1,11 +1,14 @@
 package com.vistraro.doctor
 import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -22,6 +25,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -37,6 +42,10 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.UUID
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import java.util.concurrent.TimeUnit
 
 private val BG=Color(0xFFF5F8FC); private val PANEL=Color(0xFFFFFFFF); private val MINT=Color(0xFF087F8C); private val BLUE=Color(0xFF2463A6); private val WHITE=Color(0xFF172B3A); private val MUTED=Color(0xFF637587)
@@ -44,6 +53,7 @@ class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:
 private data class Profile(val id:String,val name:String,val status:String,val specialty:String)
 private data class Clinic(val id:String,val name:String,val qr:String)
 private data class Doc(val type:String,val uri:Uri,val name:String,val mime:String)
+private fun qrBitmap(value:String,size:Int=560):Bitmap { val hints=mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,EncodeHintType.MARGIN to 1);val matrix=QRCodeWriter().encode(value,BarcodeFormat.QR_CODE,size,size,hints);val bmp=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);for(y in 0 until size)for(x in 0 until size)bmp.setPixel(x,y,if(matrix[x,y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE);return bmp }
 
 private class Api(private val ctx:Context){
  private val prefs=ctx.getSharedPreferences("doctor_auth",Context.MODE_PRIVATE)
@@ -273,6 +283,7 @@ private class Api(private val ctx:Context){
 @Composable private fun Dashboard(p:Profile,clinics:List<Clinic>,appointments:List<JsonObject>,clinicId:String,current:Int,last:Int,accepting:Boolean,busy:Boolean,error:String,note:String,
  onClinic:(String)->Unit,onNext:()->Unit,onToggle:()->Unit,onRefresh:()->Unit,onAppointment:(String,String)->Unit,onLogout:()->Unit){
  var page by remember{mutableStateOf("Home")}
+ val ctx=LocalContext.current
  val clinic=clinics.firstOrNull{it.id==clinicId}
  Column(Modifier.fillMaxSize()){
   Row(Modifier.fillMaxWidth().background(PANEL).padding(horizontal=14.dp,vertical=10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
@@ -311,7 +322,7 @@ private class Api(private val ctx:Context){
      "Queue Management"->Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.fillMaxWidth().padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally){Text("CURRENT TOKEN",color=MUTED);Text("#"+current,color=MINT,fontSize=58.sp,fontWeight=FontWeight.Black);Text("Last token #"+last,color=WHITE);Text(clinic?.name?:"Clinic unavailable",color=MUTED);Button(onClick=onNext,enabled=!busy&&current<last&&clinicId.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("NEXT PATIENT")};OutlinedButton(onClick=onToggle,enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(if(accepting)"PAUSE NEW TOKENS" else "RESUME TOKENS")};Text(if(accepting)"Accepting tokens" else "Tokens paused",color=MINT,fontSize=12.sp)}}
      "Clinic & QR"->{
       Text(clinic?.name?:"Clinic not found",color=WHITE,fontSize=18.sp,fontWeight=FontWeight.Bold)
-      clinics.forEach{c->Card(Modifier.fillMaxWidth().padding(vertical=4.dp),colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(12.dp)){Text(c.name,color=WHITE,fontWeight=FontWeight.Bold);Text("QR slug: "+c.qr,color=MUTED,fontSize=11.sp);Text("https://vistraro.nextgenxagency.in/doctor/"+c.qr,color=MINT,fontSize=10.sp)}}}
+      clinics.forEach{c->val bookingUrl="https://vistraro.nextgenxagency.in/book/"+c.qr;val qr=remember(c.qr){qrBitmap(bookingUrl)};Card(Modifier.fillMaxWidth().padding(vertical=6.dp),colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.fillMaxWidth().padding(14.dp),horizontalAlignment=Alignment.CenterHorizontally){Text(c.name,color=WHITE,fontWeight=FontWeight.Bold);Spacer(Modifier.height(8.dp));Image(bitmap=qr.asImageBitmap(),contentDescription="Clinic booking QR code",modifier=Modifier.size(190.dp));Text("Scan to book an appointment",color=MUTED,fontSize=11.sp);Text(bookingUrl,color=MINT,fontSize=10.sp);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={val cm=ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager;cm.setPrimaryClip(android.content.ClipData.newPlainText("Clinic booking link",bookingUrl))}){Text("COPY LINK")};Button(onClick={val send=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,"Book an appointment at "+c.name+": "+bookingUrl)};ctx.startActivity(Intent.createChooser(send,"Share clinic booking link"))}){Text("SHARE")}}}}}
      }
      "Consultation & Fees"->{
       Text("Doctor consultation fee is configured during registration.",color=WHITE)
