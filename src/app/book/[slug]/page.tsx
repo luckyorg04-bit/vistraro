@@ -47,8 +47,8 @@ export default function ClinicBookingPage(){
    const response=await fetch(url+"/functions/v1/cashfree-create-order",{method:"POST",headers:{"Content-Type":"application/json",apikey:key,Authorization:"Bearer "+key},body:JSON.stringify({slug,patient_name:name.trim(),patient_phone:phone.replace(/\D/g,""),starts_at:new Date(when).toISOString(),patient_note:note.trim()})});
    const data=await response.json();if(!response.ok)throw new Error(data.error||"Unable to start payment");
    if(!window.Cashfree)throw new Error("Payment checkout is not ready. Refresh and try again.");
-   const cashfreeMode=(process.env.NEXT_PUBLIC_CASHFREE_MODE||"production").trim().toLowerCase()==="production"?"production":"sandbox";
-   const cf=window.Cashfree({mode:cashfreeMode});
+   // Vistraro uses Cashfree production credentials and production order sessions.
+   const cf=window.Cashfree({mode:"production"});
    await cf.checkout({paymentSessionId:data.payment_session_id,redirectTarget:"_self"});
   }catch(e){setError(e instanceof Error?e.message:"Booking failed");setBusy(false)}
  }
