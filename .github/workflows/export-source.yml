@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/export-source.yml'
       - 'HOSTINGER-DEPLOYMENT.md'
+      - 'supabase/functions/**'
 jobs:
   export:
     runs-on: ubuntu-latest
