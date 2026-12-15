@@ -265,34 +265,68 @@ private class Api(private val ctx:Context){
 }
 @Composable private fun Dashboard(p:Profile,clinics:List<Clinic>,appointments:List<JsonObject>,clinicId:String,current:Int,last:Int,accepting:Boolean,busy:Boolean,error:String,note:String,
  onClinic:(String)->Unit,onNext:()->Unit,onToggle:()->Unit,onRefresh:()->Unit,onAppointment:(String,String)->Unit,onLogout:()->Unit){
+ var page by remember{mutableStateOf("Home")}
  val clinic=clinics.firstOrNull{it.id==clinicId}
  Column(Modifier.fillMaxSize()){
-  Row(Modifier.fillMaxWidth().background(PANEL).padding(14.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-   Column{Text("Vistraro Doctor",color=WHITE,fontWeight=FontWeight.Bold);Text(p.name+" • "+p.specialty,color=MUTED,fontSize=10.sp)}
-   Row{IconButton(onClick=onRefresh){Icon(Icons.Default.Refresh,null,tint=BLUE)};IconButton(onClick=onLogout){Icon(Icons.Default.Logout,null,tint=MUTED)}}
+  Row(Modifier.fillMaxWidth().background(PANEL).padding(horizontal=14.dp,vertical=10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+   Column{Text("Vistraro Doctor",color=WHITE,fontSize=19.sp,fontWeight=FontWeight.Bold);Text("DOCTOR WORKSPACE",color=MUTED,fontSize=9.sp,letterSpacing=1.sp)}
+   Row(verticalAlignment=Alignment.CenterVertically){IconButton(onClick=onRefresh){Icon(Icons.Default.Refresh,null,tint=BLUE)};TextButton(onClick={page="Profile"}){Text("DR",color=MINT,fontWeight=FontWeight.Bold)}}
   }
-  Column(Modifier.weight(1f).padding(14.dp)){
-   Text("LIVE TOKEN DESK",color=BLUE,fontSize=12.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
-   Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(20.dp)){Column(Modifier.padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally){
-    Text("CURRENT PATIENT",color=MUTED,fontSize=11.sp);Text("#"+current,color=MINT,fontSize=64.sp,fontWeight=FontWeight.Black);Text("LAST TOKEN #"+last,color=WHITE)
-    if(clinics.size>1)Row(Modifier.horizontalScroll(rememberScrollState())){clinics.forEach{FilterChip(selected=clinicId==it.id,onClick={onClinic(it.id)},label={Text(it.name)})}}
-    Text(clinic?.name?:"Clinic not found",color=WHITE,fontWeight=FontWeight.Bold)
-    Button(onClick=onNext,enabled=!busy&&current<last&&clinicId.isNotBlank(),modifier=Modifier.fillMaxWidth().height(54.dp)){Text("NEXT PATIENT  →")}
-    OutlinedButton(onClick=onToggle,enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(if(accepting)"PAUSE NEW TOKENS" else "RESUME TOKENS")}
-   }}
-   clinic?.let{Text("QR URL: https://vistraro.nextgenxagency.in/doctor/"+it.qr,color=MINT,fontSize=10.sp)}
-   if(note.isNotBlank())Text(note,color=MINT,fontSize=11.sp);if(error.isNotBlank())Text(error,color=Color(0xFFFF8795),fontSize=11.sp)
-   Spacer(Modifier.height(8.dp));Text("APPOINTMENTS & TOKEN QUEUE",color=BLUE,fontWeight=FontWeight.Bold,fontSize=12.sp)
-   LazyColumn(verticalArrangement=Arrangement.spacedBy(7.dp)){
-    items(appointments){a->val id=a.get("id").asString;val token=a.get("token_number")?.takeIf{!it.isJsonNull}?.asString?:"—";val status=a.get("status")?.asString?:"pending"
-     Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.fillMaxWidth().padding(10.dp)){
-      Text("TOKEN #"+token+" • "+(a.get("booking_code")?.asString?:""),color=WHITE,fontWeight=FontWeight.Bold);Text("Status: "+status,color=MUTED,fontSize=10.sp)
-      Row{TextButton(onClick={onAppointment(id,"confirmed")}){Text("CONFIRM")};TextButton(onClick={onAppointment(id,"completed")}){Text("COMPLETE")};TextButton(onClick={onAppointment(id,"no_show")}){Text("NO SHOW")}}
-     }}
+  if(page=="Home"){
+   Column(Modifier.weight(1f).padding(14.dp)){
+    Text("Welcome, Dr. "+p.name,color=WHITE,fontSize=20.sp,fontWeight=FontWeight.Bold);Text(p.specialty,color=MUTED,fontSize=12.sp)
+    Spacer(Modifier.height(12.dp))
+    Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(16.dp)){
+     Text("LIVE TOKEN DESK",color=BLUE,fontSize=11.sp,fontWeight=FontWeight.Bold)
+     Text("#"+current,color=MINT,fontSize=52.sp,fontWeight=FontWeight.Black)
+     Text("Last token #"+last+"  •  "+(clinic?.name?:"Clinic not connected"),color=MUTED,fontSize=11.sp)
+     Button(onClick={page="Queue"},modifier=Modifier.fillMaxWidth()){Text("OPEN QUEUE")}
+    }}
+    Spacer(Modifier.height(12.dp));Text("DOCTOR MODULES",color=BLUE,fontSize=11.sp,fontWeight=FontWeight.Bold)
+    val modules=listOf("Appointments" to "Bookings and appointment status","Queue Management" to "Next patient and token controls","Clinic & QR" to "Clinic details and patient QR link","Consultation & Fees" to "Consultation fee and platform fee policy","Schedule" to "Clinic timings and slot configuration","My Profile" to "Professional details and account")
+    LazyColumn(verticalArrangement=Arrangement.spacedBy(7.dp)){
+     items(modules){m->Card(Modifier.fillMaxWidth(),onClick={page=m.first},colors=CardDefaults.cardColors(containerColor=PANEL)){Row(Modifier.fillMaxWidth().padding(13.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(m.first,color=WHITE,fontWeight=FontWeight.Bold);Text(m.second,color=MUTED,fontSize=10.sp)};Text("›",color=MINT,fontSize=24.sp)}}}
     }
-    if(appointments.isEmpty())item{Text("No patient bookings yet.",color=MUTED,fontSize=12.sp)}
+   }
+  }else{
+   Column(Modifier.weight(1f).padding(14.dp)){
+    TextButton(onClick={page="Home"}){Text("‹  HOME")}
+    Text(page.uppercase(),color=BLUE,fontSize=17.sp,fontWeight=FontWeight.Bold)
+    Spacer(Modifier.height(10.dp))
+    when(page){
+     "Appointments"->{
+      Text(appointments.size.toString()+" appointments",color=MUTED,fontSize=12.sp)
+      LazyColumn(verticalArrangement=Arrangement.spacedBy(7.dp)){items(appointments){a->
+       val id=a.get("id").asString;val token=a.get("token_number")?.takeIf{!it.isJsonNull}?.asString?:"—";val status=a.get("status")?.asString?:"pending"
+       Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.fillMaxWidth().padding(11.dp)){Text("TOKEN #"+token+" • "+(a.get("booking_code")?.asString?:""),color=WHITE,fontWeight=FontWeight.Bold);Text("Status: "+status,color=MUTED,fontSize=11.sp);Row{TextButton(onClick={onAppointment(id,"confirmed")}){Text("CONFIRM")};TextButton(onClick={onAppointment(id,"completed")}){Text("COMPLETE")};TextButton(onClick={onAppointment(id,"no_show")}){Text("NO SHOW")}}}}
+      };if(appointments.isEmpty())item{Text("No bookings yet.",color=MUTED)}}
+     }
+     "Queue Management"->Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.fillMaxWidth().padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally){Text("CURRENT TOKEN",color=MUTED);Text("#"+current,color=MINT,fontSize=58.sp,fontWeight=FontWeight.Black);Text("Last token #"+last,color=WHITE);Text(clinic?.name?:"Clinic unavailable",color=MUTED);Button(onClick=onNext,enabled=!busy&&current<last&&clinicId.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("NEXT PATIENT")};OutlinedButton(onClick=onToggle,enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(if(accepting)"PAUSE NEW TOKENS" else "RESUME TOKENS")};Text(if(accepting)"Accepting tokens" else "Tokens paused",color=MINT,fontSize=12.sp)}}
+     "Clinic & QR"->{
+      Text(clinic?.name?:"Clinic not found",color=WHITE,fontSize=18.sp,fontWeight=FontWeight.Bold)
+      clinics.forEach{c->Card(Modifier.fillMaxWidth().padding(vertical=4.dp),colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(12.dp)){Text(c.name,color=WHITE,fontWeight=FontWeight.Bold);Text("QR slug: "+c.qr,color=MUTED,fontSize=11.sp);Text("https://vistraro.nextgenxagency.in/doctor/"+c.qr,color=MINT,fontSize=10.sp)}}}
+     }
+     "Consultation & Fees"->{
+      Text("Doctor consultation fee is configured during registration.",color=WHITE)
+      Text("Platform booking fee is decided and controlled by Vistraro. It is not editable in the Doctor App.",color=MUTED,fontSize=12.sp)
+      Spacer(Modifier.height(8.dp))
+      Text("Automatic doctor + platform split settlement requires Cashfree Easy Split activation, merchant API credentials and verified doctor beneficiary onboarding. No payment success or payout is simulated here.",color=BLUE,fontSize=12.sp)
+     }
+     "Schedule"->{
+      Text("Clinic: "+(clinic?.name?:"Not available"),color=WHITE)
+      Text("Clinic hours and slot duration are collected during registration. Editing and calendar sync need the clinic-settings backend module.",color=MUTED,fontSize=12.sp)
+     }
+     else->{
+      Text(p.name,color=WHITE,fontSize=22.sp,fontWeight=FontWeight.Bold);Text(p.specialty,color=MUTED)
+      Text("Doctor ID: "+p.id,color=MUTED,fontSize=11.sp);Text("Account status: "+p.status,color=MINT,fontSize=12.sp)
+      Spacer(Modifier.height(12.dp));OutlinedButton(onClick=onLogout){Text("SIGN OUT")}
+     }
+    }
+    if(error.isNotBlank())Text(error,color=Color(0xFFB42318),fontSize=11.sp)
+    if(note.isNotBlank())Text(note,color=MINT,fontSize=11.sp)
    }
   }
-  Text("LIVE SYNC • REFRESH EVERY 5 SECONDS",color=MUTED,fontSize=9.sp,modifier=Modifier.fillMaxWidth().background(PANEL).padding(10.dp))
+  Row(Modifier.fillMaxWidth().background(PANEL).padding(4.dp),horizontalArrangement=Arrangement.SpaceAround){listOf("Home","Appointments","Queue Management","Profile").forEach{label->TextButton(onClick={page=label}){Text(if(label=="Queue Management")"Queue" else label,color=if(page==label)MINT else MUTED,fontSize=10.sp)}}}
  }
 }
+
