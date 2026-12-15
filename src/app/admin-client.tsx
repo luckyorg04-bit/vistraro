@@ -18,7 +18,8 @@ const sections = [
   { key:"appointments", label:"Appointments", icon:CalendarDays },
   { key:"clinics", label:"Clinics", icon:ClipboardList },
   { key:"payments", label:"Payments", icon:CreditCard },
-  { key:"activity", label:"Activity logs", icon:Activity },\n  { key:"settings", label:"Platform fees", icon:CreditCard }
+  { key:"activity", label:"Activity logs", icon:Activity },
+  { key:"settings", label:"Platform fees", icon:CreditCard }
 ] as const;
 
 const money = (paise:number) => new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2}).format(paise/100);
@@ -31,7 +32,10 @@ export default function AdminClient() {
   const [query,setQuery]=useState("");
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
-  const [mobile,setMobile]=useState(false);\n  const [feeValue,setFeeValue]=useState("5");\n  const [savedFee,setSavedFee]=useState(5);\n  const [savingFee,setSavingFee]=useState(false);
+  const [mobile,setMobile]=useState(false);
+  const [feeValue,setFeeValue]=useState("5");
+  const [savedFee,setSavedFee]=useState(5);
+  const [savingFee,setSavingFee]=useState(false);
 
   const loadOverview=useCallback(async()=>{
     const response=await fetch("/api/admin/overview",{cache:"no-store"});
@@ -47,7 +51,18 @@ export default function AdminClient() {
     setRecords(body.records??[]);
   },[]);
 
-  const loadSettings=useCallback(async()=>{\n    const response=await fetch("/api/admin/settings",{cache:"no-store"});\n    const body=await response.json();\n    if(response.status===401){window.location.assign("/login?session=expired");return;}\n    if(response.status===403){window.location.assign("/unauthorized");return;}\n    if(!response.ok) throw new Error(body.error??"Settings load failed");\n    const amount=Number(body.bookingFeeRupees??5);\n    setFeeValue(amount.toFixed(2).replace(/\\.00$/,""));\n    setSavedFee(amount);\n  },[]);\n\n  const refresh=useCallback(async()=>{
+  const loadSettings=useCallback(async()=>{
+    const response=await fetch("/api/admin/settings",{cache:"no-store"});
+    const body=await response.json();
+    if(response.status===401){window.location.assign("/login?session=expired");return;}
+    if(response.status===403){window.location.assign("/unauthorized");return;}
+    if(!response.ok) throw new Error(body.error??"Settings load failed");
+    const amount=Number(body.bookingFeeRupees??5);
+    setFeeValue(amount.toFixed(2).replace(/\.00$/,""));
+    setSavedFee(amount);
+  },[]);
+
+  const refresh=useCallback(async()=>{
     setBusy(true);setError("");
     try {
       if(active==="dashboard") await loadOverview();
@@ -74,7 +89,20 @@ export default function AdminClient() {
     finally {setBusy(false);}
   }
 
-  async function saveFee() {\n    const amount=Number(feeValue);\n    if(!Number.isFinite(amount)||amount<0||amount>1000||Math.round(amount*100)!==amount*100){setError("Enter a valid amount from ₹0 to ₹1,000 (maximum 2 decimal places).");return;}\n    setSavingFee(true);setError("");\n    try {\n      const response=await fetch("/api/admin/settings",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({bookingFeeRupees:amount})});\n      const body=await response.json();\n      if(!response.ok) throw new Error(body.error??"Platform fee save failed");\n      const saved=Number(body.bookingFeeRupees);setSavedFee(saved);setFeeValue(String(saved));\n    } catch(e) {setError(e instanceof Error?e.message:"Platform fee save failed");}\n    finally {setSavingFee(false);}\n  }\n\n  async function signOut() {
+  async function saveFee() {
+    const amount=Number(feeValue);
+    if(!Number.isFinite(amount)||amount<0||amount>1000||Math.round(amount*100)!==amount*100){setError("Enter a valid amount from ₹0 to ₹1,000 (maximum 2 decimal places).");return;}
+    setSavingFee(true);setError("");
+    try {
+      const response=await fetch("/api/admin/settings",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({bookingFeeRupees:amount})});
+      const body=await response.json();
+      if(!response.ok) throw new Error(body.error??"Platform fee save failed");
+      const saved=Number(body.bookingFeeRupees);setSavedFee(saved);setFeeValue(String(saved));
+    } catch(e) {setError(e instanceof Error?e.message:"Platform fee save failed");}
+    finally {setSavingFee(false);}
+  }
+
+  async function signOut() {
     const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY??process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if(url&&key) await createBrowserClient(url,key).auth.signOut();
@@ -98,7 +126,8 @@ export default function AdminClient() {
         {active==="dashboard"&&overview&&<><div className="stats">
           {[[Stethoscope,"Total doctors",overview.doctors],[Users,"Registered patients",overview.patients],[CalendarDays,"Appointments",overview.appointments],[CreditCard,"Total revenue",money(overview.totalRevenuePaise)]].map(([Icon,label,value]:any)=><div className="stat" key={label}><div className="stathead">{label}<span><Icon size={18}/></span></div><strong>{value}</strong><small className="growth">{label==="Total doctors"?overview.pendingDoctors+" pending verification":"Live database total"}</small></div>)}
         </div><div className="dashgrid"><section className="panel revenue"><div className="panelhead"><h2>Revenue breakdown</h2></div><div className="revenueitem"><span>Booking fees collected</span><b>{money(overview.bookingRevenuePaise)}</b></div><div className="revenueitem"><span>Doctor registrations</span><b>{money(overview.registrationRevenuePaise)}</b></div><div className="revenueitem"><span>All-time revenue</span><b>{money(overview.totalRevenuePaise)}</b></div><p className="hint">Only payments marked paid are included. Values are read from the payments table.</p></section><section className="panel"><div className="panelhead"><h2>Recent admin activity</h2></div>{overview.recentActivity.map(log=><div className="doctorrow" key={log.id}><Activity size={17}/><span><b>{log.action}</b><small>{log.target_table??"Platform"} · {log.target_id??"—"} · {date(log.created_at)}</small></span></div>)}{overview.recentActivity.length===0&&<p className="hint">No admin actions recorded yet.</p>}</section></div></>}
-        {active==="settings"&&<section className="panel" style={{maxWidth:720}}><div className="panelhead"><h2>Platform booking fee</h2><span className="muted">Global setting</span></div><p className="hint" style={{padding:0}}>This fee is charged to the patient separately from the doctor consultation fee. It is controlled only by the Super Admin and applies to new bookings across the web and QR booking flow.</p><label style={{display:"block",fontSize:11,margin:"18px 0 7px",color:"#9bd9d0"}}>Booking fee (INR)</label><div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}><span style={{fontSize:22,color:"#00e5b0"}}>₹</span><input type="number" min="0" max="1000" step="0.01" value={feeValue} onChange={e=>setFeeValue(e.target.value)} style={{background:"#07121a",border:"1px solid #1b3b43",borderRadius:7,padding:"12px",color:"#eafff9",width:180}}/><button className="date" disabled={savingFee||Number(feeValue)===savedFee} onClick={()=>void saveFee()}>{savingFee?"Saving…":"Save platform fee"}</button></div><p className="hint" style={{padding:"12px 0 0"}}>Current saved fee: <b style={{color:"#00e5b0"}}>{money(Math.round(savedFee*100))}</b></p></section>}\n        {active!=="dashboard"&&active!=="settings"&&<section className="panel tablepanel"><div className="panelhead"><h2>{title} records</h2><span className="muted">{records.length} loaded</span></div>{busy&&<p className="hint">Loading records…</p>}{!busy&&records.length===0&&<p className="hint">No records found. Confirm the database has been initialized and contains records.</p>}{records.length>0&&<div className="table-wrap"><table><thead><tr>{headers.map(h=><th key={h}>{h.replaceAll("_"," ").toUpperCase()}</th>)}{["doctors","patients","appointments"].includes(active)&&<th>ACTIONS</th>}</tr></thead><tbody>{records.map((row,i)=><tr key={String(row.id??i)}>{headers.map(h=><td key={h}>{h==="created_at"||h==="starts_at"?date(row[h]):h==="amount_paise"||h==="booking_fee_paise"?money(Number(row[h]??0)):typeof row[h]==="boolean"?String(row[h]):String(row[h]??"—")}</td>)}{["doctors","patients","appointments"].includes(active)&&<td><div className="quick">{(active==="doctors"?["verified","rejected","suspended"]:active==="patients"?["active","suspended","blocked"]:["confirmed","completed","cancelled"]).map(status=><button key={status} disabled={busy} onClick={()=>void changeStatus(row,status)}>{status}</button>)}</div></td>}</tr>)}</tbody></table></div>}</section>}
+        {active==="settings"&&<section className="panel" style={{maxWidth:720}}><div className="panelhead"><h2>Platform booking fee</h2><span className="muted">Global setting</span></div><p className="hint" style={{padding:0}}>This fee is charged to the patient separately from the doctor consultation fee. It is controlled only by the Super Admin and applies to new bookings across the web and QR booking flow.</p><label style={{display:"block",fontSize:11,margin:"18px 0 7px",color:"#9bd9d0"}}>Booking fee (INR)</label><div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}><span style={{fontSize:22,color:"#00e5b0"}}>₹</span><input type="number" min="0" max="1000" step="0.01" value={feeValue} onChange={e=>setFeeValue(e.target.value)} style={{background:"#07121a",border:"1px solid #1b3b43",borderRadius:7,padding:"12px",color:"#eafff9",width:180}}/><button className="date" disabled={savingFee||Number(feeValue)===savedFee} onClick={()=>void saveFee()}>{savingFee?"Saving…":"Save platform fee"}</button></div><p className="hint" style={{padding:"12px 0 0"}}>Current saved fee: <b style={{color:"#00e5b0"}}>{money(Math.round(savedFee*100))}</b></p></section>}
+        {active!=="dashboard"&&active!=="settings"&&<section className="panel tablepanel"><div className="panelhead"><h2>{title} records</h2><span className="muted">{records.length} loaded</span></div>{busy&&<p className="hint">Loading records…</p>}{!busy&&records.length===0&&<p className="hint">No records found. Confirm the database has been initialized and contains records.</p>}{records.length>0&&<div className="table-wrap"><table><thead><tr>{headers.map(h=><th key={h}>{h.replaceAll("_"," ").toUpperCase()}</th>)}{["doctors","patients","appointments"].includes(active)&&<th>ACTIONS</th>}</tr></thead><tbody>{records.map((row,i)=><tr key={String(row.id??i)}>{headers.map(h=><td key={h}>{h==="created_at"||h==="starts_at"?date(row[h]):h==="amount_paise"||h==="booking_fee_paise"?money(Number(row[h]??0)):typeof row[h]==="boolean"?String(row[h]):String(row[h]??"—")}</td>)}{["doctors","patients","appointments"].includes(active)&&<td><div className="quick">{(active==="doctors"?["verified","rejected","suspended"]:active==="patients"?["active","suspended","blocked"]:["confirmed","completed","cancelled"]).map(status=><button key={status} disabled={busy} onClick={()=>void changeStatus(row,status)}>{status}</button>)}</div></td>}</tr>)}</tbody></table></div>}</section>}
         <footer>© 2026 Vistraro <span>Owner Console · Secure Operations</span></footer>
       </div>
     </main>
