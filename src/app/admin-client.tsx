@@ -36,14 +36,14 @@ export default function AdminClient() {
   const loadOverview=useCallback(async()=>{
     const response=await fetch("/api/admin/overview",{cache:"no-store"});
     const body=await response.json();
-    if(!response.ok) throw new Error(body.error??"Dashboard load failed");
+    if(response.status===401){window.location.assign("/login?session=expired");return;} if(response.status===403){window.location.assign("/unauthorized");return;} if(!response.ok) throw new Error(body.error??"Dashboard load failed");
     setOverview(body);
   },[]);
 
   const loadRecords=useCallback(async(type:string,search:string)=>{
     const response=await fetch(`/api/admin/records?type=${encodeURIComponent(type)}&q=${encodeURIComponent(search)}`,{cache:"no-store"});
     const body=await response.json();
-    if(!response.ok) throw new Error(body.error??"Records load failed");
+    if(response.status===401){window.location.assign("/login?session=expired");return;} if(response.status===403){window.location.assign("/unauthorized");return;} if(!response.ok) throw new Error(body.error??"Records load failed");
     setRecords(body.records??[]);
   },[]);
 
@@ -85,15 +85,15 @@ export default function AdminClient() {
   const headers=records.length?Object.keys(records[0]):[];
   return <div className="shell">
     <aside className={"sidebar "+(mobile?"open":"")}>
-      <div className="brand"><span className="brandmark">V</span><span>vistraro<small>SUPER ADMIN</small></span></div>
-      <div className="workspace"><ShieldCheck size={16}/> Owner workspace <ChevronDown size={14}/></div>
+      <div className="brand"><span className="brandmark">V</span><span>VISTRARO<small>ROOT CONTROL // ADMIN</small></span></div>
+      <div className="workspace"><ShieldCheck size={16}/> SECURE WORKSPACE <ChevronDown size={14}/></div>
       <nav>{sections.map(s=><button key={s.key} className={"navlink "+(active===s.key?"selected":"")} onClick={()=>{setActive(s.key);setMobile(false);setQuery("");}}><s.icon size={17}/><span>{s.label}</span></button>)}</nav>
       <div className="sidebottom"><div className="secure"><ShieldCheck size={17}/><span><b>Owner-only access</b><small>Server verified</small></span></div><button className="navlink" onClick={signOut}><LogOut size={17}/>Sign out</button></div>
     </aside>
     <main>
       <header className="topbar"><button className="menubtn" onClick={()=>setMobile(!mobile)}><Menu/></button><div className="crumb">Vistraro <span>/</span> <b>{title}</b></div><div className="topright"><div className="search"><Search size={15}/><input placeholder="Search records" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&active!=="dashboard")void loadRecords(active,query);}}/></div><button className="bell" title="Owner verified"><ShieldCheck size={18}/></button></div></header>
-      <div className="content">
-        <div className="heading"><div><label>PLATFORM CONTROL CENTER</label><h1>{title}</h1><p>{active==="dashboard"?"Live platform data from the Vistraro database.":"Manage real platform records. Changes are recorded in the admin audit log."}</p></div><button className="date" onClick={()=>void refresh()}>{busy?"Refreshing…":"↻ Refresh data"}</button></div>
+      <div className="content"><div className="system-strip"><span><i className="pulse-dot"/> SYSTEM ONLINE</span><span>VIStraro // SECURE CONTROL NODE</span><span>ENCRYPTED SESSION</span></div>
+        <div className="heading"><div><label>◈ PLATFORM CONTROL CENTER / ROOT ACCESS</label><h1>{title}</h1><p>{active==="dashboard"?"Live platform data from the Vistraro database.":"Manage real platform records. Changes are recorded in the admin audit log."}</p></div><button className="date" onClick={()=>void refresh()}>{busy?"Refreshing…":"↻ Refresh data"}</button></div>
         {error&&<div className="notice"><b>Request error</b><p>{error}</p></div>}
         {active==="dashboard"&&overview&&<><div className="stats">
           {[[Stethoscope,"Total doctors",overview.doctors],[Users,"Registered patients",overview.patients],[CalendarDays,"Appointments",overview.appointments],[CreditCard,"Total revenue",money(overview.totalRevenuePaise)]].map(([Icon,label,value]:any)=><div className="stat" key={label}><div className="stathead">{label}<span><Icon size={18}/></span></div><strong>{value}</strong><small className="growth">{label==="Total doctors"?overview.pendingDoctors+" pending verification":"Live database total"}</small></div>)}
