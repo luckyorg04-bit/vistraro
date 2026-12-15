@@ -22,6 +22,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.ViewList
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -53,8 +57,8 @@ import java.util.concurrent.TimeUnit
 private const val BOOKING_BASE_URL = "https://pleasant-forestgreen-toad-77.hostingersite.com"
 private val BG=Color(0xFFF5F8FC); private val PANEL=Color(0xFFFFFFFF); private val MINT=Color(0xFF087F8C); private val BLUE=Color(0xFF2463A6); private val WHITE=Color(0xFF172B3A); private val MUTED=Color(0xFF637587)
 class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{DoctorApp(this)}}}
-private data class Profile(val id:String,val name:String,val status:String,val specialty:String)
-private data class Clinic(val id:String,val name:String,val qr:String)
+private data class Profile(val id:String,val name:String,val status:String,val specialty:String,val email:String="",val phone:String="",val registrationNumber:String="",val qualification:String="",val experience:Int=0,val city:String="",val state:String="")
+private data class Clinic(val id:String,val name:String,val qr:String,val address:String="",val city:String="",val phone:String="",val feePaise:Int=0,val opening:String="09:00:00",val closing:String="18:00:00",val slot:Int=15,val bookingEnabled:Boolean=true)
 private data class Doc(val type:String,val uri:Uri,val name:String,val mime:String)
 private fun qrBitmap(value:String,size:Int=560):Bitmap { val hints=mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,EncodeHintType.MARGIN to 1);val matrix=QRCodeWriter().encode(value,BarcodeFormat.QR_CODE,size,size,hints);val bmp=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);for(y in 0 until size)for(x in 0 until size)bmp.setPixel(x,y,if(matrix[x,y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE);return bmp }
 
@@ -95,10 +99,10 @@ private class Api(private val ctx:Context){
   access=a;uid=u;prefs.edit().putString("access",a).putString("uid",u).apply()
  }
  suspend fun profile():Profile?{
-  val(c,raw)=req("rest/v1/doctors?select=id,full_name,status,specialty&auth_user_id=eq."+uid+"&limit=1")
+  val(c,raw)=req("rest/v1/doctors?select=id,full_name,status,specialty,email,phone,registration_number,qualification,experience_years,city,state&auth_user_id=eq."+uid+"&limit=1")
   if(c !in 200..299)throw Exception(msg(raw,"Profile load failed"))
   val a=JsonParser.parseString(raw).asJsonArray;if(a.size()==0)return null
-  val o=a[0].asJsonObject;return Profile(o.get("id").asString,o.get("full_name").asString,o.get("status").asString,o.get("specialty")?.asString?:"")
+  val o=a[0].asJsonObject;return Profile(o.get("id").asString,o.get("full_name").asString,o.get("status").asString,o.get("specialty")?.asString?:"",o.get("email")?.asString?:"",o.get("phone")?.asString?:"",o.get("registration_number")?.asString?:"",o.get("qualification")?.asString?:"",o.get("experience_years")?.asInt?:0,o.get("city")?.asString?:"",o.get("state")?.asString?:"")
  }
  suspend fun register(v:Map<String,String>,docs:List<Doc>){
   val userId=uid?:throw Exception("Session expired. Please sign in again.")
@@ -152,9 +156,14 @@ private class Api(private val ctx:Context){
   }
  }
  suspend fun clinics(id:String):List<Clinic>{
-  val(c,raw)=req("rest/v1/clinics?select=id,name,qr_slug&doctor_id=eq."+id+"&order=created_at.asc")
+  val(c,raw)=req("rest/v1/clinics?select=id,name,qr_slug,address,city,phone,consultation_fee_paise,opening_time,closing_time,slot_minutes,booking_enabled&doctor_id=eq."+id+"&order=created_at.asc")
   if(c !in 200..299)throw Exception(msg(raw,"Clinic fetch failed"))
-  return JsonParser.parseString(raw).asJsonArray.map{val o=it.asJsonObject;Clinic(o.get("id").asString,o.get("name").asString,o.get("qr_slug")?.asString?:"")}
+  return JsonParser.parseString(raw).asJsonArray.map{val o=it.asJsonObject;Clinic(o.get("id").asString,o.get("name").asString,o.get("qr_slug")?.asString?:"",o.get("address")?.asString?:"",o.get("city")?.asString?:"",o.get("phone")?.asString?:"",o.get("consultation_fee_paise")?.asInt?:0,o.get("opening_time")?.asString?:"09:00:00",o.get("closing_time")?.asString?:"18:00:00",o.get("slot_minutes")?.asInt?:15,o.get("booking_enabled")?.asBoolean?:true)}
+ }
+ suspend fun updateClinic(id:String,name:String,address:String,city:String,phone:String,feePaise:Int,opening:String,closing:String,slot:Int,enabled:Boolean){
+  val body=JsonObject().apply{addProperty("name",name);addProperty("address",address);addProperty("city",city);addProperty("phone",phone);addProperty("consultation_fee_paise",feePaise);addProperty("opening_time",opening);addProperty("closing_time",closing);addProperty("slot_minutes",slot);addProperty("booking_enabled",enabled)}
+  val(c,raw)=req("rest/v1/clinics?id=eq."+id,"PATCH",body.toString(),mapOf("Prefer" to "return=representation"))
+  if(c !in 200..299)throw Exception(msg(raw,"Clinic settings could not be saved"))
  }
  suspend fun bookingFeeRupees():Double{
   val(c,raw)=req("rest/v1/rpc/get_public_booking_fee","POST","{}")
@@ -162,7 +171,7 @@ private class Api(private val ctx:Context){
   return JsonParser.parseString(raw).asInt/100.0
  }
  suspend fun appointments(id:String):List<JsonObject>{
-  val(c,raw)=req("rest/v1/appointments?select=id,booking_code,patient_id,token_number,status,starts_at,patient_name_snapshot,patient_phone_snapshot,patients(full_name,phone)&doctor_id=eq."+id+"&order=token_number.asc&limit=200")
+  val(c,raw)=req("rest/v1/appointments?select=id,booking_code,patient_id,token_number,status,starts_at,patient_name_snapshot,patient_phone_snapshot,consultation_fee_paise,booking_fee_paise,patients(full_name,phone)&doctor_id=eq."+id+"&order=token_number.asc&limit=200")
   if(c !in 200..299)throw Exception(msg(raw,"Appointment fetch failed"))
   return JsonParser.parseString(raw).asJsonArray.map{it.asJsonObject}
  }
@@ -195,7 +204,7 @@ private class Api(private val ctx:Context){
    else if(profile==null&&!busy)Registration(fields,docs,docType,busy,error,{docType=it},{docs=it}){task{api.register(fields.toMap(),docs);profile=api.profile();note="Application submitted for Super Admin review."}}
    else if(profile==null)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=MINT)}
    else if(profile!!.status !in listOf("active","verified"))Pending(profile!!,busy,error,{refresh()},{api.logout();logged=false;profile=null})
-   else Dashboard(profile!!,clinics,appointments,clinicId,current,last,accepting,platformFee,busy,error,note,{clinicId=it},{task{current=api.next(clinicId);note="Now serving token #"+current}},{task{api.toggle(clinicId,!accepting);accepting=!accepting}},{refresh()},{id,s->task{api.appointmentStatus(id,s);appointments=api.appointments(profile!!.id)}},{api.logout();logged=false;profile=null})
+   else Dashboard(profile!!,clinics,appointments,clinicId,current,last,accepting,platformFee,busy,error,note,{clinicId=it},{task{current=api.next(clinicId);note="Now serving token #"+current}},{task{api.toggle(clinicId,!accepting);accepting=!accepting}},{refresh()},{id,s->task{api.appointmentStatus(id,s);appointments=api.appointments(profile!!.id)}},{name,address,city,phone,fee,opening,closing,slot,enabled->task{api.updateClinic(clinicId,name,address,city,phone,((fee.toDoubleOrNull()?:0.0)*100).toInt(),opening,closing,slot.toIntOrNull()?:15,enabled);clinics=api.clinics(profile!!.id);note="Clinic settings saved."}},{api.logout();logged=false;profile=null})
   }
  }
 }
@@ -313,10 +322,19 @@ private class Api(private val ctx:Context){
  }
 }
 @Composable private fun Dashboard(p:Profile,clinics:List<Clinic>,appointments:List<JsonObject>,clinicId:String,current:Int,last:Int,accepting:Boolean,platformFee:Double,busy:Boolean,error:String,note:String,
- onClinic:(String)->Unit,onNext:()->Unit,onToggle:()->Unit,onRefresh:()->Unit,onAppointment:(String,String)->Unit,onLogout:()->Unit){
+ onClinic:(String)->Unit,onNext:()->Unit,onToggle:()->Unit,onRefresh:()->Unit,onAppointment:(String,String)->Unit,onSaveClinic:(String,String,String,String,String,String,String,String,Boolean)->Unit,onLogout:()->Unit){
  var page by remember{mutableStateOf("Home")}
  val ctx=LocalContext.current
  val clinic=clinics.firstOrNull{it.id==clinicId}
+ var clinicName by remember(clinic?.id){mutableStateOf(clinic?.name.orEmpty())}
+ var clinicAddress by remember(clinic?.id){mutableStateOf(clinic?.address.orEmpty())}
+ var clinicCity by remember(clinic?.id){mutableStateOf(clinic?.city.orEmpty())}
+ var clinicPhone by remember(clinic?.id){mutableStateOf(clinic?.phone.orEmpty())}
+ var clinicFee by remember(clinic?.id){mutableStateOf(if(clinic==null)"0" else (clinic.feePaise/100.0).toString())}
+ var openingTime by remember(clinic?.id){mutableStateOf(clinic?.opening?.take(5)?:"09:00")}
+ var closingTime by remember(clinic?.id){mutableStateOf(clinic?.closing?.take(5)?:"18:00")}
+ var slotMinutes by remember(clinic?.id){mutableStateOf((clinic?.slot?:15).toString())}
+ var bookingEnabled by remember(clinic?.id){mutableStateOf(clinic?.bookingEnabled?:true)}
  Column(Modifier.fillMaxSize()){
   Row(Modifier.fillMaxWidth().background(PANEL).padding(horizontal=14.dp,vertical=10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
    Column{Text("Vistraro Doctor",color=WHITE,fontSize=19.sp,fontWeight=FontWeight.Bold);Text("DOCTOR WORKSPACE",color=MUTED,fontSize=9.sp,letterSpacing=1.sp)}
@@ -348,35 +366,39 @@ private class Api(private val ctx:Context){
       Text(appointments.size.toString()+" appointments",color=MUTED,fontSize=12.sp)
       LazyColumn(verticalArrangement=Arrangement.spacedBy(7.dp)){items(appointments){a->
        val id=a.get("id").asString;val token=a.get("token_number")?.takeIf{!it.isJsonNull}?.asString?:"—";val status=a.get("status")?.asString?:"pending"
-       Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.fillMaxWidth().padding(11.dp)){Text("TOKEN #"+token+" • "+(a.get("booking_code")?.asString?:""),color=WHITE,fontWeight=FontWeight.Bold);val patient=a.get("patient_name_snapshot")?.takeIf{!it.isJsonNull}?.asString?:try{a.getAsJsonObject("patients")?.get("full_name")?.asString?:"Patient"}catch(_:Throwable){"Patient"};val mobile=a.get("patient_phone_snapshot")?.takeIf{!it.isJsonNull}?.asString?:try{a.getAsJsonObject("patients")?.get("phone")?.asString?:""}catch(_:Throwable){""};Text(patient+"  "+mobile,color=BLUE,fontSize=12.sp,fontWeight=FontWeight.SemiBold);Text("Status: "+status,color=MUTED,fontSize=11.sp);Row{TextButton(onClick={onAppointment(id,"confirmed")}){Text("CONFIRM")};TextButton(onClick={onAppointment(id,"completed")}){Text("COMPLETE")};TextButton(onClick={onAppointment(id,"no_show")}){Text("NO SHOW")}}}}
+       Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.fillMaxWidth().padding(11.dp)){Text("TOKEN #"+token+" • "+(a.get("booking_code")?.asString?:""),color=WHITE,fontWeight=FontWeight.Bold);val patient=a.get("patient_name_snapshot")?.takeIf{!it.isJsonNull}?.asString?:try{a.getAsJsonObject("patients")?.get("full_name")?.asString?:"Patient"}catch(_:Throwable){"Patient"};val mobile=a.get("patient_phone_snapshot")?.takeIf{!it.isJsonNull}?.asString?:try{a.getAsJsonObject("patients")?.get("phone")?.asString?:""}catch(_:Throwable){""};Text(patient+"  "+mobile,color=BLUE,fontSize=12.sp,fontWeight=FontWeight.SemiBold);Text(a.get("starts_at")?.asString?.replace("T"," ")?.take(16)?:"",color=MUTED,fontSize=10.sp);Text("Consultation ₹"+((a.get("consultation_fee_paise")?.asInt?:0)/100.0)+" + Platform ₹"+((a.get("booking_fee_paise")?.asInt?:0)/100.0)+" · "+status,color=MUTED,fontSize=11.sp);Row{TextButton(onClick={onAppointment(id,"confirmed")}){Text("CONFIRM")};TextButton(onClick={onAppointment(id,"completed")}){Text("COMPLETE")};TextButton(onClick={onAppointment(id,"no_show")}){Text("NO SHOW")}}}}
       };if(appointments.isEmpty())item{Text("No bookings yet.",color=MUTED)}}
      }
      "Queue Management"->Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.fillMaxWidth().padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally){Text("CURRENT TOKEN",color=MUTED);Text("#"+current,color=MINT,fontSize=58.sp,fontWeight=FontWeight.Black);Text("Last token #"+last,color=WHITE);Text(clinic?.name?:"Clinic unavailable",color=MUTED);Button(onClick=onNext,enabled=!busy&&current<last&&clinicId.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("NEXT PATIENT")};OutlinedButton(onClick=onToggle,enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(if(accepting)"PAUSE NEW TOKENS" else "RESUME TOKENS")};Text(if(accepting)"Accepting tokens" else "Tokens paused",color=MINT,fontSize=12.sp)}}
      "Clinic & QR"->{
       Text(clinic?.name?:"Clinic not found",color=WHITE,fontSize=18.sp,fontWeight=FontWeight.Bold)
-      clinics.forEach{c->val bookingUrl=BOOKING_BASE_URL.trimEnd('/')+"/book/"+c.qr;val qr=remember(c.qr){qrBitmap(bookingUrl)};Card(Modifier.fillMaxWidth().padding(vertical=6.dp),colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.fillMaxWidth().padding(14.dp),horizontalAlignment=Alignment.CenterHorizontally){Text(c.name,color=WHITE,fontWeight=FontWeight.Bold);Spacer(Modifier.height(8.dp));Image(bitmap=qr.asImageBitmap(),contentDescription="Clinic booking QR code",modifier=Modifier.size(190.dp));Text("Scan to book an appointment",color=MUTED,fontSize=11.sp);Text(bookingUrl,color=MINT,fontSize=10.sp);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={val cm=ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager;cm.setPrimaryClip(android.content.ClipData.newPlainText("Clinic booking link",bookingUrl))}){Text("COPY LINK")};Button(onClick={val send=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,"Book an appointment at "+c.name+": "+bookingUrl)};ctx.startActivity(Intent.createChooser(send,"Share clinic booking link"))}){Text("SHARE")}}}}}
+      clinics.forEach{c->val bookingUrl=BOOKING_BASE_URL.trimEnd('/')+"/book/"+c.qr;val qr=remember(c.qr){qrBitmap(bookingUrl)};Card(Modifier.fillMaxWidth().padding(vertical=6.dp),colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.fillMaxWidth().padding(14.dp),horizontalAlignment=Alignment.CenterHorizontally){Text(c.name,color=WHITE,fontWeight=FontWeight.Bold);Spacer(Modifier.height(8.dp));Image(bitmap=qr.asImageBitmap(),contentDescription="Clinic booking QR code",modifier=Modifier.size(190.dp));Text("Scan to book an appointment",color=MUTED,fontSize=11.sp);Text(bookingUrl,color=MINT,fontSize=10.sp);Text("Clinic details",color=BLUE,fontWeight=FontWeight.Bold);OutlinedTextField(clinicName,{clinicName=it},label={Text("Clinic name")},modifier=Modifier.fillMaxWidth(),singleLine=true);OutlinedTextField(clinicAddress,{clinicAddress=it},label={Text("Address")},modifier=Modifier.fillMaxWidth(),singleLine=true);OutlinedTextField(clinicCity,{clinicCity=it},label={Text("City")},modifier=Modifier.fillMaxWidth(),singleLine=true);OutlinedTextField(clinicPhone,{clinicPhone=it},label={Text("Clinic phone")},modifier=Modifier.fillMaxWidth(),singleLine=true);Button(onClick={onSaveClinic(clinicName,clinicAddress,clinicCity,clinicPhone,clinicFee,openingTime,closingTime,slotMinutes,bookingEnabled)},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("SAVE CLINIC DETAILS")};Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={val cm=ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager;cm.setPrimaryClip(android.content.ClipData.newPlainText("Clinic booking link",bookingUrl))}){Text("COPY LINK")};Button(onClick={val send=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,"Book an appointment at "+c.name+": "+bookingUrl)};ctx.startActivity(Intent.createChooser(send,"Share clinic booking link"))}){Text("SHARE")}}}}}
      }
      "Consultation & Fees"->{
-      Text("Doctor consultation fee is configured during registration.",color=WHITE)
-      Text("Vistraro platform booking fee: ₹"+platformFee+" per patient booking. This is controlled by Super Admin and is separate from your consultation fee.",color=MUTED,fontSize=12.sp)
-      Spacer(Modifier.height(8.dp))
-      Text("Automatic doctor + platform split settlement requires Cashfree Easy Split activation, merchant API credentials and verified doctor beneficiary onboarding. No payment success or payout is simulated here.",color=BLUE,fontSize=12.sp)
+      Text("CONSULTATION PRICING",color=BLUE,fontWeight=FontWeight.Bold)
+      OutlinedTextField(clinicFee,{clinicFee=it.filter{c->c.isDigit()||c=='.'}},label={Text("Doctor consultation fee (₹)")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+      Text("Vistraro platform fee: ₹"+platformFee+" per new booking. This is controlled by Super Admin and charged separately.",color=MUTED,fontSize=12.sp)
+      Button(onClick={onSaveClinic(clinicName,clinicAddress,clinicCity,clinicPhone,clinicFee,openingTime,closingTime,slotMinutes,bookingEnabled)},enabled=!busy&&clinic!=null,modifier=Modifier.fillMaxWidth()){Text("SAVE CONSULTATION FEE")}
      }
      "Schedule"->{
-      Text("Clinic: "+(clinic?.name?:"Not available"),color=WHITE)
-      Text("Clinic hours and slot duration are collected during registration. Editing and calendar sync need the clinic-settings backend module.",color=MUTED,fontSize=12.sp)
+      Text("CLINIC HOURS & BOOKING AVAILABILITY",color=BLUE,fontWeight=FontWeight.Bold)
+      OutlinedTextField(openingTime,{openingTime=it},label={Text("Opening time (HH:MM)")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+      OutlinedTextField(closingTime,{closingTime=it},label={Text("Closing time (HH:MM)")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+      OutlinedTextField(slotMinutes,{slotMinutes=it.filter{c->c.isDigit()}},label={Text("Slot duration in minutes")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+      Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){Text("Accept patient bookings",color=WHITE);Switch(checked=bookingEnabled,onCheckedChange={bookingEnabled=it})}
+      Button(onClick={onSaveClinic(clinicName,clinicAddress,clinicCity,clinicPhone,clinicFee,openingTime,closingTime,slotMinutes,bookingEnabled)},enabled=!busy&&clinic!=null,modifier=Modifier.fillMaxWidth()){Text("SAVE CLINIC SCHEDULE")}
      }
      else->{
       Text(p.name,color=WHITE,fontSize=22.sp,fontWeight=FontWeight.Bold);Text(p.specialty,color=MUTED)
-      Text("Doctor ID: "+p.id,color=MUTED,fontSize=11.sp);Text("Account status: "+p.status,color=MINT,fontSize=12.sp)
-      Spacer(Modifier.height(12.dp));OutlinedButton(onClick=onLogout){Text("SIGN OUT")}
+      listOf("Email" to p.email,"Phone" to p.phone,"Medical registration" to p.registrationNumber,"Qualification" to p.qualification,"Experience" to (p.experience.toString()+" years"),"City" to p.city,"State" to p.state,"Doctor ID" to p.id,"Account status" to p.status).forEach{(k,v)->Card(Modifier.fillMaxWidth().padding(vertical=3.dp),colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(11.dp)){Text(k,color=MUTED,fontSize=10.sp);Text(v.ifBlank{"—"},color=WHITE,fontSize=13.sp,fontWeight=FontWeight.SemiBold)}}}
+      Spacer(Modifier.height(12.dp));OutlinedButton(onClick=onLogout,modifier=Modifier.fillMaxWidth()){Text("SIGN OUT")}
      }
     }
     if(error.isNotBlank())Text(error,color=Color(0xFFB42318),fontSize=11.sp)
     if(note.isNotBlank())Text(note,color=MINT,fontSize=11.sp)
    }
   }
-  Row(Modifier.fillMaxWidth().background(PANEL).padding(4.dp),horizontalArrangement=Arrangement.SpaceAround){listOf("Home","Appointments","Queue Management","Profile").forEach{label->TextButton(onClick={page=label}){Text(if(label=="Queue Management")"Queue" else label,color=if(page==label)MINT else MUTED,fontSize=10.sp)}}}
+  Row(Modifier.fillMaxWidth().background(PANEL).padding(vertical=5.dp),horizontalArrangement=Arrangement.SpaceAround,verticalAlignment=Alignment.CenterVertically){listOf("Home","Appointments","Queue Management","Profile").forEach{label->TextButton(onClick={page=label}){Column(horizontalAlignment=Alignment.CenterHorizontally){Icon(when(label){"Home"->Icons.Default.Home;"Appointments"->Icons.Default.CalendarToday;"Queue Management"->Icons.Default.ViewList;else->Icons.Default.Person},contentDescription=label,tint=if(page==label)MINT else MUTED);Text(if(label=="Queue Management")"Queue" else label,color=if(page==label)MINT else MUTED,fontSize=9.sp)}}}}
  }
 }
 
