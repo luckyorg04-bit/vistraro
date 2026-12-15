@@ -104,7 +104,6 @@ private class Api(private val ctx:Context){
   val existing=profile()
   val doctorId:String
   if(existing==null){
-   d.addProperty("status","pending")
    val(c,raw)=req("rest/v1/doctors?select=id","POST",d.toString(),mapOf("Prefer" to "return=representation"))
    if(c !in 200..299)throw Exception(msg(raw,"Doctor registration failed"))
    doctorId=try{JsonParser.parseString(raw).asJsonArray[0].asJsonObject.get("id").asString}catch(_:Throwable){throw Exception("Doctor profile was saved but the server did not return its ID. Sign in again and continue.")}
