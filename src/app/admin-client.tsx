@@ -42,21 +42,21 @@ export default function AdminClient() {
   const loadOverview=useCallback(async()=>{
     const response=await fetch("/api/admin/overview",{cache:"no-store"});
     const body=await response.json();
-    if(response.status===401){window.location.assign("/login?session=expired");return;} if(response.status===403){window.location.assign("/unauthorized");return;} if(!response.ok) throw new Error(body.error??"Dashboard load failed");
+    if(response.status===401){window.location.assign("/admin/login?session=expired");return;} if(response.status===403){window.location.assign("/unauthorized");return;} if(!response.ok) throw new Error(body.error??"Dashboard load failed");
     setOverview(body);
   },[]);
 
   const loadRecords=useCallback(async(type:string,search:string)=>{
     const response=await fetch(`/api/admin/records?type=${encodeURIComponent(type)}&q=${encodeURIComponent(search)}`,{cache:"no-store"});
     const body=await response.json();
-    if(response.status===401){window.location.assign("/login?session=expired");return;} if(response.status===403){window.location.assign("/unauthorized");return;} if(!response.ok) throw new Error(body.error??"Records load failed");
+    if(response.status===401){window.location.assign("/admin/login?session=expired");return;} if(response.status===403){window.location.assign("/unauthorized");return;} if(!response.ok) throw new Error(body.error??"Records load failed");
     setRecords(body.records??[]);
   },[]);
 
   const loadSettings=useCallback(async()=>{
     const response=await fetch("/api/admin/settings",{cache:"no-store"});
     const body=await response.json();
-    if(response.status===401){window.location.assign("/login?session=expired");return;}
+    if(response.status===401){window.location.assign("/admin/login?session=expired");return;}
     if(response.status===403){window.location.assign("/unauthorized");return;}
     if(!response.ok) throw new Error(body.error??"Settings load failed");
     const amount=Number(body.bookingFeeRupees??5);
@@ -116,7 +116,7 @@ export default function AdminClient() {
     const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY??process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if(url&&key) await createBrowserClient(url,key).auth.signOut();
-    window.location.href="/login";
+    window.location.href="/admin/login";
   }
 
   const title=sections.find(s=>s.key===active)?.label??"Overview";
