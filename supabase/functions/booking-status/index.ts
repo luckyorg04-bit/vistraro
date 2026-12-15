@@ -1,0 +1,20 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
+const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
+Deno.serve(async(req:Request)=>{
+ if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
+ if(req.method!=="POST")return json({error:"Method not allowed"},405);
+ const url=Deno.env.get("SUPABASE_URL"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+ if(!url||!service)return json({error:"Booking status service unavailable"},503);
+ try{
+  const {order_id}=await req.json();
+  if(typeof order_id!=="string"||!/^VIS[A-F0-9]{24}$/.test(order_id))return json({error:"Invalid booking reference"},400);
+  const supabase=createClient(url,service,{auth:{persistSession:false}});
+  const {data,error}=await supabase.from("payments").select("status,amount_paise,appointments(booking_code,status,token_number,starts_at,patient_name_snapshot,clinics(name))").eq("provider_order_id",order_id).maybeSingle();
+  if(error||!data)return json({error:"Booking not found"},404);
+  const a=Array.isArray(data.appointments)?data.appointments[0]:data.appointments;
+  const c=a?.clinics?(Array.isArray(a.clinics)?a.clinics[0]:a.clinics):null;
+  return json({payment_status:data.status,amount_paise:data.amount_paise,booking_code:a?.booking_code||null,appointment_status:a?.status||null,token_number:a?.token_number??null,starts_at:a?.starts_at||null,patient_name:a?.patient_name_snapshot||null,clinic_name:c?.name||null});
+ }catch(e){return json({error:e instanceof Error?e.message:"Status lookup failed"},500)}
+});
