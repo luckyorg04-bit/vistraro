@@ -156,7 +156,7 @@ private class Api(private val ctx:Context){
  LaunchedEffect(logged,clinicId,profile?.id){if(logged&&profile!=null&&clinicId.isNotBlank()){while(true){try{val q=api.syncQueue(clinicId,profile!!.id);current=q.first;last=q.second;accepting=q.third;appointments=api.appointments(profile!!.id)}catch(_:Throwable){};delay(5000)}}}
  MaterialTheme(colorScheme=lightColorScheme(primary=MINT,secondary=BLUE,background=BG,surface=PANEL,onSurface=WHITE,error=Color(0xFFB42318))){
   Surface(Modifier.fillMaxSize(),color=BG){
-   if(!logged)Auth(phone,otp,otpSent,busy,error,{phone=it},{otp=it},{task{api.sendOtp(phone);otpSent=true;otp="";note="Demo OTP is 123456."},{otpSent=false;otp=""}){task{api.verifyOtp(phone,otp);fields["phone"]=phone;logged=true;note="Mobile number verified."}}
+    if(!logged) Auth(phone,otp,otpSent,busy,error,{ v -> phone=v },{ v -> otp=v },{ task { api.sendOtp(phone); otpSent=true; otp=""; note="Demo OTP is 123456." } },{ otpSent=false; otp="" },{ task { api.verifyOtp(phone,otp); fields["phone"]=phone; logged=true; note="Mobile number verified." } })
    else if(profile==null&&!busy)Registration(fields,docs,docType,busy,error,{docType=it},{docs=it}){task{api.register(fields.toMap(),docs);profile=api.profile();note="Application submitted for Super Admin review."}}
    else if(profile==null)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=MINT)}
    else if(profile!!.status !in listOf("active","verified"))Pending(profile!!,busy,error,{refresh()},{api.logout();logged=false;profile=null})
