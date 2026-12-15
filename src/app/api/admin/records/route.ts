@@ -1,0 +1,34 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getAdminContext } from "@/lib/admin-server";
+
+const tables = {
+  doctors: "id,full_name,email,phone,specialty,registration_number,status,created_at",
+  patients: "id,full_name,phone,city,status,created_at",
+  appointments: "id,booking_code,patient_id,doctor_id,clinic_id,starts_at,token_number,status,booking_fee_paise,created_at",
+  clinics: "id,name,doctor_id,address,city,is_active,created_at",
+  payments: "id,appointment_id,doctor_id,purpose,amount_paise,currency,status,created_at",
+  activity: "id,actor_user_id,action,target_table,target_id,metadata,created_at"
+} as const;
+
+export async function GET(request: NextRequest) {
+  const context = await getAdminContext();
+  if ("error" in context) return context.error;
+  const type = request.nextUrl.searchParams.get("type") as keyof typeof tables | null;
+  if (!type || !(type in tables)) return NextResponse.json({ error: "Unknown record type." }, { status: 400 });
+  const limit = Math.min(Math.max(Number(request.nextUrl.searchParams.get("limit") ?? 100), 1), 200);
+  const query = request.nextUrl.searchParams.get("q")?.trim() ?? "";
+  const table = type === "activity" ? "admin_audit_logs" : type;
+  let builder = context.supabase.from(table).select(tables[type]).order("created_at", { ascending: false }).limit(limit);
+
+  if (query) {
+    const searchable: Partial<Record<keyof typeof tables, string>> = {
+      doctors: "full_name", patients: "full_name", appointments: "booking_code",
+      clinics: "name", payments: "purpose", activity: "action"
+    };
+    const column = searchable[type];
+    if (column) builder = builder.ilike(column, `%${query.replace(/[%_,]/g, " ")}%`);
+  }
+  const { data, error } = await builder;
+  if (error) return NextResponse.json({ error: "Unable to load records." }, { status: 500 });
+  return NextResponse.json({ records: data ?? [] });
+}
