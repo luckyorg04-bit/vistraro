@@ -1,11 +1,12 @@
 "use client";
 import {useEffect,useState} from "react";
-import {useSearchParams} from "next/navigation";
+
 type Status={payment_status:string;amount_paise:number;booking_code:string|null;appointment_status:string|null;token_number:number|null;starts_at:string|null;patient_name:string|null;clinic_name:string|null};
 const url=process.env.NEXT_PUBLIC_SUPABASE_URL||"",key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY||"";
 export default function BookingStatusPage(){
- const params=useSearchParams(),order=params.get("order_id")||"";
+ const [order,setOrder]=useState("");
  const [data,setData]=useState<Status|null>(null),[error,setError]=useState(""),[loading,setLoading]=useState(true);
+ useEffect(()=>{setOrder(new URLSearchParams(window.location.search).get("order_id")||"")},[]);
  useEffect(()=>{if(!order)return;let active=true;const load=async()=>{try{const r=await fetch(url+"/functions/v1/booking-status",{method:"POST",headers:{"Content-Type":"application/json",apikey:key,Authorization:"Bearer "+key},body:JSON.stringify({order_id:order})});const j=await r.json();if(!r.ok)throw new Error(j.error||"Unable to verify booking");if(active){setData(j);setError("");setLoading(false)}}catch(e){if(active){setError(e instanceof Error?e.message:"Status unavailable");setLoading(false)}}};load();const t=setInterval(()=>{if(!data||data.payment_status==="pending")load()},4000);return()=>{active=false;clearInterval(t)}},[order,data?.payment_status]);
  const paid=data?.payment_status==="paid"&&data?.appointment_status==="confirmed";
  return <main style={{minHeight:"100vh",background:"#071018",color:"#e9fbf7",display:"grid",placeItems:"center",padding:20,fontFamily:"Arial,sans-serif"}}><section style={{width:"min(100%,520px)",background:"#101f2a",border:"1px solid #21434a",borderRadius:18,padding:28}}>
