@@ -1,4 +1,6 @@
 package com.vistraro.doctor
+
+// Platform booking fee is fetched from the shared Super Admin setting.
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
