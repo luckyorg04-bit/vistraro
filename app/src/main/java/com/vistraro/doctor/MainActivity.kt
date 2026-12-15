@@ -71,7 +71,9 @@ private class Api(private val ctx:Context){
  }
  private fun msg(raw:String,fallback:String)=try{val o=JsonParser.parseString(raw).asJsonObject;o.get("message")?.asString?:o.get("msg")?.asString?:o.get("error_description")?.asString?:fallback}catch(_:Throwable){fallback}
  suspend fun sendOtp(phone:String){
-  if(phone.filter{it.isDigit()}.length!=10)throw Exception("Enter a valid 10-digit mobile number.")
+  val digits=phone.filter{it.isDigit()}
+  val mobile=when{digits.length==12&&digits.startsWith("91")->digits.drop(2);digits.length==11&&digits.startsWith("0")->digits.drop(1);else->digits}
+  if(mobile.length!=10||mobile.firstOrNull() !in '6'..'9')throw Exception("Enter a valid Indian mobile number (10 digits).")
  }
  suspend fun verifyOtp(phone:String,otp:String){
   if(otp!="123456")throw Exception("Invalid demo OTP. Use 123456.")
@@ -174,8 +176,8 @@ private class Api(private val ctx:Context){
     Text(if(otpSent)"Verify your number" else "Welcome, Doctor",color=WHITE,fontSize=23.sp,fontWeight=FontWeight.Bold)
     Text(if(otpSent)"Enter the demo OTP sent for +91 $phone" else "Sign in or create your doctor account using your mobile number.",color=MUTED,fontSize=13.sp)
     if(!otpSent){
-     OutlinedTextField(phone,onPhone,label={Text("Mobile number")},modifier=Modifier.fillMaxWidth(),singleLine=true,leadingIcon={Text("+91",color=WHITE)},placeholder={Text("10-digit number")})
-     Button(onClick=onSend,enabled=!busy&&phone.filter{it.isDigit()}.length==10,modifier=Modifier.fillMaxWidth().height(52.dp)){Text("CONTINUE")}
+     OutlinedTextField(phone,{ raw -> val digits=raw.filter{it.isDigit()}; val normalized=when{digits.startsWith("91")&&digits.length>10->digits.drop(2);digits.startsWith("0")&&digits.length>10->digits.drop(1);else->digits}; onPhone(normalized.take(10)) },label={Text("Mobile number")},modifier=Modifier.fillMaxWidth(),singleLine=true,leadingIcon={Text("+91",color=WHITE)},placeholder={Text("10-digit number")},supportingText={Text("Enter 10 digits only; country code +91 is already shown.")})
+     Button(onClick=onSend,enabled=!busy&&phone.filter{it.isDigit()}.length==10&&phone.filter{it.isDigit()}.firstOrNull() in '6'..'9',modifier=Modifier.fillMaxWidth().height(52.dp)){Text("CONTINUE")}
     }else{
      OutlinedTextField(otp,onOtp,label={Text("6-digit OTP")},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("123456")})
      Text("Demo mode: use OTP 123456. No SMS is sent.",color=MINT,fontSize=12.sp)
