@@ -24,6 +24,8 @@ Set these in Hostinger's Node.js application environment before building:
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_YOUR_PUBLIC_KEY
+# Optional canonical public origin
+NEXT_PUBLIC_APP_URL=https://pleasant-forestgreen-toad-77.hostingersite.com
 ```
 
 Use the project's publishable key (or legacy anon key). Never place a Supabase service-role/secret key in a `NEXT_PUBLIC_*` variable or in this ZIP.
@@ -46,7 +48,7 @@ The ZIP contains the deployed function source under `supabase/functions/`:
 - `cashfree-webhook`
 - `booking-status`
 
-These are already deployed and active in the connected Supabase project. Do not redeploy them just to fix a Hostinger 404. If setting up a new Supabase project, deploy each with `supabase functions deploy <function-name> --no-verify-jwt` after setting server-side secrets. Required secrets: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `CASHFREE_WEBHOOK_SECRET`, and `CASHFREE_ENV` (`SANDBOX` or `PRODUCTION`). `CASHFREE_API_VERSION` is optional. Set secrets in Supabase only; never put them in the web ZIP or `NEXT_PUBLIC_*` variables. Configure Cashfree to send payment webhooks to the `cashfree-webhook` function URL.
+These are already deployed and active in the connected Supabase project. Do not redeploy them just to fix a Hostinger 404. If setting up a new Supabase project, deploy each with `supabase functions deploy <function-name> --no-verify-jwt` after setting server-side secrets. Required Supabase Edge Function secrets: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `CASHFREE_ENV` (`SANDBOX` or `PRODUCTION`), and `PUBLIC_APP_URL=https://pleasant-forestgreen-toad-77.hostingersite.com`. `CASHFREE_API_VERSION` defaults to `2025-01-01`. `CASHFREE_WEBHOOK_SECRET` is optional; if set, it must equal the Cashfree client secret used to sign webhooks. Keep all secret keys in Supabase only. Never put service-role or Cashfree secret keys in Hostinger, the web ZIP, Android APKs, or any `NEXT_PUBLIC_*` variable. Configure Cashfree to send payment webhooks to the `cashfree-webhook` function URL.
 
 The QR slug is a clinic identifier, not a patient or appointment identifier. Do not put patient data in the QR URL.
 
@@ -57,6 +59,12 @@ If the home page works but `/book/<slug>` returns the Hostinger 404 page:
 - Confirm the application is configured as a Next.js/Node.js app, not a static HTML site.
 - Rebuild and restart the Node.js application after setting environment variables.
 - Test `/book/invalid-test-slug`: the Next.js booking UI should load and show an invalid/closed clinic message. A generic Hostinger 404 means the route is not being served by the current Next.js deployment.
+
+## Doctor registration authentication
+The Doctor APK uses Supabase Phone OTP (`auth/v1/otp` and `auth/v1/verify`), not a demo OTP. Enable Phone Auth in Supabase Authentication and configure a production SMS provider before testing doctor registration. Disable Anonymous Sign-ins once the SMS flow is ready.
+
+## Separate Android apps
+The repository contains two Android modules: `:app` (Doctor APK, package `com.vistraro.doctor`) and `:admin` (Super Admin APK, package `com.vistraro.admin`). CI builds them separately. Debug APKs are for device testing; a Play Store release requires a release keystore and signed release build.
 
 ## QR refresh
 After installing an APK that uses a new base domain, generate a fresh QR from the doctor app and scan it. A previously printed QR physically encodes its old URL and cannot be changed by a web redeploy.
