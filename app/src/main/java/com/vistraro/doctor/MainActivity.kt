@@ -179,23 +179,76 @@ private class Api(private val ctx:Context){
 }
 @Composable private fun Registration(f:Map<String,String>,docs:List<Doc>,type:String,busy:Boolean,error:String,onType:(String)->Unit,onDocs:(List<Doc>)->Unit,onSubmit:()->Unit){
  val ctx=androidx.compose.ui.platform.LocalContext.current
+ val state=f as androidx.compose.runtime.snapshots.SnapshotStateMap<String,String>
+ var step by remember{mutableIntStateOf(1)}
+ var pinStatus by remember{mutableStateOf("")}
  val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){val name=uri.lastPathSegment?.substringAfterLast('/')?:"document";val mime=ctx.contentResolver.getType(uri)?:"application/pdf";onDocs(docs.filterNot{it.type==type}+Doc(type,uri,name,mime))}}
+ LaunchedEffect(state["postal"]){
+  val pin=state["postal"].orEmpty()
+  if(pin.length==6&&pin.all{it.isDigit()}){
+   pinStatus="Finding PIN code address..."
+   try{
+    val raw=withContext(Dispatchers.IO){OkHttpClient().newCall(Request.Builder().url("https://api.postalpincode.in/pincode/"+pin).build()).execute().use{it.body?.string().orEmpty()}}
+    val po=JsonParser.parseString(raw).asJsonArray.firstOrNull()?.asJsonObject?.getAsJsonArray("PostOffice")?.firstOrNull()?.asJsonObject
+    if(po!=null){state["city"]=po.get("District")?.asString.orEmpty();state["state"]=po.get("State")?.asString.orEmpty();pinStatus="Location found: "+state["city"]+", "+state["state"]}
+    else pinStatus="PIN not found. Enter address manually."
+   }catch(_:Throwable){pinStatus="Could not fetch PIN details. Enter manually."}
+  }else pinStatus=""
+ }
  Column(Modifier.fillMaxSize().padding(16.dp)){
-  Text("DOCTOR REGISTRATION",color=MINT,fontSize=22.sp,fontWeight=FontWeight.Black);Text("Submit professional details, clinic and verification files.",color=MUTED,fontSize=12.sp)
-  Spacer(Modifier.height(8.dp))
-  LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)){
-   item{Head("PERSONAL & PROFESSIONAL")}
-   listOf("name" to "Full name","email" to "Email","phone" to "Mobile number","dob" to "Date of birth YYYY-MM-DD","gender" to "Gender","specialty" to "Specialization","reg" to "Medical registration number","qualification" to "Qualification","experience" to "Experience years","bio" to "Professional bio").forEach{(k,l)->item{Field(l,f[k]?: ""){(f as androidx.compose.runtime.snapshots.SnapshotStateMap<String,String>)[k]=it}}}
-   item{Head("CLINIC & FEES")}
-   listOf("clinic" to "Clinic / Hospital name","address" to "Full address","city" to "City","state" to "State","postal" to "PIN code","fee" to "Consultation fee ₹","booking" to "Booking fee ₹","opening" to "Opening time HH:MM:SS","closing" to "Closing time HH:MM:SS","slot" to "Slot duration minutes").forEach{(k,l)->item{Field(l,f[k]?: ""){(f as androidx.compose.runtime.snapshots.SnapshotStateMap<String,String>)[k]=it}}}
-   item{Head("REQUIRED DOCUMENTS")};item{Text("PDF / JPG / PNG • up to 10 MB each",color=MUTED,fontSize=11.sp)}
-   item{Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("medical_registration","degree_certificate","identity_proof","clinic_proof").forEach{FilterChip(selected=type==it,onClick={onType(it)},label={Text(it.replace("_"," "),fontSize=9.sp)})}}}
-   item{OutlinedButton(onClick={picker.launch(arrayOf("application/pdf","image/jpeg","image/png"))},modifier=Modifier.fillMaxWidth()){Text("ATTACH DOCUMENT")}}
-   items(docs){Text("✓ "+it.type.replace("_"," ")+": "+it.name,color=MINT,fontSize=11.sp)}
-   if(error.isNotBlank())item{Text(error,color=Color(0xFFFF8795),fontSize=12.sp)}
-   item{Text("Medical registration and degree certificate are required. Application remains pending until admin approval.",color=MUTED,fontSize=11.sp)}
+  Text("DOCTOR REGISTRATION",color=MINT,fontSize=21.sp,fontWeight=FontWeight.Black)
+  Text("Three-step guided registration",color=MUTED,fontSize=12.sp)
+  Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){(1..3).forEach{n->Column(Modifier.weight(1f)){Text("STEP "+n,color=if(step==n)MINT else MUTED,fontSize=10.sp,fontWeight=FontWeight.Bold);Box(Modifier.fillMaxWidth().height(5.dp).background(if(step>=n)MINT else Color(0xFFE2E8F0),RoundedCornerShape(8.dp)))}}}
+  LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
+   if(step==1){
+    item{Head("1. PERSONAL & PROFESSIONAL DETAILS")}
+    listOf("name" to "Full name","email" to "Email address","phone" to "Mobile number","dob" to "Date of birth (YYYY-MM-DD)").forEach{(k,l)->item{Field(l,state[k].orEmpty()){state[k]=it}}}
+    item{ChoiceField("Gender",state["gender"].orEmpty(),listOf("Male","Female","Other")){state["gender"]=it}}
+    item{ChoiceField("Specialization",state["specialty"].orEmpty(),listOf("General Physician","Cardiologist","Dermatologist","Dentist","Pediatrician","Gynecologist","Orthopedic","Neurologist","Psychiatrist","ENT","Ophthalmologist","Other")){state["specialty"]=it}}
+    item{Field("Medical registration number",state["reg"].orEmpty()){state["reg"]=it}}
+    item{ChoiceField("Qualification",state["qualification"].orEmpty(),listOf("MBBS","BDS","BAMS","BHMS","BUMS","MD","MS","DNB","MDS","DM","MCh","Other")){state["qualification"]=it}}
+    item{ChoiceField("Experience (years)",state["experience"].orEmpty(),listOf("0","1","2","3","4","5","6-10","11-15","16-20","20+","Other")){state["experience"]=it}}
+    item{Field("Professional bio (optional)",state["bio"].orEmpty()){state["bio"]=it}}
+   }else if(step==2){
+    item{Head("2. CLINIC & CONSULTATION SETUP")}
+    item{Field("Clinic / Hospital name",state["clinic"].orEmpty()){state["clinic"]=it}}
+    item{Field("6-digit PIN code",state["postal"].orEmpty()){state["postal"]=it.filter{c->c.isDigit()}.take(6)}}
+    if(pinStatus.isNotBlank())item{Text(pinStatus,color=MINT,fontSize=11.sp)}
+    item{Field("Street / locality",state["address"].orEmpty()){state["address"]=it}}
+    item{Field("City / District",state["city"].orEmpty()){state["city"]=it}}
+    item{Field("State",state["state"].orEmpty()){state["state"]=it}}
+    item{Field("Clinic contact number",state["clinic_phone"].orEmpty()){state["clinic_phone"]=it}}
+    item{ChoiceField("Consultation fee (₹)",state["fee"].orEmpty(),listOf("0","100","200","300","400","500","700","1000","1500","Other")){state["fee"]=it}}
+    item{Text("Vistraro platform fee is controlled by the platform, not by the doctor.",color=BLUE,fontSize=11.sp)}
+    item{Field("Opening time (HH:MM)",state["opening"].orEmpty()){state["opening"]=it}}
+    item{Field("Closing time (HH:MM)",state["closing"].orEmpty()){state["closing"]=it}}
+    item{ChoiceField("Slot duration (minutes)",state["slot"].orEmpty(),listOf("10","15","20","30","45","60","Other")){state["slot"]=it}}
+   }else{
+    item{Head("3. DOCUMENTS & FINAL REVIEW")}
+    item{Text("PDF, JPG or PNG • maximum 10 MB each",color=MUTED,fontSize=12.sp)}
+    item{Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("medical_registration","degree_certificate","identity_proof","clinic_proof").forEach{FilterChip(selected=type==it,onClick={onType(it)},label={Text(it.replace("_"," "),fontSize=9.sp)})}}}
+    item{OutlinedButton(onClick={picker.launch(arrayOf("application/pdf","image/jpeg","image/png"))},modifier=Modifier.fillMaxWidth()){Text("ATTACH DOCUMENT")}}
+    items(docs){Text("✓ "+it.type.replace("_"," ")+": "+it.name,color=MINT,fontSize=11.sp)}
+    item{Head("APPLICATION SUMMARY")}
+    listOf("Doctor" to state["name"],"Specialty" to state["specialty"],"Qualification" to state["qualification"],"Experience" to state["experience"],"Clinic" to state["clinic"],"City" to state["city"],"Consultation fee" to state["fee"]).forEach{(k,v)->item{Text(k+": "+v.orEmpty(),color=WHITE,fontSize=12.sp)}}
+    item{Text("Medical registration and degree certificates are mandatory. Admin approval is required before dashboard access.",color=MUTED,fontSize=11.sp)}
+   }
+   if(error.isNotBlank())item{Text(error,color=Color(0xFFB42318),fontSize=12.sp)}
   }
-  Button(onClick=onSubmit,enabled=!busy&&listOf("name","email","phone","specialty","reg","qualification","clinic","address","city","state").all{!f[it].isNullOrBlank()}&&docs.any{it.type=="medical_registration"}&&docs.any{it.type=="degree_certificate"},modifier=Modifier.fillMaxWidth()){Text(if(busy)"SUBMITTING..." else "SUBMIT FOR APPROVAL")}
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+   if(step>1)OutlinedButton(onClick={step--},modifier=Modifier.weight(1f)){Text("BACK")}
+   Button(onClick={if(step<3)step++ else onSubmit()},enabled=!busy&&when(step){1->listOf("name","email","phone","specialty","reg","qualification","experience").all{!state[it].isNullOrBlank()};2->listOf("clinic","postal","address","city","state","fee","opening","closing","slot").all{!state[it].isNullOrBlank()}&&state["postal"]?.length==6;else->docs.any{it.type=="medical_registration"}&&docs.any{it.type=="degree_certificate"}},modifier=Modifier.weight(1f)){Text(if(step<3)"CONTINUE" else if(busy)"SUBMITTING..." else "SUBMIT APPLICATION")}
+  }
+ }
+}
+@Composable private fun ChoiceField(label:String,value:String,options:List<String>,onSelect:(String)->Unit){
+ var expanded by remember{mutableStateOf(false)}
+ Column(verticalArrangement=Arrangement.spacedBy(3.dp)){
+  Text(label,color=MUTED,fontSize=12.sp)
+  androidx.compose.material3.ExposedDropdownMenuBox(expanded=expanded,onExpandedChange={expanded=it}){
+   OutlinedTextField(value=value,onValueChange={onSelect(it)},modifier=Modifier.fillMaxWidth().menuAnchor(),singleLine=true,label={Text("Select or type")},trailingIcon={androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(expanded)})
+   androidx.compose.material3.ExposedDropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){options.forEach{option->androidx.compose.material3.DropdownMenuItem(text={Text(option)},onClick={onSelect(option);expanded=false})}}
+  }
  }
 }
 @Composable private fun Field(label:String,value:String,onChange:(String)->Unit){OutlinedTextField(value,onChange,label={Text(label)},modifier=Modifier.fillMaxWidth(),singleLine=true)}
