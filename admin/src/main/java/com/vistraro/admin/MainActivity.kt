@@ -50,7 +50,7 @@ class MainActivity:ComponentActivity(){
 
 private data class Doctor(val id:String,val name:String,val specialty:String,val status:String,val phone:String,val city:String)
 private data class Document(val type:String,val name:String,val url:String?)
-private data class Detail(val doctor:JsonObject,val clinics:JsonArray,val documents:List<Document>,val schedules:JsonArray)
+private data class Detail(val doctor:JsonObject,val clinics:JsonArray,val documents:List<Document>,val schedules:JsonArray,val holidays:JsonArray)
 
 private class AdminApi(ctx:Context){
  private val prefs=ctx.getSharedPreferences("vistraro_admin",Context.MODE_PRIVATE)
@@ -91,6 +91,8 @@ private class AdminApi(ctx:Context){
   if(cc !in 200..299)throw Exception(message(cr,"Clinic details unavailable"))
   val(sc,sr)=request("rest/v1/doctor_schedules?select=*&doctor_id=eq.$id&order=weekday.asc")
   if(sc !in 200..299)throw Exception(message(sr,"Schedule details unavailable"))
+  val(hc,hr)=request("rest/v1/doctor_holidays?select=*&doctor_id=eq.$id&order=holiday_date.asc")
+  if(hc !in 200..299)throw Exception(message(hr,"Clinic holidays unavailable"))
   val(dc,dr)=request("rest/v1/doctor_documents?select=id,document_type,storage_path,original_file_name,review_status&doctor_id=eq.$id")
   if(dc !in 200..299)throw Exception(message(dr,"Verification documents unavailable"))
   val docs=JsonParser.parseString(dr).asJsonArray.map{doc->
@@ -100,7 +102,7 @@ private class AdminApi(ctx:Context){
    val signed=if(sc2 in 200..299)try{val v=JsonParser.parseString(sr2).asJsonObject.get("signedURL").asString;base+"/storage/v1"+v.removePrefix("/storage/v1")}catch(_:Throwable){null}else null
    Document(o.str("document_type"),o.str("original_file_name"),signed)
   }
-  return Detail(d,JsonParser.parseString(cr).asJsonArray,docs,JsonParser.parseString(sr).asJsonArray)
+  return Detail(d,JsonParser.parseString(cr).asJsonArray,docs,JsonParser.parseString(sr).asJsonArray,JsonParser.parseString(hr).asJsonArray)
  }
  suspend fun setDoctorStatus(id:String,status:String){
   val(c,raw)=request("rest/v1/doctors?id=eq.$id","PATCH",JsonObject().apply{addProperty("status",status);if(status=="rejected")addProperty("rejection_reason","Application rejected by platform administrator.")else add("rejection_reason",null)}.toString())
@@ -209,6 +211,8 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
     items(detail.clinics.toList()){c->val o=c.asJsonObject;Text(o.str("name")+" · "+o.str("address")+" · "+o.str("city"),color=INK,fontSize=12.sp)}
     item{Text("VERIFICATION DOCUMENTS",color=TEAL,fontWeight=FontWeight.Bold)}
     items(detail.documents){doc->Column{Text(label(doc.type)+": "+doc.name,color=INK,fontSize=12.sp);doc.url?.let{url->TextButton(onClick={onOpen(url)}){Text("OPEN DOCUMENT")}}?:Text("Document link unavailable",color=MUTED,fontSize=10.sp)}}
+    item{Text("CLINIC HOLIDAYS",color=TEAL,fontWeight=FontWeight.Bold)}
+    items(detail.holidays.toList()){h->val o=h.asJsonObject;Text(o.str("holiday_date")+" · "+o.str("reason"),color=INK,fontSize=11.sp)}
     item{Text("WEEKLY SCHEDULE",color=TEAL,fontWeight=FontWeight.Bold)}
     items(detail.schedules.toList()){s->val o=s.asJsonObject;Text("Day "+o.get("weekday").asInt+": "+o.str("start_time")+" – "+o.str("end_time"),color=INK,fontSize=11.sp)}
    }
