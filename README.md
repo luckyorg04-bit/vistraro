@@ -34,7 +34,7 @@ Never expose or commit a Supabase service-role key. The app uses only a publisha
 - Status operations: verify/reject/suspend doctors; activate/suspend/block patients; update appointment status.
 - Database audit triggers capture inserts, updates and deletes on operational tables.
 
-Payment gateway, SMS/WhatsApp, external email and other integrations are intentionally deferred. This repository is public; do not commit credentials or private customer data.
+Public QR patient booking and Cashfree payment functions are included. The active Supabase Edge Function source is stored under `supabase/functions/`; server-side Cashfree and Supabase secrets must remain in Supabase secrets. SMS/WhatsApp and external email integrations are not included. This repository is public; do not commit credentials or private customer data.
 
 ## Temporary production domain
 - Web app and clinic booking base URL: `https://pleasant-forestgreen-toad-77.hostingersite.com`
