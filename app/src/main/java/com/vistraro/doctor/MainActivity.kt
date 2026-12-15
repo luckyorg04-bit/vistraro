@@ -148,7 +148,7 @@ private class Api(private val ctx:Context){
   if(c !in 200..299)throw Exception(msg(raw,"Clinic fetch failed"))
   return JsonParser.parseString(raw).asJsonArray.map{val o=it.asJsonObject;Clinic(o.get("id").asString,o.get("name").asString,o.get("qr_slug")?.asString?:"")}
  }
- suspend fun appointments(id:String):List<JsonObject>{
+ suspend fun bookingFeeRupees():Double{\n  val(c,raw)=req("rest/v1/rpc/get_public_booking_fee","POST","{}")\n  if(c !in 200..299)throw Exception(msg(raw,"Platform fee unavailable"))\n  return JsonParser.parseString(raw).asInt/100.0\n }\n suspend fun appointments(id:String):List<JsonObject>{
   val(c,raw)=req("rest/v1/appointments?select=id,booking_code,patient_id,token_number,status,starts_at,patient_name_snapshot,patient_phone_snapshot,patients(full_name,phone)&doctor_id=eq."+id+"&order=token_number.asc&limit=200")
   if(c !in 200..299)throw Exception(msg(raw,"Appointment fetch failed"))
   return JsonParser.parseString(raw).asJsonArray.map{it.asJsonObject}
@@ -169,11 +169,11 @@ private class Api(private val ctx:Context){
  var logged by remember{mutableStateOf(api.restore())};var busy by remember{mutableStateOf(false)};var error by remember{mutableStateOf("")};var note by remember{mutableStateOf("")}
  var phone by remember{mutableStateOf("")};var otp by remember{mutableStateOf("")};var otpSent by remember{mutableStateOf(false)}
  var profile by remember{mutableStateOf<Profile?>(null)};var clinics by remember{mutableStateOf(listOf<Clinic>())};var appointments by remember{mutableStateOf(listOf<JsonObject>())}
- var clinicId by remember{mutableStateOf("")};var current by remember{mutableIntStateOf(0)};var last by remember{mutableIntStateOf(0)};var accepting by remember{mutableStateOf(true)}
+ var clinicId by remember{mutableStateOf("")};var current by remember{mutableIntStateOf(0)};var last by remember{mutableIntStateOf(0)};var accepting by remember{mutableStateOf(true)};var platformFee by remember{mutableStateOf(5.0)}
  val fields=remember{mutableStateMapOf<String,String>().apply{putAll(mapOf("name" to "","email" to "","phone" to "","dob" to "","gender" to "","specialty" to "","reg" to "","qualification" to "","experience" to "","bio" to "","clinic" to "","address" to "","city" to "","state" to "","postal" to "","fee" to "0","booking" to "5","opening" to "09:00:00","closing" to "18:00:00","slot" to "15"))}}
  var docs by remember{mutableStateOf(listOf<Doc>())};var docType by remember{mutableStateOf("medical_registration")}
  fun task(block:suspend()->Unit){scope.launch{busy=true;error="";note="";try{block()}catch(t:Throwable){error=t.message?:"Request failed"}finally{busy=false}}}
- fun refresh(){task{profile=api.profile();if(profile!=null){clinics=api.clinics(profile!!.id);appointments=api.appointments(profile!!.id);if(clinicId.isBlank())clinicId=clinics.firstOrNull()?.id?:"";if(clinicId.isNotBlank()){val q=api.syncQueue(clinicId,profile!!.id);current=q.first;last=q.second;accepting=q.third}}}}
+ fun refresh(){task{profile=api.profile();platformFee=api.bookingFeeRupees();if(profile!=null){clinics=api.clinics(profile!!.id);appointments=api.appointments(profile!!.id);if(clinicId.isBlank())clinicId=clinics.firstOrNull()?.id?:"";if(clinicId.isNotBlank()){val q=api.syncQueue(clinicId,profile!!.id);current=q.first;last=q.second;accepting=q.third}}}}
  LaunchedEffect(logged){if(logged)refresh()}
  LaunchedEffect(logged,clinicId,profile?.id){if(logged&&profile!=null&&clinicId.isNotBlank()){while(true){try{val q=api.syncQueue(clinicId,profile!!.id);current=q.first;last=q.second;accepting=q.third;appointments=api.appointments(profile!!.id)}catch(_:Throwable){};delay(5000)}}}
  MaterialTheme(colorScheme=lightColorScheme(primary=MINT,secondary=BLUE,background=BG,surface=PANEL,onSurface=WHITE,error=Color(0xFFB42318))){
@@ -182,7 +182,7 @@ private class Api(private val ctx:Context){
    else if(profile==null&&!busy)Registration(fields,docs,docType,busy,error,{docType=it},{docs=it}){task{api.register(fields.toMap(),docs);profile=api.profile();note="Application submitted for Super Admin review."}}
    else if(profile==null)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=MINT)}
    else if(profile!!.status !in listOf("active","verified"))Pending(profile!!,busy,error,{refresh()},{api.logout();logged=false;profile=null})
-   else Dashboard(profile!!,clinics,appointments,clinicId,current,last,accepting,busy,error,note,{clinicId=it},{task{current=api.next(clinicId);note="Now serving token #"+current}},{task{api.toggle(clinicId,!accepting);accepting=!accepting}},{refresh()},{id,s->task{api.appointmentStatus(id,s);appointments=api.appointments(profile!!.id)}},{api.logout();logged=false;profile=null})
+   else Dashboard(profile!!,clinics,appointments,clinicId,current,last,accepting,platformFee,busy,error,note,{clinicId=it},{task{current=api.next(clinicId);note="Now serving token #"+current}},{task{api.toggle(clinicId,!accepting);accepting=!accepting}},{refresh()},{id,s->task{api.appointmentStatus(id,s);appointments=api.appointments(profile!!.id)}},{api.logout();logged=false;profile=null})
   }
  }
 }
@@ -299,7 +299,7 @@ private class Api(private val ctx:Context){
   Button(onClick=onRefresh,enabled=!busy){Text("CHECK APPROVAL STATUS")};OutlinedButton(onClick=onLogout){Text("SIGN OUT")}
  }
 }
-@Composable private fun Dashboard(p:Profile,clinics:List<Clinic>,appointments:List<JsonObject>,clinicId:String,current:Int,last:Int,accepting:Boolean,busy:Boolean,error:String,note:String,
+@Composable private fun Dashboard(p:Profile,clinics:List<Clinic>,appointments:List<JsonObject>,clinicId:String,current:Int,last:Int,accepting:Boolean,platformFee:Double,busy:Boolean,error:String,note:String,
  onClinic:(String)->Unit,onNext:()->Unit,onToggle:()->Unit,onRefresh:()->Unit,onAppointment:(String,String)->Unit,onLogout:()->Unit){
  var page by remember{mutableStateOf("Home")}
  val ctx=LocalContext.current
@@ -345,7 +345,7 @@ private class Api(private val ctx:Context){
      }
      "Consultation & Fees"->{
       Text("Doctor consultation fee is configured during registration.",color=WHITE)
-      Text("Platform booking fee is decided and controlled by Vistraro. It is not editable in the Doctor App.",color=MUTED,fontSize=12.sp)
+      Text("Vistraro platform booking fee: ₹"+platformFee+" per patient booking. This is controlled by Super Admin and is separate from your consultation fee.",color=MUTED,fontSize=12.sp)
       Spacer(Modifier.height(8.dp))
       Text("Automatic doctor + platform split settlement requires Cashfree Easy Split activation, merchant API credentials and verified doctor beneficiary onboarding. No payment success or payout is simulated here.",color=BLUE,fontSize=12.sp)
      }
