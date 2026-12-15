@@ -1,4 +1,5 @@
 name: Vistraro Doctor Android APK
+# Builds the doctor app after registration reliability fixes.
 on:
   push:
     branches: [doctor-app]
