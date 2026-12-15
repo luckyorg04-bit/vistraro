@@ -24,3 +24,12 @@ This is an initial UI and schema foundation, not a production-ready admin system
 
 ## Hosting
 Node 20+, build command `npm run build`, start command `npm run start`.
+
+## Super Admin access setup
+1. Create a Supabase project and configure `.env.local` (or hosting environment variables) using `.env.example`.
+2. In Supabase SQL Editor, run `supabase-schema-draft.sql`, then `supabase-admin-security.sql`.
+3. Create the owner account in Supabase Authentication (email/password).
+4. Copy that Auth user's UUID and run the commented INSERT in `supabase-admin-security.sql`, assigning role `super_admin`.
+5. Deploy with the same environment variables configured. The middleware checks the signed-in user and calls the database security-definer function before granting admin access.
+
+The login uses Supabase SSR cookie sessions. The admin allowlist is checked server-side by middleware; do not rely on client-side UI visibility for authorization.
