@@ -77,15 +77,21 @@ private class Api(private val ctx:Context){
   val digits=phone.filter{it.isDigit()}
   val mobile=when{digits.length==12&&digits.startsWith("91")->digits.drop(2);digits.length==11&&digits.startsWith("0")->digits.drop(1);else->digits}
   if(mobile.length!=10||mobile.firstOrNull() !in '6'..'9')throw Exception("Enter a valid Indian mobile number (10 digits).")
+  val payload=JsonObject().apply{addProperty("phone","+91"+mobile);addProperty("create_user",true)}
+  val(c,raw)=req("auth/v1/otp","POST",payload.toString())
+  if(c !in 200..299)throw Exception(msg(raw,"OTP could not be sent. Check Supabase Phone Auth and SMS provider configuration."))
  }
  suspend fun verifyOtp(phone:String,otp:String){
-  if(otp!="123456")throw Exception("Invalid demo OTP. Use 123456.")
-  val(c,raw)=req("auth/v1/signup","POST","{}")
-  if(c !in 200..299)throw Exception(msg(raw,"Demo login needs Supabase Anonymous Sign-ins enabled in Authentication settings."))
+  val digits=phone.filter{it.isDigit()}
+  val mobile=when{digits.length==12&&digits.startsWith("91")->digits.drop(2);digits.length==11&&digits.startsWith("0")->digits.drop(1);else->digits}
+  if(otp.length !in 4..8||!otp.all{it.isDigit()})throw Exception("Enter the valid SMS OTP.")
+  val payload=JsonObject().apply{addProperty("phone","+91"+mobile);addProperty("token",otp);addProperty("type","sms")}
+  val(c,raw)=req("auth/v1/verify","POST",payload.toString())
+  if(c !in 200..299)throw Exception(msg(raw,"OTP verification failed. Request a new OTP and try again."))
   val o=JsonParser.parseString(raw).asJsonObject
   val a=o.get("access_token")?.asString
   val u=o.getAsJsonObject("user")?.get("id")?.asString
-  if(a==null||u==null)throw Exception("Supabase did not return a demo session. Enable Anonymous Sign-ins.")
+  if(a==null||u==null)throw Exception("Supabase did not return a verified phone session.")
   access=a;uid=u;prefs.edit().putString("access",a).putString("uid",u).apply()
  }
  suspend fun profile():Profile?{
@@ -185,7 +191,7 @@ private class Api(private val ctx:Context){
  LaunchedEffect(logged,clinicId,profile?.id){if(logged&&profile!=null&&clinicId.isNotBlank()){while(true){try{val q=api.syncQueue(clinicId,profile!!.id);current=q.first;last=q.second;accepting=q.third;appointments=api.appointments(profile!!.id)}catch(_:Throwable){};delay(5000)}}}
  MaterialTheme(colorScheme=lightColorScheme(primary=MINT,secondary=BLUE,background=BG,surface=PANEL,onSurface=WHITE,error=Color(0xFFB42318))){
   Surface(Modifier.fillMaxSize(),color=BG){
-    if(!logged) Auth(phone,otp,otpSent,busy,error,{ v -> phone=v },{ v -> otp=v },{ task { api.sendOtp(phone); otpSent=true; otp=""; note="Demo OTP is 123456." } },{ otpSent=false; otp="" },{ task { api.verifyOtp(phone,otp); fields["phone"]=phone; logged=true; note="Mobile number verified." } })
+    if(!logged) Auth(phone,otp,otpSent,busy,error,{ v -> phone=v },{ v -> otp=v },{ task { api.sendOtp(phone); otpSent=true; otp=""; note="OTP sent. Check your SMS inbox." } },{ otpSent=false; otp="" },{ task { api.verifyOtp(phone,otp); fields["phone"]=phone; logged=true; note="Mobile number verified." } })
    else if(profile==null&&!busy)Registration(fields,docs,docType,busy,error,{docType=it},{docs=it}){task{api.register(fields.toMap(),docs);profile=api.profile();note="Application submitted for Super Admin review."}}
    else if(profile==null)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=MINT)}
    else if(profile!!.status !in listOf("active","verified"))Pending(profile!!,busy,error,{refresh()},{api.logout();logged=false;profile=null})
@@ -207,7 +213,7 @@ private class Api(private val ctx:Context){
      Button(onClick=onSend,enabled=!busy&&phone.filter{it.isDigit()}.length==10&&phone.filter{it.isDigit()}.firstOrNull() in '6'..'9',modifier=Modifier.fillMaxWidth().height(52.dp)){Text("CONTINUE")}
     }else{
      OutlinedTextField(otp,onOtp,label={Text("6-digit OTP")},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("123456")})
-     Text("Demo mode: use OTP 123456. No SMS is sent.",color=MINT,fontSize=12.sp)
+     Text("Enter the one-time password received by SMS.",color=MINT,fontSize=12.sp)
      Button(onClick=onVerify,enabled=!busy&&otp.length==6,modifier=Modifier.fillMaxWidth().height(52.dp)){Text(if(busy)"PLEASE WAIT" else "VERIFY & CONTINUE")}
      TextButton(onClick=onBack){Text("Change mobile number",color=BLUE)}
     }
