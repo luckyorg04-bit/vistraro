@@ -1,35 +1,37 @@
-# Vistraro Super Admin
+# Vistraro — Super Admin Console
 
-Responsive owner-only administration console for the Vistraro appointment-booking platform.
+Owner-only admin console for the Vistraro appointment-booking platform.
 
-## Current implementation
-- Next.js 15 / React 19 / TypeScript.
-- Supabase SSR authentication and server-side Super Admin allowlist checks.
-- Live dashboard endpoint for doctor, patient, appointment, pending doctor and paid-revenue totals.
-- Record browsing for doctors, patients, appointments, clinics, payments and audit logs.
-- Doctor approve/reject/suspend, patient activate/suspend/block and appointment status controls.
-- Database audit triggers for operational record changes.
-- RLS policies restrict platform-wide access to the allowlisted `super_admin`.
+## Stack
+- Next.js 15, React 19, TypeScript
+- Supabase Auth, Postgres and Row Level Security
+- Server-side role verification for every admin API
+- Live overview metrics, record tables and audit history
 
-## Supabase setup
-A dedicated Vistraro Supabase project is required. Do not connect this app to unrelated projects.
+## Supabase migrations
+Apply in order:
+1. `supabase/migrations/202612150000_core_schema.sql`
+2. `supabase/migrations/202612150001_admin_core.sql`
+3. `supabase/migrations/202612150002_first_admin_bootstrap.sql`
 
-1. Configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in the hosting environment.
-2. Run `supabase-schema-draft.sql` in the Supabase SQL editor.
-3. Run `supabase-admin-security.sql`.
-4. Run `supabase/migrations/202612150001_admin_core.sql`.
-5. Create the owner login in Supabase Authentication (email/password).
-6. Insert that Auth user's UUID into the allowlist:
-   ```sql
-   insert into public.admin_users(user_id, role)
-   values ('YOUR_AUTH_USER_UUID', 'super_admin');
-   ```
-7. Sign in at `/login`.
+They create the doctors, patients, clinics, appointments, payments, admin allowlist and audit tables; indexes; updated-at and audit triggers; RLS policies; and a one-time first-owner bootstrap.
 
-The browser receives only the publishable/anon key. Never add a service-role key to `NEXT_PUBLIC_*` variables or commit secrets.
+## First owner setup
+1. Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to the hosting environment. The legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY` is also accepted.
+2. Open `/setup` and create the first owner account with a strong password.
+3. If email confirmation is enabled, confirm the email, return to `/setup`, and finish the one-time bootstrap.
+4. The first authenticated account is added to `admin_users`; the bootstrap function then closes permanently.
+5. Sign in at `/login`.
 
-## Important
-- Dashboard metrics and tables now read from the live database APIs; empty tables correctly show no records.
-- Third-party services (payment gateway, WhatsApp/SMS, email provider) are intentionally deferred until the core admin and app are complete.
-- Apply the SQL files to a dedicated Vistraro project before expecting live records. No existing Supabase project has been repurposed.
-- Production deployment/build verification remains pending.
+Never expose or commit a Supabase service-role key. The app uses only a publishable/anon key in the browser and checks the allowlisted role server-side.
+
+## Current admin scope
+- Overview: doctor, patient and appointment counts; pending doctor count; paid booking and doctor-registration revenue; recent admin activity.
+- Record browsing: doctors, patients, appointments, clinics, payments and activity logs.
+- Status operations: verify/reject/suspend doctors; activate/suspend/block patients; update appointment status.
+- Database audit triggers capture inserts, updates and deletes on operational tables.
+
+Payment gateway, SMS/WhatsApp, external email and other integrations are intentionally deferred. This repository is public; do not commit credentials or private customer data.
+
+## Deployment
+Node.js 20; build command `npm run build`; output `.next`. Set the two Supabase environment variables in the hosting dashboard. Production build and deployment verification must be completed before launch.
