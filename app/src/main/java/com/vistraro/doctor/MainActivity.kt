@@ -216,7 +216,7 @@ private class Api(private val ctx:Context){
   Card(colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(22.dp)){
    Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
     Text(if(otpSent)"Verify your number" else "Welcome, Doctor",color=WHITE,fontSize=23.sp,fontWeight=FontWeight.Bold)
-    Text(if(otpSent)"Enter the SMS OTP sent to +91 $phone" else "Sign in or create your doctor account using your mobile number."),color=MUTED,fontSize=13.sp)
+    Text(if(otpSent)"Enter the SMS OTP sent to +91 $phone" else "Sign in or create your doctor account using your mobile number.",color=MUTED,fontSize=13.sp)
     if(!otpSent){
      OutlinedTextField(phone,{ raw -> val digits=raw.filter{it.isDigit()}; val normalized=when{digits.startsWith("91")&&digits.length>10->digits.drop(2);digits.startsWith("0")&&digits.length>10->digits.drop(1);else->digits}; onPhone(normalized.take(10)) },label={Text("Mobile number")},modifier=Modifier.fillMaxWidth(),singleLine=true,leadingIcon={Text("+91",color=WHITE)},placeholder={Text("10-digit number")},supportingText={Text("Enter 10 digits only; country code +91 is already shown.")})
      Button(onClick=onSend,enabled=!busy&&phone.filter{it.isDigit()}.length==10&&phone.filter{it.isDigit()}.firstOrNull() in '6'..'9',modifier=Modifier.fillMaxWidth().height(52.dp)){Text("CONTINUE")}
