@@ -60,13 +60,17 @@ private class Api(private val ctx:Context){
   http.newCall(b.build()).execute().use{it.code to (it.body?.string()?: "")}
  }
  private fun msg(raw:String,fallback:String)=try{val o=JsonParser.parseString(raw).asJsonObject;o.get("message")?.asString?:o.get("msg")?.asString?:o.get("error_description")?.asString?:fallback}catch(_:Throwable){fallback}
- suspend fun authAnonymous(){
-  val(c,raw)=req("auth/v1/signup","POST","{}")
-  if(c !in 200..299)throw Exception(msg(raw,"Demo sign-in unavailable. Enable anonymous sign-ins in Supabase Auth, then retry."))
+ suspend fun sendOtp(phone:String){
+  val(c,raw)=req("auth/v1/otp","POST",JsonObject().apply{addProperty("phone","+91"+phone.filter{it.isDigit()})}.toString())
+  if(c !in 200..299)throw Exception(msg(raw,"Could not send OTP. Check Supabase Phone Auth and SMS provider configuration."))
+ }
+ suspend fun verifyOtp(phone:String,otp:String){
+  val(c,raw)=req("auth/v1/verify","POST",JsonObject().apply{addProperty("phone","+91"+phone.filter{it.isDigit()});addProperty("token",otp);addProperty("type","sms")}.toString())
+  if(c !in 200..299)throw Exception(msg(raw,"OTP verification failed"))
   val o=JsonParser.parseString(raw).asJsonObject
   val a=o.get("access_token")?.asString
   val u=o.getAsJsonObject("user")?.get("id")?.asString
-  if(a==null||u==null)throw Exception("Supabase did not return a session. Enable anonymous sign-ins in Supabase Auth.")
+  if(a==null||u==null)throw Exception("Supabase did not return a verified session.")
   access=a;uid=u;prefs.edit().putString("access",a).putString("uid",u).apply()
  }
  suspend fun profile():Profile?{
@@ -113,7 +117,7 @@ private class Api(private val ctx:Context){
   return JsonParser.parseString(raw).asJsonArray.map{val o=it.asJsonObject;Clinic(o.get("id").asString,o.get("name").asString,o.get("qr_slug")?.asString?:"")}
  }
  suspend fun appointments(id:String):List<JsonObject>{
-  val(c,raw)=req("rest/v1/appointments?select=id,booking_code,patient_id,token_number,status,starts_at&doctor_id=eq."+id+"&order=token_number.asc&limit=200")
+  val(c,raw)=req("rest/v1/appointments?select=id,booking_code,patient_id,token_number,status,starts_at,patient_name_snapshot,patient_phone_snapshot,patients(full_name,phone)&doctor_id=eq."+id+"&order=token_number.asc&limit=200")
   if(c !in 200..299)throw Exception(msg(raw,"Appointment fetch failed"))
   return JsonParser.parseString(raw).asJsonArray.map{it.asJsonObject}
  }
@@ -145,7 +149,7 @@ private class Api(private val ctx:Context){
  LaunchedEffect(logged,clinicId,profile?.id){if(logged&&profile!=null&&clinicId.isNotBlank()){while(true){try{val q=api.syncQueue(clinicId,profile!!.id);current=q.first;last=q.second;accepting=q.third;appointments=api.appointments(profile!!.id)}catch(_:Throwable){};delay(5000)}}}
  MaterialTheme(colorScheme=lightColorScheme(primary=MINT,secondary=BLUE,background=BG,surface=PANEL,onSurface=WHITE,error=Color(0xFFB42318))){
   Surface(Modifier.fillMaxSize(),color=BG){
-   if(!logged)Auth(phone,otp,otpSent,busy,error,{phone=it},{otp=it},{otpSent=true;otp=""},{otpSent=false;otp=""}){if(otp=="123456")task{api.authAnonymous();fields["phone"]=phone;logged=true}else error="Incorrect OTP. Use 123456 in demo mode."}
+   if(!logged)Auth(phone,otp,otpSent,busy,error,{phone=it},{otp=it},{task{api.sendOtp(phone);otpSent=true;otp="";note="OTP sent to +91 "+phone}},{otpSent=false;otp=""}){task{api.verifyOtp(phone,otp);fields["phone"]=phone;logged=true;note="Mobile number verified."}}
    else if(profile==null&&!busy)Registration(fields,docs,docType,busy,error,{docType=it},{docs=it}){task{api.register(fields.toMap(),docs);profile=api.profile();note="Application submitted for Super Admin review."}}
    else if(profile==null)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=MINT)}
    else if(profile!!.status !in listOf("active","verified"))Pending(profile!!,busy,error,{refresh()},{api.logout();logged=false;profile=null})
@@ -161,13 +165,13 @@ private class Api(private val ctx:Context){
   Card(colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(22.dp)){
    Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
     Text(if(otpSent)"Verify your number" else "Welcome, Doctor",color=WHITE,fontSize=23.sp,fontWeight=FontWeight.Bold)
-    Text(if(otpSent)"Enter the 6-digit demo OTP sent to +91 $phone" else "Sign in or create your doctor account using your mobile number.",color=MUTED,fontSize=13.sp)
+    Text(if(otpSent)"Enter the SMS verification code sent to +91 $phone" else "Sign in or create your doctor account using your mobile number.",color=MUTED,fontSize=13.sp)
     if(!otpSent){
      OutlinedTextField(phone,onPhone,label={Text("Mobile number")},modifier=Modifier.fillMaxWidth(),singleLine=true,leadingIcon={Text("+91",color=WHITE)},placeholder={Text("10-digit number")})
      Button(onClick=onSend,enabled=!busy&&phone.filter{it.isDigit()}.length==10,modifier=Modifier.fillMaxWidth().height(52.dp)){Text("CONTINUE")}
     }else{
-     OutlinedTextField(otp,onOtp,label={Text("6-digit OTP")},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("123456")})
-     Text("Demo mode: use OTP 123456. No SMS is sent.",color=MINT,fontSize=12.sp)
+     OutlinedTextField(otp,onOtp,label={Text("6-digit OTP")},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("6-digit code")})
+     Text("Enter the one-time code received by SMS. Do not share it with anyone.",color=MINT,fontSize=12.sp)
      Button(onClick=onVerify,enabled=!busy&&otp.length==6,modifier=Modifier.fillMaxWidth().height(52.dp)){Text(if(busy)"PLEASE WAIT" else "VERIFY & CONTINUE")}
      TextButton(onClick=onBack){Text("Change mobile number",color=BLUE)}
     }
@@ -301,7 +305,7 @@ private class Api(private val ctx:Context){
       Text(appointments.size.toString()+" appointments",color=MUTED,fontSize=12.sp)
       LazyColumn(verticalArrangement=Arrangement.spacedBy(7.dp)){items(appointments){a->
        val id=a.get("id").asString;val token=a.get("token_number")?.takeIf{!it.isJsonNull}?.asString?:"—";val status=a.get("status")?.asString?:"pending"
-       Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.fillMaxWidth().padding(11.dp)){Text("TOKEN #"+token+" • "+(a.get("booking_code")?.asString?:""),color=WHITE,fontWeight=FontWeight.Bold);Text("Status: "+status,color=MUTED,fontSize=11.sp);Row{TextButton(onClick={onAppointment(id,"confirmed")}){Text("CONFIRM")};TextButton(onClick={onAppointment(id,"completed")}){Text("COMPLETE")};TextButton(onClick={onAppointment(id,"no_show")}){Text("NO SHOW")}}}}
+       Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.fillMaxWidth().padding(11.dp)){Text("TOKEN #"+token+" • "+(a.get("booking_code")?.asString?:""),color=WHITE,fontWeight=FontWeight.Bold);val patient=a.get("patient_name_snapshot")?.takeIf{!it.isJsonNull}?.asString?:try{a.getAsJsonObject("patients")?.get("full_name")?.asString?:"Patient"}catch(_:Throwable){"Patient"};val mobile=a.get("patient_phone_snapshot")?.takeIf{!it.isJsonNull}?.asString?:try{a.getAsJsonObject("patients")?.get("phone")?.asString?:""}catch(_:Throwable){""};Text(patient+"  "+mobile,color=BLUE,fontSize=12.sp,fontWeight=FontWeight.SemiBold);Text("Status: "+status,color=MUTED,fontSize=11.sp);Row{TextButton(onClick={onAppointment(id,"confirmed")}){Text("CONFIRM")};TextButton(onClick={onAppointment(id,"completed")}){Text("COMPLETE")};TextButton(onClick={onAppointment(id,"no_show")}){Text("NO SHOW")}}}}
       };if(appointments.isEmpty())item{Text("No bookings yet.",color=MUTED)}}
      }
      "Queue Management"->Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.fillMaxWidth().padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally){Text("CURRENT TOKEN",color=MUTED);Text("#"+current,color=MINT,fontSize=58.sp,fontWeight=FontWeight.Black);Text("Last token #"+last,color=WHITE);Text(clinic?.name?:"Clinic unavailable",color=MUTED);Button(onClick=onNext,enabled=!busy&&current<last&&clinicId.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("NEXT PATIENT")};OutlinedButton(onClick=onToggle,enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(if(accepting)"PAUSE NEW TOKENS" else "RESUME TOKENS")};Text(if(accepting)"Accepting tokens" else "Tokens paused",color=MINT,fontSize=12.sp)}}
