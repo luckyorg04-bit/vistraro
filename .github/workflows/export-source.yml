@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Create source archive
-        run: zip -r vistraro-login-only.zip . -x '.git/*' 'node_modules/*' '.next/*' '.env*' '!*.zip'
+        run: zip -r vistraro-login-only.zip . -x ".git/*" "node_modules/*" ".next/*" ".env*" "vistraro-login-only.zip" "*.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: vistraro-login-only
