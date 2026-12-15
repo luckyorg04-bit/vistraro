@@ -37,6 +37,14 @@ Use the project's publishable key (or legacy anon key). Never place a Supabase s
 5. Cashfree returns the patient to `/booking/status`; the page polls `booking-status` until server-side payment verification confirms the booking.
 6. The booking token must be assigned only after verified payment.
 
+## Supabase Edge Functions included in this package
+The ZIP contains the deployed function source under `supabase/functions/`:
+- `cashfree-create-order`
+- `cashfree-webhook`
+- `booking-status`
+
+These are already deployed and active in the connected Supabase project. Do not redeploy them just to fix a Hostinger 404. If setting up a new Supabase project, deploy each with `supabase functions deploy <function-name> --no-verify-jwt` after setting server-side secrets. Required secrets: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `CASHFREE_WEBHOOK_SECRET`, and `CASHFREE_ENV` (`SANDBOX` or `PRODUCTION`). `CASHFREE_API_VERSION` is optional. Set secrets in Supabase only; never put them in the web ZIP or `NEXT_PUBLIC_*` variables. Configure Cashfree to send payment webhooks to the `cashfree-webhook` function URL.
+
 The QR slug is a clinic identifier, not a patient or appointment identifier. Do not put patient data in the QR URL.
 
 ## 404 troubleshooting
