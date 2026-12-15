@@ -1,0 +1,232 @@
+package com.vistraro.doctor
+import android.content.Context
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+
+private val BG=Color(0xFF080D16); private val PANEL=Color(0xFF111D2B); private val MINT=Color(0xFF50E3C2); private val BLUE=Color(0xFF64B5F6); private val WHITE=Color(0xFFF1F6FB); private val MUTED=Color(0xFF9AAEC2)
+class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{DoctorApp(this)}}}
+private data class Profile(val id:String,val name:String,val status:String,val specialty:String)
+private data class Clinic(val id:String,val name:String,val qr:String)
+private data class Doc(val type:String,val uri:Uri,val name:String,val mime:String)
+
+private class Api(private val ctx:Context){
+ private val prefs=ctx.getSharedPreferences("doctor_auth",Context.MODE_PRIVATE)
+ private val http=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).build()
+ private val base=BuildConfig.SUPABASE_URL.trimEnd('/'); private val key=BuildConfig.SUPABASE_PUBLISHABLE_KEY
+ private var access:String?=null; private var uid:String?=null
+ fun restore():Boolean{access=prefs.getString("access",null);uid=prefs.getString("uid",null);return access!=null&&uid!=null}
+ fun logout(){access=null;uid=null;prefs.edit().clear().apply()}
+ private suspend fun req(path:String,method:String="GET",body:String?=null,extra:Map<String,String> = emptyMap(),mime:String="application/json"):Pair<Int,String> = withContext(Dispatchers.IO){
+  val b=Request.Builder().url(base+"/"+path).header("apikey",key).header("Accept","application/json")
+  access?.let{b.header("Authorization","Bearer "+it)};extra.forEach{(k,v)->b.header(k,v)}
+  val rb=body?.toRequestBody(mime.toMediaType())
+  when(method){"POST"->b.post(rb?: "{}".toRequestBody("application/json".toMediaType()));"PATCH"->b.patch(rb?: "{}".toRequestBody("application/json".toMediaType()));else->b.get()}
+  http.newCall(b.build()).execute().use{it.code to (it.body?.string()?: "")}
+ }
+ private fun msg(raw:String,fallback:String)=try{val o=JsonParser.parseString(raw).asJsonObject;o.get("message")?.asString?:o.get("msg")?.asString?:o.get("error_description")?.asString?:fallback}catch(_:Throwable){fallback}
+ suspend fun auth(email:String,password:String,signup:Boolean){
+  val p=JsonObject().apply{addProperty("email",email.trim());addProperty("password",password)}
+  val(c,raw)=req(if(signup)"auth/v1/signup" else "auth/v1/token?grant_type=password","POST",p.toString())
+  if(c !in 200..299)throw Exception(msg(raw,"Authentication failed"))
+  val o=JsonParser.parseString(raw).asJsonObject;val a=o.get("access_token")?.asString;val u=o.getAsJsonObject("user")?.get("id")?.asString
+  if(a==null||u==null)throw Exception("Account created. Verify your email, then sign in.")
+  access=a;uid=u;prefs.edit().putString("access",a).putString("uid",u).apply()
+ }
+ suspend fun profile():Profile?{
+  val(c,raw)=req("rest/v1/doctors?select=id,full_name,status,specialty&auth_user_id=eq."+uid+"&limit=1")
+  if(c !in 200..299)throw Exception(msg(raw,"Profile load failed"))
+  val a=JsonParser.parseString(raw).asJsonArray;if(a.size()==0)return null
+  val o=a[0].asJsonObject;return Profile(o.get("id").asString,o.get("full_name").asString,o.get("status").asString,o.get("specialty")?.asString?:"")
+ }
+ suspend fun register(v:Map<String,String>,docs:List<Doc>){
+  val d=JsonObject().apply{
+   addProperty("auth_user_id",uid);addProperty("full_name",v["name"]);addProperty("email",v["email"]);addProperty("phone",v["phone"])
+   addProperty("specialty",v["specialty"]);addProperty("registration_number",v["reg"]);addProperty("qualification",v["qualification"]);addProperty("experience_years",v["experience"]?.toIntOrNull()?:0)
+   addProperty("bio",v["bio"]);addProperty("date_of_birth",v["dob"]?.takeIf{it.isNotBlank()});addProperty("gender",v["gender"])
+   addProperty("clinic_address",v["address"]);addProperty("city",v["city"]);addProperty("state",v["state"])
+   addProperty("consultation_fee_paise",((v["fee"]?.toDoubleOrNull()?:0.0)*100).toInt());addProperty("booking_fee_paise",((v["booking"]?.toDoubleOrNull()?:5.0)*100).toInt())
+   addProperty("profile_completed",true);addProperty("status","pending")
+  }
+  val(c,raw)=req("rest/v1/doctors?select=id","POST",d.toString(),mapOf("Prefer" to "return=representation"))
+  if(c !in 200..299)throw Exception(msg(raw,"Doctor registration failed"))
+  val doctorId=JsonParser.parseString(raw).asJsonArray[0].asJsonObject.get("id").asString
+  val clinic=JsonObject().apply{
+   addProperty("doctor_id",doctorId);addProperty("name",v["clinic"]);addProperty("address",v["address"]);addProperty("city",v["city"]);addProperty("state",v["state"]);addProperty("postal_code",v["postal"]);addProperty("phone",v["phone"])
+   addProperty("consultation_fee_paise",((v["fee"]?.toDoubleOrNull()?:0.0)*100).toInt());addProperty("booking_fee_paise",((v["booking"]?.toDoubleOrNull()?:5.0)*100).toInt())
+   addProperty("opening_time",v["opening"]);addProperty("closing_time",v["closing"]);addProperty("slot_minutes",v["slot"]?.toIntOrNull()?:15);addProperty("qr_slug",UUID.randomUUID().toString().replace("-","").take(12))
+  }
+  val(cc,cr)=req("rest/v1/clinics","POST",clinic.toString())
+  if(cc !in 200..299)throw Exception("Profile saved but clinic failed: "+msg(cr,"Clinic error"))
+  for(doc in docs){
+   val bytes=withContext(Dispatchers.IO){ctx.contentResolver.openInputStream(doc.uri)?.use{it.readBytes()}?:throw Exception("Cannot read "+doc.name)}
+   if(bytes.size>10*1024*1024)throw Exception("File exceeds 10 MB: "+doc.name)
+   val safe=doc.name.replace(Regex("[^A-Za-z0-9._-]"),"_");val path=uid+"/"+doctorId+"/"+doc.type+"_"+safe
+   val(up,ur)=withContext(Dispatchers.IO){
+    val b=Request.Builder().url(base+"/storage/v1/object/doctor-verification/"+path).header("apikey",key).header("Authorization","Bearer "+access).header("Content-Type",doc.mime).header("x-upsert","true").post(bytes.toRequestBody(doc.mime.toMediaType()))
+    http.newCall(b.build()).execute().use{it.code to (it.body?.string()?: "")}
+   }
+   if(up !in 200..299)throw Exception("Upload failed: "+msg(ur,"Storage error"))
+   val row=JsonObject().apply{addProperty("doctor_id",doctorId);addProperty("document_type",doc.type);addProperty("storage_path",path);addProperty("original_file_name",doc.name)}
+   val(dc,dr)=req("rest/v1/doctor_documents","POST",row.toString());if(dc !in 200..299)throw Exception("Document record failed: "+msg(dr,"Database error"))
+  }
+ }
+ suspend fun clinics(id:String):List<Clinic>{
+  val(c,raw)=req("rest/v1/clinics?select=id,name,qr_slug&doctor_id=eq."+id+"&order=created_at.asc")
+  if(c !in 200..299)throw Exception(msg(raw,"Clinic fetch failed"))
+  return JsonParser.parseString(raw).asJsonArray.map{val o=it.asJsonObject;Clinic(o.get("id").asString,o.get("name").asString,o.get("qr_slug")?.asString?:"")}
+ }
+ suspend fun appointments(id:String):List<JsonObject>{
+  val(c,raw)=req("rest/v1/appointments?select=id,booking_code,patient_id,token_number,status,starts_at&doctor_id=eq."+id+"&order=token_number.asc&limit=200")
+  if(c !in 200..299)throw Exception(msg(raw,"Appointment fetch failed"))
+  return JsonParser.parseString(raw).asJsonArray.map{it.asJsonObject}
+ }
+ suspend fun syncQueue(clinic:String,doctor:String):Pair<Int,Int>{
+  val rows=appointments(doctor);val last=rows.mapNotNull{it.get("token_number")?.takeIf{v->!v.isJsonNull}?.asInt}.maxOrNull()?:0
+  val(c,raw)=req("rest/v1/clinic_token_state?on_conflict=clinic_id","POST",JsonObject().apply{addProperty("clinic_id",clinic);addProperty("doctor_id",doctor);addProperty("last_token",last)}.toString(),mapOf("Prefer" to "resolution=merge-duplicates,return=representation"))
+  if(c !in 200..299)throw Exception(msg(raw,"Queue sync failed"))
+  val(q,qr)=req("rest/v1/clinic_token_state?select=current_token,last_token&clinic_id=eq."+clinic+"&limit=1")
+  if(q !in 200..299)throw Exception(msg(qr,"Queue state unavailable"))
+  val a=JsonParser.parseString(qr).asJsonArray;if(a.size()==0)return 0 to last
+  val o=a[0].asJsonObject;return o.get("current_token").asInt to o.get("last_token").asInt
+ }
+ suspend fun next(clinic:String):Int{val(c,raw)=req("rest/v1/rpc/advance_clinic_token","POST",JsonObject().apply{addProperty("p_clinic_id",clinic)}.toString());if(c !in 200..299)throw Exception(msg(raw,"Next patient failed"));return JsonParser.parseString(raw).asInt}
+ suspend fun toggle(clinic:String,enabled:Boolean){val(c,raw)=req("rest/v1/clinic_token_state?clinic_id=eq."+clinic,"PATCH",JsonObject().apply{addProperty("is_accepting",enabled)}.toString());if(c !in 200..299)throw Exception(msg(raw,"Queue setting failed"))}
+ suspend fun appointmentStatus(id:String,status:String){val(c,raw)=req("rest/v1/appointments?id=eq."+id,"PATCH",JsonObject().apply{addProperty("status",status)}.toString());if(c !in 200..299)throw Exception(msg(raw,"Appointment update failed"))}
+}
+
+@Composable private fun DoctorApp(ctx:Context){
+ val api=remember{Api(ctx)};val scope=rememberCoroutineScope()
+ var logged by remember{mutableStateOf(api.restore())};var busy by remember{mutableStateOf(false)};var error by remember{mutableStateOf("")};var note by remember{mutableStateOf("")}
+ var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")};var signup by remember{mutableStateOf(false)}
+ var profile by remember{mutableStateOf<Profile?>(null)};var clinics by remember{mutableStateOf(listOf<Clinic>())};var appointments by remember{mutableStateOf(listOf<JsonObject>())}
+ var clinicId by remember{mutableStateOf("")};var current by remember{mutableIntStateOf(0)};var last by remember{mutableIntStateOf(0)};var accepting by remember{mutableStateOf(true)}
+ val fields=remember{mutableStateMapOf<String,String>().apply{putAll(mapOf("name" to "","email" to "","phone" to "","dob" to "","gender" to "","specialty" to "","reg" to "","qualification" to "","experience" to "","bio" to "","clinic" to "","address" to "","city" to "","state" to "","postal" to "","fee" to "0","booking" to "5","opening" to "09:00:00","closing" to "18:00:00","slot" to "15"))}}
+ var docs by remember{mutableStateOf(listOf<Doc>())};var docType by remember{mutableStateOf("medical_registration")}
+ fun task(block:suspend()->Unit){scope.launch{busy=true;error="";note="";try{block()}catch(t:Throwable){error=t.message?:"Request failed"}finally{busy=false}}}
+ fun refresh(){task{profile=api.profile();if(profile!=null){clinics=api.clinics(profile!!.id);appointments=api.appointments(profile!!.id);if(clinicId.isBlank())clinicId=clinics.firstOrNull()?.id?:"";if(clinicId.isNotBlank()){val q=api.syncQueue(clinicId,profile!!.id);current=q.first;last=q.second}}}}
+ LaunchedEffect(logged){if(logged)refresh()}
+ LaunchedEffect(logged,clinicId,profile?.id){if(logged&&profile!=null&&clinicId.isNotBlank()){while(true){try{val q=api.syncQueue(clinicId,profile!!.id);current=q.first;last=q.second;appointments=api.appointments(profile!!.id)}catch(_:Throwable){};delay(5000)}}}
+ MaterialTheme(colorScheme=darkColorScheme(primary=MINT,secondary=BLUE,background=BG,surface=PANEL,onSurface=WHITE)){
+  Surface(Modifier.fillMaxSize(),color=BG){
+   if(!logged)Auth(signup,email,password,busy,error,{signup=it},{email=it},{password=it}){task{api.auth(email,password,signup);logged=true}}
+   else if(profile==null&&!busy)Registration(fields,docs,docType,busy,error,{docType=it},{docs=it}){task{api.register(fields.toMap(),docs);profile=api.profile();note="Application submitted for Super Admin review."}}
+   else if(profile==null)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=MINT)}
+   else if(profile!!.status !in listOf("active","verified"))Pending(profile!!,busy,error,{refresh()},{api.logout();logged=false;profile=null})
+   else Dashboard(profile!!,clinics,appointments,clinicId,current,last,accepting,busy,error,note,{clinicId=it},{task{current=api.next(clinicId);note="Now serving token #"+current}},{task{api.toggle(clinicId,!accepting);accepting=!accepting}},{refresh()},{id,s->task{api.appointmentStatus(id,s);appointments=api.appointments(profile!!.id)}},{api.logout();logged=false;profile=null})
+  }
+ }
+}
+@Composable private fun Auth(signup:Boolean,email:String,password:String,busy:Boolean,error:String,onMode:(Boolean)->Unit,onEmail:(String)->Unit,onPass:(String)->Unit,onGo:()->Unit){
+ Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center){
+  Text("VISTRARO",color=MINT,fontSize=31.sp,fontWeight=FontWeight.Black,letterSpacing=3.sp);Text("DOCTOR PORTAL",color=BLUE,fontSize=12.sp)
+  Spacer(Modifier.height(24.dp));Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+   Text(if(signup)"Create doctor account" else "Doctor sign in",color=WHITE,fontSize=21.sp,fontWeight=FontWeight.Bold)
+   OutlinedTextField(email,onEmail,label={Text("Email address")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+   OutlinedTextField(password,onPass,label={Text("Password (min 8 characters)")},modifier=Modifier.fillMaxWidth(),singleLine=true,visualTransformation=PasswordVisualTransformation())
+   if(error.isNotBlank())Text(error,color=Color(0xFFFF8795),fontSize=12.sp)
+   Button(onClick=onGo,enabled=!busy&&email.contains("@")&&password.length>=8,modifier=Modifier.fillMaxWidth()){Text(if(busy)"PLEASE WAIT" else if(signup)"CREATE ACCOUNT" else "SIGN IN")}
+   TextButton(onClick={onMode(!signup)}){Text(if(signup)"Already registered? Sign in" else "New doctor? Register",color=MINT)}
+  }}
+ }
+}
+@Composable private fun Registration(f:Map<String,String>,docs:List<Doc>,type:String,busy:Boolean,error:String,onType:(String)->Unit,onDocs:(List<Doc>)->Unit,onSubmit:()->Unit){
+ val ctx=androidx.compose.ui.platform.LocalContext.current
+ val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){val name=uri.lastPathSegment?.substringAfterLast('/')?:"document";val mime=ctx.contentResolver.getType(uri)?:"application/pdf";onDocs(docs.filterNot{it.type==type}+Doc(type,uri,name,mime))}}
+ Column(Modifier.fillMaxSize().padding(16.dp)){
+  Text("DOCTOR REGISTRATION",color=MINT,fontSize=22.sp,fontWeight=FontWeight.Black);Text("Submit professional details, clinic and verification files.",color=MUTED,fontSize=12.sp)
+  Spacer(Modifier.height(8.dp))
+  LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)){
+   item{Head("PERSONAL & PROFESSIONAL")}
+   listOf("name" to "Full name","email" to "Email","phone" to "Mobile number","dob" to "Date of birth YYYY-MM-DD","gender" to "Gender","specialty" to "Specialization","reg" to "Medical registration number","qualification" to "Qualification","experience" to "Experience years","bio" to "Professional bio").forEach{(k,l)->item{Field(l,f[k]?: ""){(f as androidx.compose.runtime.snapshots.SnapshotStateMap<String,String>)[k]=it}}}
+   item{Head("CLINIC & FEES")}
+   listOf("clinic" to "Clinic / Hospital name","address" to "Full address","city" to "City","state" to "State","postal" to "PIN code","fee" to "Consultation fee ₹","booking" to "Booking fee ₹","opening" to "Opening time HH:MM:SS","closing" to "Closing time HH:MM:SS","slot" to "Slot duration minutes").forEach{(k,l)->item{Field(l,f[k]?: ""){(f as androidx.compose.runtime.snapshots.SnapshotStateMap<String,String>)[k]=it}}}
+   item{Head("REQUIRED DOCUMENTS")};item{Text("PDF / JPG / PNG • up to 10 MB each",color=MUTED,fontSize=11.sp)}
+   item{Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("medical_registration","degree_certificate","identity_proof","clinic_proof").forEach{FilterChip(selected=type==it,onClick={onType(it)},label={Text(it.replace("_"," "),fontSize=9.sp)})}}}
+   item{OutlinedButton(onClick={picker.launch(arrayOf("application/pdf","image/jpeg","image/png"))},modifier=Modifier.fillMaxWidth()){Text("ATTACH DOCUMENT")}}
+   items(docs){Text("✓ "+it.type.replace("_"," ")+": "+it.name,color=MINT,fontSize=11.sp)}
+   if(error.isNotBlank())item{Text(error,color=Color(0xFFFF8795),fontSize=12.sp)}
+   item{Text("Medical registration and degree certificate are required. Application remains pending until admin approval.",color=MUTED,fontSize=11.sp)}
+  }
+  Button(onClick=onSubmit,enabled=!busy&&listOf("name","email","phone","specialty","reg","qualification","clinic","address","city","state").all{!f[it].isNullOrBlank()}&&docs.any{it.type=="medical_registration"}&&docs.any{it.type=="degree_certificate"},modifier=Modifier.fillMaxWidth()){Text(if(busy)"SUBMITTING..." else "SUBMIT FOR APPROVAL")}
+ }
+}
+@Composable private fun Field(label:String,value:String,onChange:(String)->Unit){OutlinedTextField(value,onChange,label={Text(label)},modifier=Modifier.fillMaxWidth(),singleLine=true)}
+@Composable private fun Head(s:String){Text(s,color=BLUE,fontWeight=FontWeight.Bold,fontSize=12.sp,letterSpacing=1.sp,modifier=Modifier.padding(top=8.dp))}
+@Composable private fun Pending(p:Profile,busy:Boolean,error:String,onRefresh:()->Unit,onLogout:()->Unit){
+ Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
+  Text("VISTRARO DOCTOR",color=MINT,fontSize=24.sp,fontWeight=FontWeight.Black)
+  Text(if(p.status=="rejected")"APPLICATION REJECTED" else if(p.status=="suspended"||p.status=="blocked")"ACCOUNT RESTRICTED" else "PENDING ADMIN REVIEW",color=BLUE,fontWeight=FontWeight.Bold,fontSize=18.sp)
+  Text(p.name,color=WHITE,fontSize=20.sp);Text("Doctor ID: "+p.id,color=MUTED,fontSize=10.sp)
+  Text("Your registration is with Super Admin. Dashboard unlocks after approval.",color=MUTED,fontSize=13.sp)
+  if(error.isNotBlank())Text(error,color=Color(0xFFFF8795))
+  Button(onClick=onRefresh,enabled=!busy){Text("CHECK APPROVAL STATUS")};OutlinedButton(onClick=onLogout){Text("SIGN OUT")}
+ }
+}
+@Composable private fun Dashboard(p:Profile,clinics:List<Clinic>,appointments:List<JsonObject>,clinicId:String,current:Int,last:Int,accepting:Boolean,busy:Boolean,error:String,note:String,
+ onClinic:(String)->Unit,onNext:()->Unit,onToggle:()->Unit,onRefresh:()->Unit,onAppointment:(String,String)->Unit,onLogout:()->Unit){
+ val clinic=clinics.firstOrNull{it.id==clinicId}
+ Column(Modifier.fillMaxSize()){
+  Row(Modifier.fillMaxWidth().background(PANEL).padding(14.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+   Column{Text("VISTRARO DOCTOR",color=MINT,fontWeight=FontWeight.Black);Text(p.name+" • "+p.specialty,color=MUTED,fontSize=10.sp)}
+   Row{IconButton(onClick=onRefresh){Icon(Icons.Default.Refresh,null,tint=BLUE)};IconButton(onClick=onLogout){Icon(Icons.Default.Logout,null,tint=MUTED)}}
+  }
+  Column(Modifier.weight(1f).padding(14.dp)){
+   Text("LIVE TOKEN DESK",color=BLUE,fontSize=12.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
+   Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(20.dp)){Column(Modifier.padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally){
+    Text("CURRENT PATIENT",color=MUTED,fontSize=11.sp);Text("#"+current,color=MINT,fontSize=64.sp,fontWeight=FontWeight.Black);Text("LAST TOKEN #"+last,color=WHITE)
+    if(clinics.size>1)Row(Modifier.horizontalScroll(rememberScrollState())){clinics.forEach{FilterChip(selected=clinicId==it.id,onClick={onClinic(it.id)},label={Text(it.name)})}}
+    Text(clinic?.name?:"Clinic not found",color=WHITE,fontWeight=FontWeight.Bold)
+    Button(onClick=onNext,enabled=!busy&&current<last&&clinicId.isNotBlank(),modifier=Modifier.fillMaxWidth().height(54.dp)){Text("NEXT PATIENT  →")}
+    OutlinedButton(onClick=onToggle,enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(if(accepting)"PAUSE NEW TOKENS" else "RESUME TOKENS")}
+   }}
+   clinic?.let{Text("QR URL: https://vistraro.nextgenxagency.in/doctor/"+it.qr,color=MINT,fontSize=10.sp)}
+   if(note.isNotBlank())Text(note,color=MINT,fontSize=11.sp);if(error.isNotBlank())Text(error,color=Color(0xFFFF8795),fontSize=11.sp)
+   Spacer(Modifier.height(8.dp));Text("APPOINTMENTS & TOKEN QUEUE",color=BLUE,fontWeight=FontWeight.Bold,fontSize=12.sp)
+   LazyColumn(verticalArrangement=Arrangement.spacedBy(7.dp)){
+    items(appointments){a->val id=a.get("id").asString;val token=a.get("token_number")?.takeIf{!it.isJsonNull}?.asString?:"—";val status=a.get("status")?.asString?:"pending"
+     Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.fillMaxWidth().padding(10.dp)){
+      Text("TOKEN #"+token+" • "+(a.get("booking_code")?.asString?:""),color=WHITE,fontWeight=FontWeight.Bold);Text("Status: "+status,color=MUTED,fontSize=10.sp)
+      Row{TextButton(onClick={onAppointment(id,"confirmed")}){Text("CONFIRM")};TextButton(onClick={onAppointment(id,"completed")}){Text("COMPLETE")};TextButton(onClick={onAppointment(id,"no_show")}){Text("NO SHOW")}}
+     }}
+    }
+    if(appointments.isEmpty())item{Text("No patient bookings yet.",color=MUTED,fontSize=12.sp)}
+   }
+  }
+  Text("LIVE SYNC • REFRESH EVERY 5 SECONDS",color=MUTED,fontSize=9.sp,modifier=Modifier.fillMaxWidth().background(PANEL).padding(10.dp))
+ }
+}
