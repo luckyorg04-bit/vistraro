@@ -92,35 +92,52 @@ private class Api(private val ctx:Context){
   val o=a[0].asJsonObject;return Profile(o.get("id").asString,o.get("full_name").asString,o.get("status").asString,o.get("specialty")?.asString?:"")
  }
  suspend fun register(v:Map<String,String>,docs:List<Doc>){
+  val userId=uid?:throw Exception("Session expired. Please sign in again.")
   val d=JsonObject().apply{
-   addProperty("auth_user_id",uid);addProperty("full_name",v["name"]);addProperty("email",v["email"]);addProperty("phone",v["phone"])
+   addProperty("auth_user_id",userId);addProperty("full_name",v["name"]);addProperty("email",v["email"]);addProperty("phone",v["phone"])
    addProperty("specialty",v["specialty"]);addProperty("registration_number",v["reg"]);addProperty("qualification",v["qualification"]);addProperty("experience_years",v["experience"]?.takeWhile{it.isDigit()}?.toIntOrNull()?:0)
    addProperty("bio",v["bio"]);addProperty("date_of_birth",v["dob"]?.takeIf{it.isNotBlank()});addProperty("gender",v["gender"])
    addProperty("clinic_address",v["address"]);addProperty("city",v["city"]);addProperty("state",v["state"])
    addProperty("consultation_fee_paise",((v["fee"]?.toDoubleOrNull()?:0.0)*100).toInt());addProperty("booking_fee_paise",((v["booking"]?.toDoubleOrNull()?:5.0)*100).toInt())
-   addProperty("profile_completed",true);addProperty("status","pending")
+   addProperty("profile_completed",true)
   }
-  val(c,raw)=req("rest/v1/doctors?select=id","POST",d.toString(),mapOf("Prefer" to "return=representation"))
-  if(c !in 200..299)throw Exception(msg(raw,"Doctor registration failed"))
-  val doctorId=JsonParser.parseString(raw).asJsonArray[0].asJsonObject.get("id").asString
+  val existing=profile()
+  val doctorId:String
+  if(existing==null){
+   d.addProperty("status","pending")
+   val(c,raw)=req("rest/v1/doctors?select=id","POST",d.toString(),mapOf("Prefer" to "return=representation"))
+   if(c !in 200..299)throw Exception(msg(raw,"Doctor registration failed"))
+   doctorId=try{JsonParser.parseString(raw).asJsonArray[0].asJsonObject.get("id").asString}catch(_:Throwable){throw Exception("Doctor profile was saved but the server did not return its ID. Sign in again and continue.")}
+  }else{
+   val(c,raw)=req("rest/v1/doctors?auth_user_id=eq."+userId,"PATCH",d.toString(),mapOf("Prefer" to "return=representation"))
+   if(c !in 200..299)throw Exception(msg(raw,"Existing doctor profile could not be updated"))
+   doctorId=existing.id
+  }
   val clinic=JsonObject().apply{
    addProperty("doctor_id",doctorId);addProperty("name",v["clinic"]);addProperty("address",v["address"]);addProperty("city",v["city"]);addProperty("state",v["state"]);addProperty("postal_code",v["postal"]);addProperty("phone",v["clinic_phone"]?.takeIf{it.isNotBlank()}?:v["phone"])
    addProperty("consultation_fee_paise",((v["fee"]?.toDoubleOrNull()?:0.0)*100).toInt());addProperty("booking_fee_paise",((v["booking"]?.toDoubleOrNull()?:5.0)*100).toInt())
-   addProperty("opening_time",v["opening"]);addProperty("closing_time",v["closing"]);addProperty("slot_minutes",v["slot"]?.toIntOrNull()?:15);addProperty("qr_slug",UUID.randomUUID().toString().replace("-","").take(12))
+   addProperty("opening_time",v["opening"]);addProperty("closing_time",v["closing"]);addProperty("slot_minutes",v["slot"]?.toIntOrNull()?:15)
   }
-  val(cc,cr)=req("rest/v1/clinics","POST",clinic.toString())
-  if(cc !in 200..299)throw Exception("Profile saved but clinic failed: "+msg(cr,"Clinic error"))
+  val(ec,er)=req("rest/v1/clinics?select=id&doctor_id=eq."+doctorId+"&limit=1")
+  if(ec !in 200..299)throw Exception("Doctor profile saved, but clinic lookup failed: "+msg(er,"Clinic lookup failed"))
+  val existingClinic=try{JsonParser.parseString(er).asJsonArray.firstOrNull()?.asJsonObject?.get("id")?.asString}catch(_:Throwable){null}
+  val(cc,cr)=if(existingClinic!=null)req("rest/v1/clinics?id=eq."+existingClinic,"PATCH",clinic.toString()) else{
+   clinic.addProperty("qr_slug",UUID.randomUUID().toString().replace("-","").take(12))
+   req("rest/v1/clinics","POST",clinic.toString())
+  }
+  if(cc !in 200..299)throw Exception("Doctor profile saved, but clinic setup failed: "+msg(cr,"Clinic error"))
   for(doc in docs){
    val bytes=withContext(Dispatchers.IO){ctx.contentResolver.openInputStream(doc.uri)?.use{it.readBytes()}?:throw Exception("Cannot read "+doc.name)}
    if(bytes.size>10*1024*1024)throw Exception("File exceeds 10 MB: "+doc.name)
-   val safe=doc.name.replace(Regex("[^A-Za-z0-9._-]"),"_");val path=uid+"/"+doctorId+"/"+doc.type+"_"+safe
+   val safe=doc.name.replace(Regex("[^A-Za-z0-9._-]"),"_");val path=userId+"/"+doctorId+"/"+doc.type+"_"+safe
    val(up,ur)=withContext(Dispatchers.IO){
     val b=Request.Builder().url(base+"/storage/v1/object/doctor-verification/"+path).header("apikey",key).header("Authorization","Bearer "+access).header("Content-Type",doc.mime).header("x-upsert","true").post(bytes.toRequestBody(doc.mime.toMediaType()))
     http.newCall(b.build()).execute().use{it.code to (it.body?.string()?: "")}
    }
    if(up !in 200..299)throw Exception("Upload failed: "+msg(ur,"Storage error"))
    val row=JsonObject().apply{addProperty("doctor_id",doctorId);addProperty("document_type",doc.type);addProperty("storage_path",path);addProperty("original_file_name",doc.name)}
-   val(dc,dr)=req("rest/v1/doctor_documents","POST",row.toString());if(dc !in 200..299)throw Exception("Document record failed: "+msg(dr,"Database error"))
+   val(dc,dr)=req("rest/v1/doctor_documents?on_conflict=doctor_id,document_type","POST",row.toString(),mapOf("Prefer" to "resolution=merge-duplicates,return=minimal"))
+   if(dc !in 200..299)throw Exception("Document record failed: "+msg(dr,"Database error"))
   }
  }
  suspend fun clinics(id:String):List<Clinic>{
