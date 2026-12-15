@@ -1,0 +1,106 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { createBrowserClient } from "@supabase/ssr";
+import { Activity, CalendarDays, ChevronDown, CircleHelp, ClipboardList, CreditCard, LayoutDashboard, LogOut, Menu, Search, ShieldCheck, Stethoscope, Users } from "lucide-react";
+
+type Overview = {
+  doctors: number; patients: number; appointments: number; pendingDoctors: number;
+  bookingRevenuePaise: number; registrationRevenuePaise: number; totalRevenuePaise: number;
+  recentActivity: Array<{id:number;action:string;target_table:string|null;target_id:string|null;created_at:string}>;
+};
+type RecordRow = Record<string, string | number | boolean | null>;
+
+const sections = [
+  { key:"dashboard", label:"Overview", icon:LayoutDashboard },
+  { key:"doctors", label:"Doctors", icon:Stethoscope },
+  { key:"patients", label:"Patients", icon:Users },
+  { key:"appointments", label:"Appointments", icon:CalendarDays },
+  { key:"clinics", label:"Clinics", icon:ClipboardList },
+  { key:"payments", label:"Payments", icon:CreditCard },
+  { key:"activity", label:"Activity logs", icon:Activity }
+] as const;
+
+const money = (paise:number) => new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2}).format(paise/100);
+const date = (value:unknown) => typeof value === "string" ? new Date(value).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}) : "—";
+
+export default function AdminClient() {
+  const [active,setActive]=useState<string>("dashboard");
+  const [overview,setOverview]=useState<Overview|null>(null);
+  const [records,setRecords]=useState<RecordRow[]>([]);
+  const [query,setQuery]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [mobile,setMobile]=useState(false);
+
+  const loadOverview=useCallback(async()=>{
+    const response=await fetch("/api/admin/overview",{cache:"no-store"});
+    const body=await response.json();
+    if(!response.ok) throw new Error(body.error??"Dashboard load failed");
+    setOverview(body);
+  },[]);
+
+  const loadRecords=useCallback(async(type:string,search:string)=>{
+    const response=await fetch(`/api/admin/records?type=${encodeURIComponent(type)}&q=${encodeURIComponent(search)}`,{cache:"no-store"});
+    const body=await response.json();
+    if(!response.ok) throw new Error(body.error??"Records load failed");
+    setRecords(body.records??[]);
+  },[]);
+
+  const refresh=useCallback(async()=>{
+    setBusy(true);setError("");
+    try {
+      if(active==="dashboard") await loadOverview();
+      else await loadRecords(active,query);
+    } catch(e) {setError(e instanceof Error?e.message:"Unable to load data");}
+    finally {setBusy(false);}
+  },[active,query,loadOverview,loadRecords]);
+
+  useEffect(()=>{void refresh();},[refresh]);
+
+  async function changeStatus(row:RecordRow,status:string) {
+    const id=String(row.id??"");
+    if(!id) return;
+    const endpoint=active==="doctors"?"doctors":active==="patients"?"patients":"appointments";
+    if(!["doctors","patients","appointments"].includes(active)) return;
+    setBusy(true);setError("");
+    try {
+      const response=await fetch(`/api/admin/${endpoint}/${id}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({status})});
+      const body=await response.json();
+      if(!response.ok) throw new Error(body.error??"Update failed");
+      await loadRecords(active,query);
+      await loadOverview();
+    } catch(e) {setError(e instanceof Error?e.message:"Update failed");}
+    finally {setBusy(false);}
+  }
+
+  async function signOut() {
+    const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if(url&&key) await createBrowserClient(url,key).auth.signOut();
+    window.location.href="/login";
+  }
+
+  const title=sections.find(s=>s.key===active)?.label??"Overview";
+  const headers=records.length?Object.keys(records[0]):[];
+  return <div className="shell">
+    <aside className={"sidebar "+(mobile?"open":"")}>
+      <div className="brand"><span className="brandmark">V</span><span>vistraro<small>SUPER ADMIN</small></span></div>
+      <div className="workspace"><ShieldCheck size={16}/> Owner workspace <ChevronDown size={14}/></div>
+      <nav>{sections.map(s=><button key={s.key} className={"navlink "+(active===s.key?"selected":"")} onClick={()=>{setActive(s.key);setMobile(false);setQuery("");}}><s.icon size={17}/><span>{s.label}</span></button>)}</nav>
+      <div className="sidebottom"><div className="secure"><ShieldCheck size={17}/><span><b>Owner-only access</b><small>Server verified</small></span></div><button className="navlink" onClick={signOut}><LogOut size={17}/>Sign out</button></div>
+    </aside>
+    <main>
+      <header className="topbar"><button className="menubtn" onClick={()=>setMobile(!mobile)}><Menu/></button><div className="crumb">Vistraro <span>/</span> <b>{title}</b></div><div className="topright"><div className="search"><Search size={15}/><input placeholder="Search records" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&active!=="dashboard")void loadRecords(active,query);}}/></div><button className="bell" title="Owner verified"><ShieldCheck size={18}/></button></div></header>
+      <div className="content">
+        <div className="heading"><div><label>PLATFORM CONTROL CENTER</label><h1>{title}</h1><p>{active==="dashboard"?"Live platform data from the Vistraro database.":"Manage real platform records. Changes are recorded in the admin audit log."}</p></div><button className="date" onClick={()=>void refresh()}>{busy?"Refreshing…":"↻ Refresh data"}</button></div>
+        {error&&<div className="notice"><b>Request error</b><p>{error}</p></div>}
+        {active==="dashboard"&&overview&&<><div className="stats">
+          {[[Stethoscope,"Total doctors",overview.doctors],[Users,"Registered patients",overview.patients],[CalendarDays,"Appointments",overview.appointments],[CreditCard,"Total revenue",money(overview.totalRevenuePaise)]].map(([Icon,label,value]:any)=><div className="stat" key={label}><div className="stathead">{label}<span><Icon size={18}/></span></div><strong>{value}</strong><small className="growth">{label==="Total doctors"?overview.pendingDoctors+" pending verification":"Live database total"}</small></div>)}
+        </div><div className="dashgrid"><section className="panel revenue"><div className="panelhead"><h2>Revenue breakdown</h2></div><div className="revenueitem"><span>Booking fees collected</span><b>{money(overview.bookingRevenuePaise)}</b></div><div className="revenueitem"><span>Doctor registrations</span><b>{money(overview.registrationRevenuePaise)}</b></div><div className="revenueitem"><span>All-time revenue</span><b>{money(overview.totalRevenuePaise)}</b></div><p className="hint">Only payments marked paid are included. Values are read from the payments table.</p></section><section className="panel"><div className="panelhead"><h2>Recent admin activity</h2></div>{overview.recentActivity.map(log=><div className="doctorrow" key={log.id}><Activity size={17}/><span><b>{log.action}</b><small>{log.target_table??"Platform"} · {log.target_id??"—"} · {date(log.created_at)}</small></span></div>)}{overview.recentActivity.length===0&&<p className="hint">No admin actions recorded yet.</p>}</section></div></>}
+        {active!=="dashboard"&&<section className="panel tablepanel"><div className="panelhead"><h2>{title} records</h2><span className="muted">{records.length} loaded</span></div>{busy&&<p className="hint">Loading records…</p>}{!busy&&records.length===0&&<p className="hint">No records found. Confirm the database has been initialized and contains records.</p>}{records.length>0&&<div className="table-wrap"><table><thead><tr>{headers.map(h=><th key={h}>{h.replaceAll("_"," ").toUpperCase()}</th>)}{["doctors","patients","appointments"].includes(active)&&<th>ACTIONS</th>}</tr></thead><tbody>{records.map((row,i)=><tr key={String(row.id??i)}>{headers.map(h=><td key={h}>{h==="created_at"||h==="starts_at"?date(row[h]):h==="amount_paise"||h==="booking_fee_paise"?money(Number(row[h]??0)):typeof row[h]==="boolean"?String(row[h]):String(row[h]??"—")}</td>)}{["doctors","patients","appointments"].includes(active)&&<td><div className="quick">{(active==="doctors"?["verified","rejected","suspended"]:active==="patients"?["active","suspended","blocked"]:["confirmed","completed","cancelled"]).map(status=><button key={status} disabled={busy} onClick={()=>void changeStatus(row,status)}>{status}</button>)}</div></td>}</tr>)}</tbody></table></div>}</section>}
+        <footer>© 2026 Vistraro <span>Owner Console · Secure Operations</span></footer>
+      </div>
+    </main>
+  </div>;
+}
