@@ -16,6 +16,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -57,7 +59,7 @@ import java.util.concurrent.TimeUnit
 
 private const val BOOKING_BASE_URL = "https://pleasant-forestgreen-toad-77.hostingersite.com"
 private val BG=Color(0xFFF5F8FC); private val PANEL=Color(0xFFFFFFFF); private val MINT=Color(0xFF087F8C); private val BLUE=Color(0xFF2463A6); private val WHITE=Color(0xFF172B3A); private val MUTED=Color(0xFF637587)
-class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{DoctorApp(this)}}}
+class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);WindowCompat.setDecorFitsSystemWindows(window,true);setContent{DoctorApp(this)}}}
 private data class Profile(val id:String,val name:String,val status:String,val specialty:String,val email:String="",val phone:String="",val registrationNumber:String="",val qualification:String="",val experience:Int=0,val city:String="",val state:String="")
 private data class Clinic(val id:String,val name:String,val qr:String,val address:String="",val city:String="",val phone:String="",val feePaise:Int=0,val opening:String="09:00:00",val closing:String="18:00:00",val slot:Int=15,val bookingEnabled:Boolean=true)
 private data class Doc(val type:String,val uri:Uri,val name:String,val mime:String)
@@ -238,7 +240,7 @@ private class Api(private val ctx:Context){
 }
 
 @Composable private fun Auth(email:String,password:String,mode:String,busy:Boolean,error:String,onEmail:(String)->Unit,onPassword:(String)->Unit,onMode:(String)->Unit,onLogin:()->Unit,onSignup:()->Unit,onReset:()->Unit){
- Column(Modifier.fillMaxSize().padding(horizontal=24.dp),verticalArrangement=Arrangement.Center){
+ Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal=20.dp, vertical=18.dp),verticalArrangement=Arrangement.Center){
   Text("Vistraro",color=WHITE,fontSize=32.sp,fontWeight=FontWeight.Bold,letterSpacing=0.2.sp)
   Text("DOCTOR PORTAL",color=BLUE,fontSize=12.sp,fontWeight=FontWeight.SemiBold,letterSpacing=1.5.sp)
   Spacer(Modifier.height(24.dp))
@@ -281,11 +283,13 @@ private class Api(private val ctx:Context){
    }catch(_:Throwable){pinStatus="Could not fetch PIN details. Enter manually."}
   }else pinStatus=""
  }
- Column(Modifier.fillMaxSize().padding(16.dp)){
-  Text("DOCTOR REGISTRATION",color=MINT,fontSize=21.sp,fontWeight=FontWeight.Black)
-  Text("Three-step guided registration",color=MUTED,fontSize=12.sp)
-  Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){(1..3).forEach{n->Column(Modifier.weight(1f)){Text("STEP "+n,color=if(step==n)MINT else MUTED,fontSize=10.sp,fontWeight=FontWeight.Bold);Box(Modifier.fillMaxWidth().height(5.dp).background(if(step>=n)MINT else Color(0xFFE2E8F0),RoundedCornerShape(8.dp)))}}}
-  LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
+ Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal=16.dp, vertical=12.dp)){
+  Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(18.dp)){Column(Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+   Text("DOCTOR REGISTRATION",color=MINT,fontSize=20.sp,fontWeight=FontWeight.Black)
+   Text("Three-step guided registration",color=MUTED,fontSize=12.sp)
+   Row(Modifier.fillMaxWidth().padding(top=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){(1..3).forEach{n->Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(when(n){1->"PERSONAL";2->"CLINIC";else->"DOCUMENTS"},color=if(step==n)MINT else MUTED,fontSize=9.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis);Box(Modifier.fillMaxWidth().height(5.dp).background(if(step>=n)MINT else Color(0xFFE2E8F0),RoundedCornerShape(8.dp)))}}}
+  }}
+  LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top=10.dp),contentPadding=PaddingValues(bottom=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
    if(step==1){
     item{Head("1. PERSONAL & PROFESSIONAL DETAILS")}
     listOf("name" to "Full name","email" to "Email address","phone" to "Mobile number","dob" to "Date of birth (YYYY-MM-DD)").forEach{(k,l)->item{Field(l,state[k].orEmpty()){state[k]=it}}}
@@ -321,10 +325,10 @@ private class Api(private val ctx:Context){
    }
    if(error.isNotBlank())item{Text(error,color=Color(0xFFB42318),fontSize=12.sp)}
   }
-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-   if(step>1)OutlinedButton(onClick={step--},modifier=Modifier.weight(1f)){Text("BACK")}
-   Button(onClick={if(step<3)step++ else onSubmit()},enabled=!busy&&when(step){1->listOf("name","email","phone","specialty","reg","qualification","experience").all{!state[it].isNullOrBlank()};2->listOf("clinic","postal","address","city","state","fee","opening","closing","slot").all{!state[it].isNullOrBlank()}&&state["postal"]?.length==6;else->docs.any{it.type=="medical_registration"}&&docs.any{it.type=="degree_certificate"}},modifier=Modifier.weight(1f)){Text(if(step<3)"CONTINUE" else if(busy)"SUBMITTING..." else "SUBMIT APPLICATION")}
-  }
+  Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(16.dp)){Row(Modifier.fillMaxWidth().padding(10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+   if(step>1)OutlinedButton(onClick={step--},modifier=Modifier.weight(0.85f).heightIn(min=48.dp),shape=RoundedCornerShape(12.dp)){Text("BACK")}
+   Button(onClick={if(step<3)step++ else onSubmit()},enabled=!busy&&when(step){1->listOf("name","email","phone","specialty","reg","qualification","experience").all{!state[it].isNullOrBlank()};2->listOf("clinic","postal","address","city","state","fee","opening","closing","slot").all{!state[it].isNullOrBlank()}&&state["postal"]?.length==6;else->docs.any{it.type=="medical_registration"}&&docs.any{it.type=="degree_certificate"}},modifier=Modifier.weight(1.5f).heightIn(min=48.dp),shape=RoundedCornerShape(12.dp)){Text(if(step<3)"CONTINUE" else if(busy)"SUBMITTING..." else "SUBMIT APPLICATION",maxLines=1,overflow=TextOverflow.Ellipsis)}
+  }}
  }
 }
 @Composable private fun ChoiceField(label:String,value:String,options:List<String>,onSelect:(String)->Unit){
@@ -342,7 +346,7 @@ private class Api(private val ctx:Context){
 @Composable private fun Field(label:String,value:String,onChange:(String)->Unit){OutlinedTextField(value,onChange,label={Text(label)},modifier=Modifier.fillMaxWidth(),singleLine=true)}
 @Composable private fun Head(s:String){Text(s,color=BLUE,fontWeight=FontWeight.Bold,fontSize=12.sp,letterSpacing=1.sp,modifier=Modifier.padding(top=8.dp))}
 @Composable private fun Pending(p:Profile,busy:Boolean,error:String,onRefresh:()->Unit,onLogout:()->Unit){
- Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
+ Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
   Text("Vistraro Doctor",color=WHITE,fontSize=24.sp,fontWeight=FontWeight.Bold)
   Text(if(p.status=="rejected")"APPLICATION REJECTED" else if(p.status=="suspended"||p.status=="blocked")"ACCOUNT RESTRICTED" else "PENDING ADMIN REVIEW",color=BLUE,fontWeight=FontWeight.Bold,fontSize=18.sp)
   Text(p.name,color=WHITE,fontSize=20.sp);Text("Doctor ID: "+p.id,color=MUTED,fontSize=10.sp)
@@ -365,7 +369,7 @@ private class Api(private val ctx:Context){
  var closingTime by remember(clinic?.id){mutableStateOf(clinic?.closing?.take(5)?:"18:00")}
  var slotMinutes by remember(clinic?.id){mutableStateOf((clinic?.slot?:15).toString())}
  var bookingEnabled by remember(clinic?.id){mutableStateOf(clinic?.bookingEnabled?:true)}
- Column(Modifier.fillMaxSize()){
+ Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()){
   Row(Modifier.fillMaxWidth().background(PANEL).padding(horizontal=14.dp,vertical=10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
    Column{Text("Vistraro Doctor",color=WHITE,fontSize=19.sp,fontWeight=FontWeight.Bold);Text("DOCTOR WORKSPACE",color=MUTED,fontSize=9.sp,letterSpacing=1.sp)}
    Row(verticalAlignment=Alignment.CenterVertically){IconButton(onClick=onRefresh){Icon(Icons.Default.Refresh,null,tint=BLUE)};TextButton(onClick={page="Profile"}){Text("DR",color=MINT,fontWeight=FontWeight.Bold)}}
