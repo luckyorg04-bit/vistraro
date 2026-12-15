@@ -1,0 +1,90 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import { useParams } from "next/navigation";
+
+type Clinic = { clinic_id:string; clinic_name:string; doctor_id:string; doctor_name:string; specialty:string|null; city:string|null; address:string|null; consultation_fee_paise:number; booking_fee_paise:number; opening_time:string|null; closing_time:string|null; slot_minutes:number; timezone:string; consultation_mode:string };
+type Queue = { current_token:number; last_token:number; estimated_wait_minutes:number; is_accepting:boolean };
+declare global { interface Window { Cashfree?: (options:{mode:"sandbox"|"production"})=>{checkout:(options:{paymentSessionId:string;redirectTarget:"_self"|"_blank"})=>Promise<unknown>} } }
+
+const url=process.env.NEXT_PUBLIC_SUPABASE_URL||"";
+const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY||"";
+const money=(paise:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format((paise||0)/100);
+const today=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
+
+export default function ClinicBookingPage(){
+ const params=useParams<{slug:string}>(); const slug=params.slug;
+ const [clinic,setClinic]=useState<Clinic|null>(null); const [queue,setQueue]=useState<Queue|null>(null);
+ const [name,setName]=useState(""); const [phone,setPhone]=useState(""); const [when,setWhen]=useState(today()); const [note,setNote]=useState("");
+ const [busy,setBusy]=useState(false); const [error,setError]=useState(""); const [info,setInfo]=useState("");
+ const [sdkReady,setSdkReady]=useState(false);
+ const total=useMemo(()=>clinic?(clinic.consultation_fee_paise||0)+(clinic.booking_fee_paise||0):0,[clinic]);
+ useEffect(()=>{if(!url||!key){setError("Booking configuration is missing. Please contact the clinic.");return}
+  let alive=true;
+  const load=async()=>{
+   try{
+    const [a,b]=await Promise.all([
+     fetch(url+"/rest/v1/rpc/get_public_clinic",{method:"POST",headers:{"Content-Type":"application/json",apikey:key,Authorization:"Bearer "+key},body:JSON.stringify({p_slug:slug})}),
+     fetch(url+"/rest/v1/rpc/get_public_queue",{method:"POST",headers:{"Content-Type":"application/json",apikey:key,Authorization:"Bearer "+key},body:JSON.stringify({p_slug:slug})})
+    ]);
+    if(!a.ok)throw new Error("Could not load clinic details");
+    const rows=await a.json(); if(!rows?.length)throw new Error("This clinic QR link is invalid or bookings are currently closed.");
+    if(alive)setClinic(rows[0]);
+    if(b.ok){const q=await b.json();if(alive&&q?.length)setQueue(q[0])}
+   }catch(e){if(alive)setError(e instanceof Error?e.message:"Unable to load clinic")}
+  };
+  load();const timer=setInterval(load,12000);return()=>{alive=false;clearInterval(timer)};
+ },[slug]);
+ useEffect(()=>{const s=document.createElement("script");s.src="https://sdk.cashfree.com/js/v3/cashfree.js";s.async=true;s.onload=()=>setSdkReady(true);s.onerror=()=>setError("Payment checkout could not load. Check your internet connection.");document.head.appendChild(s);return()=>{s.remove()}},[]);
+ async function book(){
+  setError("");setInfo("");
+  if(!name.trim()||name.trim().length<2){setError("Enter patient full name.");return}
+  if(!/^[6-9][0-9]{9}$/.test(phone.replace(/\D/g,""))){setError("Enter a valid 10-digit mobile number.");return}
+  if(!when){setError("Select appointment date and time.");return}
+  if(!clinic||!queue?.is_accepting){setError("Clinic is not accepting online bookings right now.");return}
+  setBusy(true);
+  try{
+   const response=await fetch(url+"/functions/v1/cashfree-create-order",{method:"POST",headers:{"Content-Type":"application/json",apikey:key,Authorization:"Bearer "+key},body:JSON.stringify({slug,patient_name:name.trim(),patient_phone:phone.replace(/\D/g,""),starts_at:new Date(when).toISOString(),patient_note:note.trim()})});
+   const data=await response.json();if(!response.ok)throw new Error(data.error||"Unable to start payment");
+   if(!window.Cashfree)throw new Error("Payment checkout is not ready. Refresh and try again.");
+   const cf=window.Cashfree({mode:process.env.NEXT_PUBLIC_CASHFREE_MODE==="production"?"production":"sandbox"});
+   await cf.checkout({paymentSessionId:data.payment_session_id,redirectTarget:"_self"});
+  }catch(e){setError(e instanceof Error?e.message:"Booking failed");setBusy(false)}
+ }
+ return <main className="booking-root">
+  <style>{`
+  *{box-sizing:border-box}.booking-root{min-height:100vh;padding:28px 16px 50px;background:radial-gradient(ellipse at 50% 0%,#123b3b 0,transparent 38%),#071018;color:#e9fbf7;font-family:Arial,sans-serif}.booking-wrap{max-width:560px;margin:auto}.booking-brand{font-weight:900;letter-spacing:2px;color:#00e5b0;font-size:15px}.booking-card{background:linear-gradient(145deg,#101f2a,#0b151f);border:1px solid #21434a;border-radius:18px;padding:22px;margin-top:17px;box-shadow:0 22px 70px #0005}.booking-kicker{font-size:10px;letter-spacing:2px;color:#62a99c;font-weight:700}.booking-title{font-size:25px;margin:9px 0 5px}.booking-muted{color:#91a9ac;font-size:13px;line-height:1.5}.booking-queue{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}.booking-queue div{padding:14px;background:#09151e;border:1px solid #1c3d43;border-radius:12px}.booking-queue b{display:block;color:#00e5b0;font-size:26px;margin-top:5px}.booking-label{display:block;font-size:11px;color:#a8c1c0;margin:15px 0 7px}.booking-input{width:100%;height:47px;border:1px solid #29464b;border-radius:9px;background:#07131c;color:#f0fffb;padding:0 12px;font-size:14px;outline:none}.booking-input:focus{border-color:#00d6a3}.booking-button{width:100%;height:50px;border:0;border-radius:10px;background:linear-gradient(90deg,#00a982,#00e5b0);color:#03140f;font-weight:900;letter-spacing:.5px;margin-top:18px;cursor:pointer}.booking-button:disabled{opacity:.55;cursor:not-allowed}.booking-total{display:flex;justify-content:space-between;padding-top:15px;margin-top:15px;border-top:1px solid #244047;font-size:13px}.booking-error{padding:12px;background:#3a171d;border:1px solid #71333b;border-radius:9px;color:#ffc3c8;font-size:12px;margin-top:14px}.booking-info{padding:12px;background:#0d3029;border:1px solid #1d6652;border-radius:9px;color:#a7ffe1;font-size:12px;margin-top:14px}.booking-foot{text-align:center;color:#66858a;font-size:10px;margin-top:18px}.booking-pill{display:inline-block;border-radius:30px;padding:6px 10px;background:#10362e;color:#83f5d0;font-size:10px;font-weight:700;margin-top:10px}
+  `}</style>
+  <div className="booking-wrap">
+   <div className="booking-brand">VISTRARO <span style={{color:"#8ba5a8",fontWeight:400}}>• PATIENT BOOKING</span></div>
+   {!clinic&&!error&&<div className="booking-card">Loading clinic details…</div>}
+   {clinic&&<><section className="booking-card">
+    <div className="booking-kicker">OFFICIAL CLINIC BOOKING</div>
+    <h1 className="booking-title">{clinic.clinic_name}</h1>
+    <div className="booking-muted">Dr. {clinic.doctor_name}{clinic.specialty?" • "+clinic.specialty:""}{clinic.city?" • "+clinic.city:""}</div>
+    {clinic.address&&<p className="booking-muted">{clinic.address}</p>}
+    <span className="booking-pill">{clinic.consultation_mode==="online"?"Online consultation":clinic.consultation_mode==="both"?"Online & in-clinic":"In-clinic consultation"}</span>
+    <div className="booking-queue">
+     <div><span className="booking-muted">Now serving</span><b>#{queue?.current_token??0}</b></div>
+     <div><span className="booking-muted">Last token issued</span><b>#{queue?.last_token??0}</b></div>
+     <div><span className="booking-muted">Estimated wait</span><b style={{fontSize:20}}>{queue?.estimated_wait_minutes??0} min</b></div>
+     <div><span className="booking-muted">Queue status</span><b style={{fontSize:17,color:queue?.is_accepting?"#00e5b0":"#ff9da5"}}>{queue?.is_accepting?"OPEN":"PAUSED"}</b></div>
+    </div>
+   </section>
+   <section className="booking-card">
+    <div className="booking-kicker">RESERVE YOUR VISIT</div><h2 style={{fontSize:19,margin:"8px 0"}}>Patient details</h2>
+    <label className="booking-label">Patient full name *</label><input className="booking-input" value={name} onChange={e=>setName(e.target.value)} placeholder="Enter full name" maxLength={100}/>
+    <label className="booking-label">Mobile number *</label><input className="booking-input" value={phone} onChange={e=>setPhone(e.target.value.replace(/\D/g,"").slice(0,10))} placeholder="10-digit mobile number" inputMode="numeric"/>
+    <label className="booking-label">Appointment date & time *</label><input className="booking-input" type="datetime-local" min={today()} value={when} onChange={e=>setWhen(e.target.value)}/>
+    <label className="booking-label">Reason / note (optional)</label><textarea className="booking-input" style={{height:82,paddingTop:12,resize:"vertical"}} value={note} onChange={e=>setNote(e.target.value)} maxLength={500} placeholder="Briefly describe your concern"/>
+    <div className="booking-total"><span>Consultation fee</span><b>{money(clinic.consultation_fee_paise)}</b></div>
+    <div className="booking-total" style={{border:0,margin:0,paddingTop:8}}><span>Booking fee</span><b>{money(clinic.booking_fee_paise)}</b></div>
+    <div className="booking-total" style={{fontSize:16}}><strong>Total payable</strong><strong style={{color:"#00e5b0"}}>{money(total)}</strong></div>
+    <button className="booking-button" disabled={busy||!sdkReady||!queue?.is_accepting} onClick={book}>{busy?"CONNECTING TO SECURE PAYMENT…":!sdkReady?"LOADING PAYMENT…":!queue?.is_accepting?"ONLINE BOOKINGS PAUSED":"CONFIRM & PAY "+money(total)}</button>
+    {error&&<div className="booking-error">{error}</div>}{info&&<div className="booking-info">{info}</div>}
+    <p className="booking-muted" style={{fontSize:10,marginTop:13}}>Your name and mobile number will be shared with this doctor for appointment management. Your token is assigned only after verified payment confirmation.</p>
+   </section></>}
+   {error&&!clinic&&<div className="booking-card"><div className="booking-error">{error}</div></div>}
+   <div className="booking-foot">Secure booking • Payment confirmation is verified server-side • Vistraro</div>
+  </div>
+ </main>
+}
