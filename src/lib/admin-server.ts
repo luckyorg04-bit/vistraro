@@ -12,7 +12,7 @@ export async function getAdminContext() {
   const supabase = createServerClient(url, key, {
     cookies: {
       getAll: () => cookieStore.getAll(),
-      setAll(values) {
+      setAll(values: { name: string; value: string; options?: any }[]) {
         try { values.forEach(({ name, value, options }) => cookieStore.set(name, value, options)); }
         catch { /* Server Components cannot always mutate cookies. */ }
       }
