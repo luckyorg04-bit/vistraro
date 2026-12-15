@@ -28,7 +28,7 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_YOUR_PUBLIC_KEY
 
 Use the project's publishable key (or legacy anon key). Never place a Supabase service-role/secret key in a `NEXT_PUBLIC_*` variable or in this ZIP.
 
-## QR booking flow
+## Platform booking fee\nThe default Vistraro platform booking fee is ₹5 per new patient booking. It is stored globally in Supabase (`platform_settings`) and can be changed by the Super Admin from the **Platform fees** section. The patient sees the doctor consultation fee and platform fee as separate line items; both are included in the Cashfree order total. The Doctor app reads the same global fee setting.\n\n## QR booking flow
 1. The doctor Android app generates a URL in this format:
    `https://pleasant-forestgreen-toad-77.hostingersite.com/book/{clinic-qr-slug}`
 2. The web route loads the clinic through the public Supabase RPCs `get_public_clinic(p_slug)` and `get_public_queue(p_slug)`.
