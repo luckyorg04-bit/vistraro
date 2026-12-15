@@ -6,6 +6,7 @@ on:
       - '.github/workflows/export-source.yml'
       - 'HOSTINGER-DEPLOYMENT.md'
       - 'supabase/functions/**'
+      - 'tsconfig.json'
 jobs:
   export:
     runs-on: ubuntu-latest
