@@ -1,6 +1,6 @@
 "use client";
 import { FormEvent, useState } from "react";
-import { createClient } from "@supabase/supabase-js";
+import { createBrowserClient } from "@supabase/ssr";
 import { ShieldCheck } from "lucide-react";
 
 export default function LoginPage() {
@@ -10,7 +10,7 @@ export default function LoginPage() {
   e.preventDefault(); setError(""); setBusy(true);
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL; const key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if(!url||!key){setError("Supabase is not configured. Add the project URL and anon key to the deployment environment.");setBusy(false);return;}
-  const supabase=createClient(url,key);
+  const supabase=createBrowserClient(url,key);
   const {error:authError}=await supabase.auth.signInWithPassword({email,password});
   if(authError){setError(authError.message);setBusy(false);return;}
   window.location.href="/";
