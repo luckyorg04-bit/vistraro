@@ -77,7 +77,7 @@ private class Api(private val ctx:Context){
  suspend fun register(v:Map<String,String>,docs:List<Doc>){
   val d=JsonObject().apply{
    addProperty("auth_user_id",uid);addProperty("full_name",v["name"]);addProperty("email",v["email"]);addProperty("phone",v["phone"])
-   addProperty("specialty",v["specialty"]);addProperty("registration_number",v["reg"]);addProperty("qualification",v["qualification"]);addProperty("experience_years",v["experience"]?.toIntOrNull()?:0)
+   addProperty("specialty",v["specialty"]);addProperty("registration_number",v["reg"]);addProperty("qualification",v["qualification"]);addProperty("experience_years",v["experience"]?.takeWhile{it.isDigit()}?.toIntOrNull()?:0)
    addProperty("bio",v["bio"]);addProperty("date_of_birth",v["dob"]?.takeIf{it.isNotBlank()});addProperty("gender",v["gender"])
    addProperty("clinic_address",v["address"]);addProperty("city",v["city"]);addProperty("state",v["state"])
    addProperty("consultation_fee_paise",((v["fee"]?.toDoubleOrNull()?:0.0)*100).toInt());addProperty("booking_fee_paise",((v["booking"]?.toDoubleOrNull()?:5.0)*100).toInt())
