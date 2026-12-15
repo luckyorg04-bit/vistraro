@@ -132,16 +132,13 @@ private class Api(private val ctx:Context){
   return JsonParser.parseString(raw).asJsonArray.map{it.asJsonObject}
  }
  suspend fun syncQueue(clinic:String,doctor:String):Triple<Int,Int,Boolean>{
-  val rows=appointments(doctor);val last=rows.mapNotNull{it.get("token_number")?.takeIf{v->!v.isJsonNull}?.asInt}.maxOrNull()?:0
-  val(c,raw)=req("rest/v1/clinic_token_state?on_conflict=clinic_id","POST",JsonObject().apply{addProperty("clinic_id",clinic);addProperty("doctor_id",doctor);addProperty("last_token",last)}.toString(),mapOf("Prefer" to "resolution=merge-duplicates,return=representation"))
-  if(c !in 200..299)throw Exception(msg(raw,"Queue sync failed"))
-  val(q,qr)=req("rest/v1/clinic_token_state?select=current_token,last_token,is_accepting&clinic_id=eq."+clinic+"&limit=1")
-  if(q !in 200..299)throw Exception(msg(qr,"Queue state unavailable"))
-  val a=JsonParser.parseString(qr).asJsonArray;if(a.size()==0)return Triple(0,last,true)
+  val(q,raw)=req("rest/v1/rpc/get_doctor_queue","POST",JsonObject().apply{addProperty("p_clinic_id",clinic)}.toString())
+  if(q !in 200..299)throw Exception(msg(raw,"Queue state unavailable"))
+  val a=JsonParser.parseString(raw).asJsonArray;if(a.size()==0)return Triple(0,0,true)
   val o=a[0].asJsonObject;return Triple(o.get("current_token").asInt,o.get("last_token").asInt,o.get("is_accepting")?.asBoolean?:true)
  }
  suspend fun next(clinic:String):Int{val(c,raw)=req("rest/v1/rpc/advance_clinic_token","POST",JsonObject().apply{addProperty("p_clinic_id",clinic)}.toString());if(c !in 200..299)throw Exception(msg(raw,"Next patient failed"));return JsonParser.parseString(raw).asInt}
- suspend fun toggle(clinic:String,enabled:Boolean){val(c,raw)=req("rest/v1/clinic_token_state?clinic_id=eq."+clinic,"PATCH",JsonObject().apply{addProperty("is_accepting",enabled)}.toString());if(c !in 200..299)throw Exception(msg(raw,"Queue setting failed"))}
+ suspend fun toggle(clinic:String,enabled:Boolean){val(c,raw)=req("rest/v1/rpc/set_clinic_queue_accepting","POST",JsonObject().apply{addProperty("p_clinic_id",clinic);addProperty("p_accepting",enabled)}.toString());if(c !in 200..299)throw Exception(msg(raw,"Queue setting failed"))}
  suspend fun appointmentStatus(id:String,status:String){val(c,raw)=req("rest/v1/appointments?id=eq."+id,"PATCH",JsonObject().apply{addProperty("status",status)}.toString());if(c !in 200..299)throw Exception(msg(raw,"Appointment update failed"))}
 }
 
