@@ -87,7 +87,7 @@ private class Api(private val ctx:Context){
   if(c !in 200..299)throw Exception(msg(raw,"Doctor registration failed"))
   val doctorId=JsonParser.parseString(raw).asJsonArray[0].asJsonObject.get("id").asString
   val clinic=JsonObject().apply{
-   addProperty("doctor_id",doctorId);addProperty("name",v["clinic"]);addProperty("address",v["address"]);addProperty("city",v["city"]);addProperty("state",v["state"]);addProperty("postal_code",v["postal"]);addProperty("phone",v["phone"])
+   addProperty("doctor_id",doctorId);addProperty("name",v["clinic"]);addProperty("address",v["address"]);addProperty("city",v["city"]);addProperty("state",v["state"]);addProperty("postal_code",v["postal"]);addProperty("phone",v["clinic_phone"]?.takeIf{it.isNotBlank()}?:v["phone"])
    addProperty("consultation_fee_paise",((v["fee"]?.toDoubleOrNull()?:0.0)*100).toInt());addProperty("booking_fee_paise",((v["booking"]?.toDoubleOrNull()?:5.0)*100).toInt())
    addProperty("opening_time",v["opening"]);addProperty("closing_time",v["closing"]);addProperty("slot_minutes",v["slot"]?.toIntOrNull()?:15);addProperty("qr_slug",UUID.randomUUID().toString().replace("-","").take(12))
   }
