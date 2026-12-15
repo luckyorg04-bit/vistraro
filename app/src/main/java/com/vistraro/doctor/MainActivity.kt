@@ -281,7 +281,7 @@ private class Api(private val ctx:Context){
    }
   }
   Spacer(Modifier.height(14.dp))
-  Text("Secure Supabase authentication • Doctor profile approval required",color=MUTED,fontSize=11.sp)
+  Text("Secure email authentication • Doctor profile approval required",color=MUTED,fontSize=11.sp)
  }
 }
 @Composable private fun Registration(f:Map<String,String>,docs:List<Doc>,type:String,busy:Boolean,error:String,onType:(String)->Unit,onDocs:(List<Doc>)->Unit,onSubmit:()->Unit){
