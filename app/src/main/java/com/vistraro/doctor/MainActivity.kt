@@ -1,5 +1,7 @@
 package com.vistraro.doctor
 
+// Temporary demo authentication: only 9999999999 / 123456 is accepted; no real SMS is sent.
+
 // Platform booking fee is fetched from the shared Super Admin setting.
 import android.content.Context
 import android.content.Intent
