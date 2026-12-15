@@ -1,0 +1,63 @@
+# Vistraro Web + QR Booking — Hostinger Deployment
+
+## What is included
+- Admin web application (Next.js 15 / React 19).
+- Public patient booking page: `/book/{clinic-qr-slug}`.
+- Cashfree payment return/status page: `/booking/status`.
+- Supabase migrations and environment template.
+- Middleware explicitly permits patient booking and payment-status routes without admin login.
+
+## Hostinger must run Next.js as a Node.js application
+Do not deploy this package as a static website and do not point the domain document root at the `src` directory.
+
+- Runtime: Node.js 20
+- Application root: package root (the folder containing `package.json`)
+- Install: `npm install`
+- Build: `npm run build`
+- Start: `npm run start`
+- App port: use the port supplied by Hostinger's Node.js application manager.
+- Build output: `.next` (do not upload only the `.next` folder).
+
+## Required environment variables
+Set these in Hostinger's Node.js application environment before building:
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_YOUR_PUBLIC_KEY
+```
+
+Use the project's publishable key (or legacy anon key). Never place a Supabase service-role/secret key in a `NEXT_PUBLIC_*` variable or in this ZIP.
+
+## QR booking flow
+1. The doctor Android app generates a URL in this format:
+   `https://pleasant-forestgreen-toad-77.hostingersite.com/book/{clinic-qr-slug}`
+2. The web route loads the clinic through the public Supabase RPCs `get_public_clinic(p_slug)` and `get_public_queue(p_slug)`.
+3. The patient enters their name, mobile number, appointment date/time and optional note.
+4. The app requests a Cashfree order from the `cashfree-create-order` Edge Function.
+5. Cashfree returns the patient to `/booking/status`; the page polls `booking-status` until server-side payment verification confirms the booking.
+6. The booking token must be assigned only after verified payment.
+
+The QR slug is a clinic identifier, not a patient or appointment identifier. Do not put patient data in the QR URL.
+
+## 404 troubleshooting
+If the home page works but `/book/<slug>` returns the Hostinger 404 page:
+- Confirm the deployed branch contains `src/app/book/[slug]/page.tsx`.
+- Confirm Hostinger is running the latest successful deployment from the intended branch.
+- Confirm the application is configured as a Next.js/Node.js app, not a static HTML site.
+- Rebuild and restart the Node.js application after setting environment variables.
+- Test `/book/invalid-test-slug`: the Next.js booking UI should load and show an invalid/closed clinic message. A generic Hostinger 404 means the route is not being served by the current Next.js deployment.
+
+## QR refresh
+After installing an APK that uses a new base domain, generate a fresh QR from the doctor app and scan it. A previously printed QR physically encodes its old URL and cannot be changed by a web redeploy.
+
+## Release verification checklist
+- [ ] Hostinger homepage responds over HTTPS.
+- [ ] `/book/invalid-test-slug` renders the booking UI (not a host-level 404).
+- [ ] A real clinic slug resolves clinic and queue details.
+- [ ] Patient validation rejects invalid mobile numbers and missing details.
+- [ ] Cashfree sandbox payment completes.
+- [ ] Webhook/status function confirms payment and token assignment exactly once.
+- [ ] Payment failure does not create a confirmed appointment.
+- [ ] Scan a newly generated Android QR and confirm it opens the same domain and clinic.
+
+A successful Next.js build alone does not prove that Hostinger deployment, Cashfree credentials, webhook delivery, or a live payment transaction works.
