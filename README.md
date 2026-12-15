@@ -14,6 +14,8 @@ Apply in order:
 2. `supabase/migrations/202612150001_admin_core.sql`
 3. `supabase/migrations/202612150002_first_admin_bootstrap.sql`
 4. `supabase/migrations/202612150003_lock_admin_allowlist.sql`
+5. `supabase/migrations/202612150004_doctor_registration_reliability.sql`
+6. `supabase/migrations/202612150005_repair_doctor_document_constraints.sql`
 
 They create the doctors, patients, clinics, appointments, payments, admin allowlist and audit tables; indexes; updated-at and audit triggers; RLS policies; and a one-time first-owner bootstrap.
 
@@ -33,6 +35,12 @@ Never expose or commit a Supabase service-role key. The app uses only a publisha
 - Database audit triggers capture inserts, updates and deletes on operational tables.
 
 Payment gateway, SMS/WhatsApp, external email and other integrations are intentionally deferred. This repository is public; do not commit credentials or private customer data.
+
+## Temporary production domain
+- Web app and clinic booking base URL: `https://pleasant-forestgreen-toad-77.hostingersite.com`
+- Clinic booking route: `/book/{clinic-qr-slug}`
+- Doctor Android QR/share links are compiled into the APK; rebuild and install the latest APK after changing the domain.
+- Payment status route: `/booking/status`.
 
 ## Deployment
 Node.js 20; build command `npm run build`; output `.next`. Set the two Supabase environment variables in the hosting dashboard. Production build and deployment verification must be completed before launch.
