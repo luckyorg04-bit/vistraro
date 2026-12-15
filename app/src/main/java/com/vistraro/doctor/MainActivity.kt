@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -245,9 +246,11 @@ private class Api(private val ctx:Context){
  var expanded by remember{mutableStateOf(false)}
  Column(verticalArrangement=Arrangement.spacedBy(3.dp)){
   Text(label,color=MUTED,fontSize=12.sp)
-  androidx.compose.material3.ExposedDropdownMenuBox(expanded=expanded,onExpandedChange={expanded=it}){
-   OutlinedTextField(value=value,onValueChange={onSelect(it)},modifier=Modifier.fillMaxWidth().menuAnchor(),singleLine=true,label={Text("Select or type")},trailingIcon={androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(expanded)})
-   androidx.compose.material3.ExposedDropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){options.forEach{option->androidx.compose.material3.DropdownMenuItem(text={Text(option)},onClick={onSelect(option);expanded=false})}}
+  Box{
+   OutlinedTextField(value=value,onValueChange={onSelect(it)},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Select or type")},trailingIcon={TextButton(onClick={expanded=!expanded}){Text("▼")}})
+   DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){
+    options.forEach{option->DropdownMenuItem(text={Text(option)},onClick={onSelect(option);expanded=false})}
+   }
   }
  }
 }
@@ -285,7 +288,7 @@ private class Api(private val ctx:Context){
     Spacer(Modifier.height(12.dp));Text("DOCTOR MODULES",color=BLUE,fontSize=11.sp,fontWeight=FontWeight.Bold)
     val modules=listOf("Appointments" to "Bookings and appointment status","Queue Management" to "Next patient and token controls","Clinic & QR" to "Clinic details and patient QR link","Consultation & Fees" to "Consultation fee and platform fee policy","Schedule" to "Clinic timings and slot configuration","My Profile" to "Professional details and account")
     LazyColumn(verticalArrangement=Arrangement.spacedBy(7.dp)){
-     items(modules){m->Card(Modifier.fillMaxWidth(),onClick={page=m.first},colors=CardDefaults.cardColors(containerColor=PANEL)){Row(Modifier.fillMaxWidth().padding(13.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(m.first,color=WHITE,fontWeight=FontWeight.Bold);Text(m.second,color=MUTED,fontSize=10.sp)};Text("›",color=MINT,fontSize=24.sp)}}}
+     items(modules){m->Card(Modifier.fillMaxWidth().clickable{page=m.first},colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(12.dp)){Row(Modifier.fillMaxWidth().padding(13.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(m.first,color=WHITE,fontWeight=FontWeight.Bold);Text(m.second,color=MUTED,fontSize=10.sp)};Text("›",color=MINT,fontSize=24.sp)}}}
     }
    }
   }else{
