@@ -1,13 +1,14 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "@/lib/supabase-config";
 
 type Clinic = { clinic_id:string; clinic_name:string; doctor_id:string; doctor_name:string; specialty:string|null; city:string|null; address:string|null; consultation_fee_paise:number; booking_fee_paise:number; opening_time:string|null; closing_time:string|null; slot_minutes:number; timezone:string; consultation_mode:string };
 type Queue = { current_token:number; last_token:number; estimated_wait_minutes:number; is_accepting:boolean };
 declare global { interface Window { Cashfree?: (options:{mode:"sandbox"|"production"})=>{checkout:(options:{paymentSessionId:string;redirectTarget:"_self"|"_blank"})=>Promise<unknown>} } }
 
-const url=process.env.NEXT_PUBLIC_SUPABASE_URL||"";
-const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY||"";
+const url=SUPABASE_URL;
+const key=SUPABASE_PUBLISHABLE_KEY;
 const money=(paise:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format((paise||0)/100);
 const today=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
 
