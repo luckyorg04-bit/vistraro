@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { Activity, CalendarDays, ChevronDown, CircleHelp, ClipboardList, CreditCard, LayoutDashboard, LogOut, Menu, Search, ShieldCheck, Stethoscope, Users } from "lucide-react";
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "@/lib/supabase-config";
 
 type Overview = {
   doctors: number; patients: number; appointments: number; pendingDoctors: number;
@@ -113,8 +114,8 @@ export default function AdminClient() {
   }
 
   async function signOut() {
-    const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY??process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const url=SUPABASE_URL;
+    const key=SUPABASE_PUBLISHABLE_KEY;
     if(url&&key) await createBrowserClient(url,key).auth.signOut();
     window.location.href="/admin/login";
   }
