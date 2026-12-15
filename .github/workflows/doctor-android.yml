@@ -1,12 +1,14 @@
 name: Vistraro Doctor Android APK
-# Builds the doctor app after registration reliability fixes.
 on:
   push:
     branches: [doctor-app]
+    paths:
+      - 'app/**'
+      - 'settings.gradle.kts'
+      - 'build.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/wrapper/**'
   workflow_dispatch:
-concurrency:
-  group: vistraro-doctor-android-${{ github.ref }}
-  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -28,3 +30,4 @@ jobs:
           name: vistraro-doctor-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 7

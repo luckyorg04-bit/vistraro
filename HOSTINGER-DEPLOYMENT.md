@@ -24,8 +24,6 @@ Set these in Hostinger's Node.js application environment before building:
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_YOUR_PUBLIC_KEY
-# Optional canonical public origin
-NEXT_PUBLIC_APP_URL=https://pleasant-forestgreen-toad-77.hostingersite.com
 ```
 
 Use the project's publishable key (or legacy anon key). Never place a Supabase service-role/secret key in a `NEXT_PUBLIC_*` variable or in this ZIP.
@@ -59,6 +57,9 @@ If the home page works but `/book/<slug>` returns the Hostinger 404 page:
 - Confirm the application is configured as a Next.js/Node.js app, not a static HTML site.
 - Rebuild and restart the Node.js application after setting environment variables.
 - Test `/book/invalid-test-slug`: the Next.js booking UI should load and show an invalid/closed clinic message. A generic Hostinger 404 means the route is not being served by the current Next.js deployment.
+
+## Existing Supabase project
+The connected Vistraro Supabase project already has the application schema, fee setting and security policies applied. Deploying the web ZIP to Hostinger does not require running SQL migrations. Do not run `supabase db push` against the existing project until its full remote migration history has been reconciled with the repository.
 
 ## Doctor registration authentication
 The Doctor APK uses Supabase Phone OTP (`auth/v1/otp` and `auth/v1/verify`), not a demo OTP. Enable Phone Auth in Supabase Authentication and configure a production SMS provider before testing doctor registration. Disable Anonymous Sign-ins once the SMS flow is ready.
