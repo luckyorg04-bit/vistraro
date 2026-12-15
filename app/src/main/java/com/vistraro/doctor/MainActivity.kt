@@ -148,7 +148,12 @@ private class Api(private val ctx:Context){
   if(c !in 200..299)throw Exception(msg(raw,"Clinic fetch failed"))
   return JsonParser.parseString(raw).asJsonArray.map{val o=it.asJsonObject;Clinic(o.get("id").asString,o.get("name").asString,o.get("qr_slug")?.asString?:"")}
  }
- suspend fun bookingFeeRupees():Double{\n  val(c,raw)=req("rest/v1/rpc/get_public_booking_fee","POST","{}")\n  if(c !in 200..299)throw Exception(msg(raw,"Platform fee unavailable"))\n  return JsonParser.parseString(raw).asInt/100.0\n }\n suspend fun appointments(id:String):List<JsonObject>{
+ suspend fun bookingFeeRupees():Double{
+  val(c,raw)=req("rest/v1/rpc/get_public_booking_fee","POST","{}")
+  if(c !in 200..299)throw Exception(msg(raw,"Platform fee unavailable"))
+  return JsonParser.parseString(raw).asInt/100.0
+ }
+ suspend fun appointments(id:String):List<JsonObject>{
   val(c,raw)=req("rest/v1/appointments?select=id,booking_code,patient_id,token_number,status,starts_at,patient_name_snapshot,patient_phone_snapshot,patients(full_name,phone)&doctor_id=eq."+id+"&order=token_number.asc&limit=200")
   if(c !in 200..299)throw Exception(msg(raw,"Appointment fetch failed"))
   return JsonParser.parseString(raw).asJsonArray.map{it.asJsonObject}
