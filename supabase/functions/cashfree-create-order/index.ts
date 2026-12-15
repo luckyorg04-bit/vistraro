@@ -8,7 +8,7 @@ Deno.serve(async(req:Request)=>{
  if(req.method!=="POST")return json({error:"Method not allowed"},405);
  const url=Deno.env.get("SUPABASE_URL"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
  const appId=Deno.env.get("CASHFREE_APP_ID"),secret=Deno.env.get("CASHFREE_SECRET_KEY");
- const base="https://pleasant-forestgreen-toad-77.hostingersite.com";
+ const base=(Deno.env.get("PUBLIC_APP_URL")||"https://pleasant-forestgreen-toad-77.hostingersite.com").replace(/\/$/,"");
  const env=Deno.env.get("CASHFREE_ENV")==="PRODUCTION"?"https://api.cashfree.com/pg":"https://sandbox.cashfree.com/pg";
  if(!url||!service||!appId||!secret)return json({error:"Payment service is not configured. Contact the clinic."},503);
  try{
@@ -29,7 +29,7 @@ Deno.serve(async(req:Request)=>{
   const b=booking[0],orderId="VIS"+crypto.randomUUID().replaceAll("-","").slice(0,24).toUpperCase();
   const payload={order_id:orderId,order_amount:Number(b.amount_paise)/100,order_currency:"INR",
    customer_details:{customer_id:String(b.payment_id),customer_name:name,customer_phone:phone},
-   order_meta:{return_url:base.replace(/\/$/,"")+"/booking/status?order_id="+orderId}};
+   order_meta:{return_url:base+"/booking/status?order_id="+orderId}};
   const response=await fetch(env+"/orders",{method:"POST",headers:{"Content-Type":"application/json","x-client-id":appId,"x-client-secret":secret,"x-api-version":Deno.env.get("CASHFREE_API_VERSION")||"2025-01-01"},body:JSON.stringify(payload)});
   const data=await response.json();
   if(!response.ok||!data.payment_session_id){
