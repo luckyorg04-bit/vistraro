@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const publicPaths = ["/login", "/unauthorized"];
+const publicPaths = ["/login", "/unauthorized", "/book", "/booking/status"];
 
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
