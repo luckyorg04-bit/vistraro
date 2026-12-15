@@ -70,7 +70,7 @@ private class Api(private val ctx:Context){
  private val base=BuildConfig.SUPABASE_URL.trimEnd('/'); private val key=BuildConfig.SUPABASE_PUBLISHABLE_KEY
  private var access:String?=null; private var uid:String?=null; private var demoMode=false
  fun isDemo():Boolean=demoMode
- fun restore():Boolean{demoMode=prefs.getBoolean("demo_mode",false);if(demoMode){access="DEMO";uid="demo-doctor";return true};access=prefs.getString("access",null);uid=prefs.getString("uid",null);return access!=null&&uid!=null}
+ fun restore():Boolean{demoMode=false;if(prefs.getBoolean("demo_mode",false)){prefs.edit().clear().apply();access=null;uid=null;return false};access=prefs.getString("access",null);uid=prefs.getString("uid",null);return access!=null&&uid!=null}
  fun logout(){access=null;uid=null;demoMode=false;prefs.edit().clear().apply()}
  private suspend fun req(path:String,method:String="GET",body:String?=null,extra:Map<String,String> = emptyMap(),mime:String="application/json"):Pair<Int,String> = withContext(Dispatchers.IO){
   val b=Request.Builder().url(base+"/"+path).header("apikey",key).header("Accept","application/json")
