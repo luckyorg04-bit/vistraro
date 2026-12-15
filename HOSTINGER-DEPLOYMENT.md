@@ -69,3 +69,7 @@ After installing an APK that uses a new base domain, generate a fresh QR from th
 - [ ] Scan a newly generated Android QR and confirm it opens the same domain and clinic.
 
 A successful Next.js build alone does not prove that Hostinger deployment, Cashfree credentials, webhook delivery, or a live payment transaction works.
+
+
+## Build isolation
+The Next.js TypeScript configuration excludes `supabase/functions` because those files run on Deno Edge Runtime, not in the Next.js Node.js build. Their source is packaged separately for Supabase deployment.
