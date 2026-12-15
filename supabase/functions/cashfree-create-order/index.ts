@@ -36,7 +36,10 @@ Deno.serve(async(req:Request)=>{
    await supabase.from("payments").update({status:"failed",provider_order_status:"ORDER_CREATE_FAILED",metadata:{cashfree_error:data}}).eq("id",b.payment_id);
    return json({error:"Payment order could not be created",details:data.message||data.type||"Cashfree error"},502);
   }
-  const {error:updateError}=await supabase.from("payments").update({provider_order_id:orderId,provider_order_status:"ACTIVE",metadata:{cashfree_order:data}}).eq("id",b.payment_id);
+  const {data:paymentRow,error:paymentReadError}=await supabase.from("payments").select("metadata").eq("id",b.payment_id).single();
+  if(paymentReadError)return json({error:"Could not load payment metadata"},500);
+  const previousMetadata=paymentRow?.metadata&&typeof paymentRow.metadata==="object"?paymentRow.metadata:{};
+  const {error:updateError}=await supabase.from("payments").update({provider_order_id:orderId,provider_order_status:"ACTIVE",metadata:{...previousMetadata,cashfree_order:data}}).eq("id",b.payment_id);
   if(updateError)return json({error:"Could not save payment order"},500);
   return json({order_id:orderId,payment_session_id:data.payment_session_id,amount:Number(b.amount_paise)/100,currency:"INR",booking_code:b.booking_code});
  }catch(e){return json({error:e instanceof Error?e.message:"Unexpected payment error"},500)}
