@@ -135,7 +135,10 @@ private class Api(private val ctx:Context){
    }
    if(up !in 200..299)throw Exception("Upload failed: "+msg(ur,"Storage error"))
    val row=JsonObject().apply{addProperty("doctor_id",doctorId);addProperty("document_type",doc.type);addProperty("storage_path",path);addProperty("original_file_name",doc.name)}
-   val(dc,dr)=req("rest/v1/doctor_documents?on_conflict=doctor_id,document_type","POST",row.toString(),mapOf("Prefer" to "resolution=merge-duplicates,return=minimal"))
+   val(qc,qr)=req("rest/v1/doctor_documents?select=id&doctor_id=eq."+doctorId+"&document_type=eq."+doc.type+"&limit=1")
+   if(qc !in 200..299)throw Exception("Document lookup failed: "+msg(qr,"Database error"))
+   val existingDocId=try{JsonParser.parseString(qr).asJsonArray.firstOrNull()?.asJsonObject?.get("id")?.asString}catch(_:Throwable){null}
+   val(dc,dr)=if(existingDocId!=null)req("rest/v1/doctor_documents?id=eq."+existingDocId,"PATCH",row.toString()) else req("rest/v1/doctor_documents","POST",row.toString())
    if(dc !in 200..299)throw Exception("Document record failed: "+msg(dr,"Database error"))
   }
  }
