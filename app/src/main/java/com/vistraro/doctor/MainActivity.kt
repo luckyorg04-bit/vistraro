@@ -38,7 +38,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
-private val BG=Color(0xFF080D16); private val PANEL=Color(0xFF111D2B); private val MINT=Color(0xFF50E3C2); private val BLUE=Color(0xFF64B5F6); private val WHITE=Color(0xFFF1F6FB); private val MUTED=Color(0xFF9AAEC2)
+private val BG=Color(0xFFF5F8FC); private val PANEL=Color(0xFFFFFFFF); private val MINT=Color(0xFF087F8C); private val BLUE=Color(0xFF2463A6); private val WHITE=Color(0xFF172B3A); private val MUTED=Color(0xFF637587)
 class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{DoctorApp(this)}}}
 private data class Profile(val id:String,val name:String,val status:String,val specialty:String)
 private data class Clinic(val id:String,val name:String,val qr:String)
@@ -142,7 +142,7 @@ private class Api(private val ctx:Context){
  fun refresh(){task{profile=api.profile();if(profile!=null){clinics=api.clinics(profile!!.id);appointments=api.appointments(profile!!.id);if(clinicId.isBlank())clinicId=clinics.firstOrNull()?.id?:"";if(clinicId.isNotBlank()){val q=api.syncQueue(clinicId,profile!!.id);current=q.first;last=q.second;accepting=q.third}}}}
  LaunchedEffect(logged){if(logged)refresh()}
  LaunchedEffect(logged,clinicId,profile?.id){if(logged&&profile!=null&&clinicId.isNotBlank()){while(true){try{val q=api.syncQueue(clinicId,profile!!.id);current=q.first;last=q.second;accepting=q.third;appointments=api.appointments(profile!!.id)}catch(_:Throwable){};delay(5000)}}}
- MaterialTheme(colorScheme=darkColorScheme(primary=MINT,secondary=BLUE,background=BG,surface=PANEL,onSurface=WHITE)){
+ MaterialTheme(colorScheme=lightColorScheme(primary=MINT,secondary=BLUE,background=BG,surface=PANEL,onSurface=WHITE,error=Color(0xFFB42318))){
   Surface(Modifier.fillMaxSize(),color=BG){
    if(!logged)Auth(phone,otp,otpSent,busy,error,{phone=it},{otp=it},{otpSent=true;otp=""},{otpSent=false;otp=""}){if(otp=="123456")task{api.authAnonymous();fields["phone"]=phone;logged=true}else error="Incorrect OTP. Use 123456 in demo mode."}
    else if(profile==null&&!busy)Registration(fields,docs,docType,busy,error,{docType=it},{docs=it}){task{api.register(fields.toMap(),docs);profile=api.profile();note="Application submitted for Super Admin review."}}
@@ -154,8 +154,8 @@ private class Api(private val ctx:Context){
 }
 @Composable private fun Auth(phone:String,otp:String,otpSent:Boolean,busy:Boolean,error:String,onPhone:(String)->Unit,onOtp:(String)->Unit,onSend:()->Unit,onBack:()->Unit,onVerify:()->Unit){
  Column(Modifier.fillMaxSize().padding(horizontal=24.dp),verticalArrangement=Arrangement.Center){
-  Text("VISTRARO",color=MINT,fontSize=32.sp,fontWeight=FontWeight.Black,letterSpacing=3.sp)
-  Text("DOCTOR APP",color=BLUE,fontSize=12.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
+  Text("Vistraro",color=WHITE,fontSize=32.sp,fontWeight=FontWeight.Bold,letterSpacing=0.2.sp)
+  Text("DOCTOR PORTAL",color=BLUE,fontSize=12.sp,fontWeight=FontWeight.SemiBold,letterSpacing=1.5.sp)
   Spacer(Modifier.height(24.dp))
   Card(colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(22.dp)){
    Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
@@ -202,7 +202,7 @@ private class Api(private val ctx:Context){
 @Composable private fun Head(s:String){Text(s,color=BLUE,fontWeight=FontWeight.Bold,fontSize=12.sp,letterSpacing=1.sp,modifier=Modifier.padding(top=8.dp))}
 @Composable private fun Pending(p:Profile,busy:Boolean,error:String,onRefresh:()->Unit,onLogout:()->Unit){
  Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
-  Text("VISTRARO DOCTOR",color=MINT,fontSize=24.sp,fontWeight=FontWeight.Black)
+  Text("Vistraro Doctor",color=WHITE,fontSize=24.sp,fontWeight=FontWeight.Bold)
   Text(if(p.status=="rejected")"APPLICATION REJECTED" else if(p.status=="suspended"||p.status=="blocked")"ACCOUNT RESTRICTED" else "PENDING ADMIN REVIEW",color=BLUE,fontWeight=FontWeight.Bold,fontSize=18.sp)
   Text(p.name,color=WHITE,fontSize=20.sp);Text("Doctor ID: "+p.id,color=MUTED,fontSize=10.sp)
   Text("Your registration is with Super Admin. Dashboard unlocks after approval.",color=MUTED,fontSize=13.sp)
@@ -215,7 +215,7 @@ private class Api(private val ctx:Context){
  val clinic=clinics.firstOrNull{it.id==clinicId}
  Column(Modifier.fillMaxSize()){
   Row(Modifier.fillMaxWidth().background(PANEL).padding(14.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-   Column{Text("VISTRARO DOCTOR",color=MINT,fontWeight=FontWeight.Black);Text(p.name+" • "+p.specialty,color=MUTED,fontSize=10.sp)}
+   Column{Text("Vistraro Doctor",color=WHITE,fontWeight=FontWeight.Bold);Text(p.name+" • "+p.specialty,color=MUTED,fontSize=10.sp)}
    Row{IconButton(onClick=onRefresh){Icon(Icons.Default.Refresh,null,tint=BLUE)};IconButton(onClick=onLogout){Icon(Icons.Default.Logout,null,tint=MUTED)}}
   }
   Column(Modifier.weight(1f).padding(14.dp)){
