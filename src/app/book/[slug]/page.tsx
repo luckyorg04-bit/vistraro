@@ -17,7 +17,7 @@ export default function ClinicBookingPage(){
  const [name,setName]=useState(""); const [phone,setPhone]=useState(""); const [when,setWhen]=useState(today()); const [note,setNote]=useState("");
  const [busy,setBusy]=useState(false); const [error,setError]=useState(""); const [info,setInfo]=useState("");
  const [sdkReady,setSdkReady]=useState(false);
- const total=useMemo(()=>clinic?(clinic.consultation_fee_paise||0)+(clinic.booking_fee_paise||0):0,[clinic]);
+ const total=useMemo(()=>clinic?(clinic.consultation_fee_paise||0):0,[clinic]);
  useEffect(()=>{if(!url||!key){setError("Booking configuration is missing. Please contact the clinic.");return}
   let alive=true;
   const load=async()=>{
@@ -77,11 +77,11 @@ export default function ClinicBookingPage(){
     <label className="booking-label">Appointment date & time *</label><input className="booking-input" type="datetime-local" min={today()} value={when} onChange={e=>setWhen(e.target.value)}/>
     <label className="booking-label">Reason / note (optional)</label><textarea className="booking-input" style={{height:82,paddingTop:12,resize:"vertical"}} value={note} onChange={e=>setNote(e.target.value)} maxLength={500} placeholder="Briefly describe your concern"/>
     <div className="booking-total"><span>Consultation fee</span><b>{money(clinic.consultation_fee_paise)}</b></div>
-    <div className="booking-total" style={{border:0,margin:0,paddingTop:8}}><span>Booking fee</span><b>{money(clinic.booking_fee_paise)}</b></div>
+    
     <div className="booking-total" style={{fontSize:16}}><strong>Total payable</strong><strong style={{color:"#00e5b0"}}>{money(total)}</strong></div>
     <button className="booking-button" disabled={busy||!sdkReady||!queue?.is_accepting} onClick={book}>{busy?"CONNECTING TO SECURE PAYMENT…":!sdkReady?"LOADING PAYMENT…":!queue?.is_accepting?"ONLINE BOOKINGS PAUSED":"CONFIRM & PAY "+money(total)}</button>
     {error&&<div className="booking-error">{error}</div>}{info&&<div className="booking-info">{info}</div>}
-    <p className="booking-muted" style={{fontSize:10,marginTop:13}}>Your name and mobile number will be shared with this doctor for appointment management. Your token is assigned only after verified payment confirmation.</p>
+    <p className="booking-muted" style={{fontSize:10,marginTop:13}}>Your name and mobile number will be shared with this doctor for appointment management. Only the consultation fee is collected here. Your token is assigned only after verified payment confirmation.</p>
    </section></>}
    {error&&!clinic&&<div className="booking-card"><div className="booking-error">{error}</div></div>}
    <div className="booking-foot">Secure booking • Payment confirmation is verified server-side • Vistraro</div>
