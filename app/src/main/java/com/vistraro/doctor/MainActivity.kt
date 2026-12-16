@@ -474,6 +474,7 @@ private class Api(private val ctx:Context){
      actionCard("Appointments","View and manage all bookings"){page="Appointments"}
      actionCard("Completed appointments",completed.size.toString()+" patients completed"){page="Completed"}
      actionCard("Clinic & QR profile","Public clinic details and booking QR"){page="Clinic & QR"}
+     actionCard("Clinic schedule","Opening hours, slot length and booking availability"){page="Schedule"}
     }
     "Queue"->{
      heading("Queue management","Tap NEXT after the current consultation is finished")
