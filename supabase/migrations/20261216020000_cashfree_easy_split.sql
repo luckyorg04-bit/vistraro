@@ -14,7 +14,7 @@ alter table public.doctors
 
 alter table public.payments
   add column if not exists split_status text not null default 'not_required'
-    check (split_status in ('not_required','pending','processing','success','failed')),
+    check (split_status in ('not_required','pending','processing','requested','settled','failed')),
   add column if not exists split_vendor_amount_paise integer not null default 0 check (split_vendor_amount_paise >= 0),
   add column if not exists split_platform_amount_paise integer not null default 0 check (split_platform_amount_paise >= 0),
   add column if not exists split_reference text,
