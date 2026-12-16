@@ -39,7 +39,7 @@ Deno.serve(async(req:Request)=>{
     return json({ok:true,vendor_id:vendorId,status:mapped,upi_masked:doctor.cashfree_vendor_upi_masked||null,message:mapped==="active"?"Payout account verified and ready.":"Cashfree is still verifying this payout account."});
    }
   }
-  const response=await fetch(base+"/easy-split/vendors",{method:"POST",headers:{"Content-Type":"application/json","x-client-id":appId,"x-client-secret":secret,"x-api-version":"2026-01-01","x-idempotency-key":crypto.randomUUID()},body:JSON.stringify({vendor_id:vendorId,status:"ACTIVE",name:cleanName,email,phone:Number(phone),verify_account:true,dashboard_access:false,schedule_option:schedule,upi:{vpa,account_holder:cleanName},kyc_details:{account_type:"INDIVIDUAL",business_type:"Professional Services",pan}})});
+  const response=await fetch(base+"/easy-split/vendors",{method:"POST",headers:{"Content-Type":"application/json","x-client-id":appId,"x-client-secret":secret,"x-api-version":"2026-01-01","x-idempotency-key":crypto.randomUUID()},body:JSON.stringify({vendor_id:vendorId,status:"ACTIVE",name:cleanName,email,phone:Number(phone),verify_account:false,dashboard_access:false,schedule_option:schedule,upi:{vpa,account_holder:cleanName},kyc_details:{account_type:"INDIVIDUAL",business_type:"Professional Services",pan}})});
   const result=await response.json();
   if(!response.ok){await admin.from("doctors").update({cashfree_vendor_status:"failed",cashfree_vendor_updated_at:new Date().toISOString()}).eq("id",doctor.id);return json({error:result.message||result.error||"Cashfree could not onboard this payout account.",details:result},502);}
   const vendorStatus=String(result.status||"pending").toLowerCase()==="active"?"active":"pending";
