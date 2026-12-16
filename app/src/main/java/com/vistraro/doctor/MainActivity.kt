@@ -51,6 +51,10 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import java.util.UUID
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
@@ -62,7 +66,7 @@ private const val BOOKING_BASE_URL = "https://pleasant-forestgreen-toad-77.hosti
 private val BG=Color(0xFFF5F8FC); private val PANEL=Color(0xFFFFFFFF); private val MINT=Color(0xFF087F8C); private val BLUE=Color(0xFF2463A6); private val WHITE=Color(0xFF172B3A); private val MUTED=Color(0xFF637587)
 class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);WindowCompat.setDecorFitsSystemWindows(window,true);setContent{DoctorApp(this)}}}
 private data class Profile(val id:String,val name:String,val status:String,val specialty:String,val email:String="",val phone:String="",val registrationNumber:String="",val qualification:String="",val experience:Int=0,val city:String="",val state:String="",val profileImageUrl:String="",val bio:String="",val dob:String="",val gender:String="")
-private data class Clinic(val id:String,val name:String,val qr:String,val address:String="",val city:String="",val phone:String="",val feePaise:Int=0,val opening:String="09:00:00",val closing:String="18:00:00",val slot:Int=15,val bookingEnabled:Boolean=true,val bookingMode:String="queue")
+private data class Clinic(val id:String,val name:String,val qr:String,val address:String="",val city:String="",val phone:String="",val feePaise:Int=0,val opening:String="09:00:00",val closing:String="18:00:00",val slot:Int=15,val bookingEnabled:Boolean=true,val bookingMode:String="queue",val timezone:String="Asia/Kolkata")
 private data class Doc(val type:String,val uri:Uri,val name:String,val mime:String)
 private fun JsonObject.stringValue(key:String, default:String=""):String { val e=get(key) ?: return default; return if(e.isJsonNull || !e.isJsonPrimitive) default else e.asString }
 private fun JsonObject.intValue(key:String, default:Int=0):Int { val e=get(key) ?: return default; return try { if(e.isJsonNull || !e.isJsonPrimitive) default else e.asInt } catch(_:Throwable) { default } }
@@ -253,7 +257,7 @@ private class Api(private val ctx:Context){
   }
  }
  suspend fun clinics(id:String):List<Clinic>{
-  val(c,raw)=req("rest/v1/clinics?select=id,name,qr_slug,address,city,phone,consultation_fee_paise,opening_time,closing_time,slot_minutes,booking_enabled,booking_mode&doctor_id=eq."+id+"&order=created_at.asc")
+  val(c,raw)=req("rest/v1/clinics?select=id,name,qr_slug,address,city,phone,consultation_fee_paise,opening_time,closing_time,slot_minutes,booking_enabled,booking_mode,timezone&doctor_id=eq."+id+"&order=created_at.asc")
   if(c !in 200..299)throw Exception(msg(raw,"Clinic fetch failed"))
   return JsonParser.parseString(raw).asJsonArray.map{val o=it.asJsonObject;Clinic(o.stringValue("id"),o.stringValue("name"),o.stringValue("qr_slug"),o.stringValue("address"),o.stringValue("city"),o.stringValue("phone"),o.intValue("consultation_fee_paise"),o.stringValue("opening_time","09:00:00"),o.stringValue("closing_time","18:00:00"),o.intValue("slot_minutes",15),o.boolValue("booking_enabled",true),o.stringValue("booking_mode","fixed"))}
  }
@@ -303,7 +307,7 @@ private class Api(private val ctx:Context){
    else if(profile==null&&!busy)Registration(fields,docs,docType,busy,error,{docType=it},{docs=it}){task{api.register(fields.toMap(),docs);profile=api.profile();note="Application submitted for Super Admin review."}}
    else if(profile==null)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=MINT)}
    else if(profile!!.status !in listOf("active","verified"))Pending(profile!!,busy,error,{refresh()},{api.logout();logged=false;profile=null})
-   else Dashboard(profile!!,clinics,appointments,clinicId,current,last,accepting,platformFee,busy,error,note,{clinicId=it},{task{val next=appointments.filter{a->a.intValue("token_number",a.stringValue("token_number").toIntOrNull()?:0)>current&&a.stringValue("status").lowercase() !in listOf("completed","cancelled","no_show")}.minByOrNull{a->a.intValue("token_number",a.stringValue("token_number").toIntOrNull()?:0)};if(next!=null){val serving=appointments.firstOrNull{a->a.intValue("token_number",a.stringValue("token_number").toIntOrNull()?:0)==current&&a.stringValue("status").lowercase() !in listOf("completed","cancelled","no_show")};if(serving!=null)api.appointmentStatus(serving.stringValue("id"),"completed");current=api.next(clinicId);appointments=api.appointments(profile!!.id);note="Token #"+current+" started."}else note="No next patient in queue."}},{task{api.toggle(clinicId,!accepting);accepting=!accepting}},{refresh()},{id,s->task{api.appointmentStatus(id,s);appointments=api.appointments(profile!!.id)}},{name,address,city,phone,fee,opening,closing,slot,enabled,mode->task{api.updateClinic(clinicId,name,address,city,phone,((fee.toDoubleOrNull()?:0.0)*100).toInt(),opening,closing,slot.toIntOrNull()?:15,enabled,mode);clinics=api.clinics(profile!!.id);note="Clinic settings saved."}},{api.logout();logged=false;profile=null},{values,photo->task{api.updateProfile(profile!!.id,values,photo);profile=api.profile();note="Professional profile saved."}})
+   else Dashboard(profile!!,clinics,appointments,clinicId,current,last,accepting,platformFee,busy,error,note,{clinicId=it},{task{val serviceToday=SimpleDateFormat("yyyy-MM-dd",Locale.US).apply{timeZone=TimeZone.getTimeZone(clinics.firstOrNull{it.id==clinicId}?.timezone?: "Asia/Kolkata")}.format(Date());val next=appointments.filter{a->a.stringValue("service_date",a.stringValue("starts_at").take(10))==serviceToday&&a.intValue("token_number",a.stringValue("token_number").toIntOrNull()?:0)>current&&a.stringValue("status").lowercase() !in listOf("completed","cancelled","no_show")}.minByOrNull{a->a.intValue("token_number",a.stringValue("token_number").toIntOrNull()?:0)};if(next!=null){val serving=appointments.firstOrNull{a->a.stringValue("service_date",a.stringValue("starts_at").take(10))==serviceToday&&a.intValue("token_number",a.stringValue("token_number").toIntOrNull()?:0)==current&&a.stringValue("status").lowercase() !in listOf("completed","cancelled","no_show")};if(serving!=null)api.appointmentStatus(serving.stringValue("id"),"completed");current=api.next(clinicId);appointments=api.appointments(profile!!.id);note="Token #"+current+" started."}else note="No next patient in queue."}},{task{api.toggle(clinicId,!accepting);accepting=!accepting}},{refresh()},{id,s->task{api.appointmentStatus(id,s);appointments=api.appointments(profile!!.id)}},{name,address,city,phone,fee,opening,closing,slot,enabled,mode->task{api.updateClinic(clinicId,name,address,city,phone,((fee.toDoubleOrNull()?:0.0)*100).toInt(),opening,closing,slot.toIntOrNull()?:15,enabled,mode);clinics=api.clinics(profile!!.id);note="Clinic settings saved."}},{api.logout();logged=false;profile=null},{values,photo->task{api.updateProfile(profile!!.id,values,photo);profile=api.profile();note="Professional profile saved."}})
   }
  }
 }
@@ -455,8 +459,9 @@ private class Api(private val ctx:Context){
  val tokenOf:(JsonObject)->Int={a->a.intValue("token_number",a.stringValue("token_number").toIntOrNull()?:0)}
  val statusOf:(JsonObject)->String={a->a.stringValue("status","pending").lowercase()}
  val nameOf:(JsonObject)->String={a->a.stringValue("patient_name_snapshot").ifBlank{try{a.getAsJsonObject("patients")?.stringValue("full_name","Patient")?:"Patient"}catch(_:Throwable){"Patient"}}}
+ val serviceToday=SimpleDateFormat("yyyy-MM-dd",Locale.US).apply{timeZone=TimeZone.getTimeZone(clinic?.timezone?: "Asia/Kolkata")}.format(Date())
  val completed=appointments.filter{statusOf(it)=="completed"}
- val waiting=appointments.filter{tokenOf(it)>current&&statusOf(it) !in listOf("cancelled","completed","no_show")}
+ val waiting=appointments.filter{it.stringValue("service_date",it.stringValue("starts_at").take(10))==serviceToday&&tokenOf(it)>current&&statusOf(it) !in listOf("cancelled","completed","no_show")}
  val nextPatient=waiting.minByOrNull{tokenOf(it)}
  val pending=appointments.count{statusOf(it) in listOf("pending","confirmed")}
  val collected=completed.sumOf{it.intValue("consultation_fee_paise",0)}
