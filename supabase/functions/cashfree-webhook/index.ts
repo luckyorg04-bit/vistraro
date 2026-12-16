@@ -56,7 +56,8 @@ Deno.serve(async(req:Request)=>{
    const {data:claimed,error:claimError}=await supabase.from("payments").update({split_status:"processing",split_reference:splitRef,split_attempted_at:new Date().toISOString()}).eq("id",row.id).eq("split_status","pending").select("id").maybeSingle();
    if(!claimError&&claimed){
     EdgeRuntime.waitUntil((async()=>{
-     await new Promise(resolve=>setTimeout(resolve,125000));
+     // Cashfree calls this endpoint only after payment success. Submit the split
+     // immediately; the configured Easy Split settlement schedule controls payout timing.
      const base=Deno.env.get("CASHFREE_ENV")==="PRODUCTION"?"https://api.cashfree.com/pg":"https://sandbox.cashfree.com/pg";
      try{
       const splitResponse=await fetch(base+"/easy-split/orders/"+encodeURIComponent(orderId)+"/split",{method:"POST",headers:{"Content-Type":"application/json","x-client-id":Deno.env.get("CASHFREE_APP_ID")||"","x-client-secret":Deno.env.get("CASHFREE_SECRET_KEY")||"","x-api-version":"2026-01-01","x-idempotency-key":splitRef},body:JSON.stringify({split:[{vendor_id:vendorId,amount:vendorAmount/100}]})});
