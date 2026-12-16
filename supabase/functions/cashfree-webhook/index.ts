@@ -21,6 +21,29 @@ Deno.serve(async(req:Request)=>{
   const supabase=createClient(url,service,{auth:{persistSession:false}});
   const {data,error}=await supabase.rpc("confirm_cashfree_payment",{p_order_id:orderId,p_payment_id:paymentId,p_amount:amount,p_currency:currency});
   if(error) return json({error:error.message},500);
-  return json({received:true,result:data});
+  const {data:row,error:readError}=await supabase.from("payments").select("id,status,metadata,split_status").eq("provider_order_id",orderId).maybeSingle();
+  if(readError||!row)return json({received:true,result:data,split_status:"lookup_pending"});
+  const meta=(row.metadata&&typeof row.metadata==="object"?row.metadata:{}) as Record<string,unknown>;
+  const vendorId=String(meta.cashfree_vendor_id||"");
+  const vendorAmount=Number(meta.split_vendor_amount_paise||0);
+  if(row.status==="paid"&&meta.payment_collection_mode==="split"&&vendorId&&vendorAmount>0&&row.split_status==="pending"){
+   const splitRef=crypto.randomUUID();
+   const {data:claimed,error:claimError}=await supabase.from("payments").update({split_status:"processing",split_reference:splitRef,split_attempted_at:new Date().toISOString()}).eq("id",row.id).eq("split_status","pending").select("id").maybeSingle();
+   if(!claimError&&claimed){
+    EdgeRuntime.waitUntil((async()=>{
+     await new Promise(resolve=>setTimeout(resolve,125000));
+     const base=Deno.env.get("CASHFREE_ENV")==="PRODUCTION"?"https://api.cashfree.com/pg":"https://sandbox.cashfree.com/pg";
+     try{
+      const splitResponse=await fetch(base+"/easy-split/orders/"+encodeURIComponent(orderId)+"/split",{method:"POST",headers:{"Content-Type":"application/json","x-client-id":Deno.env.get("CASHFREE_APP_ID")||"","x-client-secret":Deno.env.get("CASHFREE_SECRET_KEY")||"","x-api-version":"2026-01-01","x-idempotency-key":splitRef},body:JSON.stringify({split:[{vendor_id:vendorId,amount:vendorAmount/100}]})});
+      const splitBody=await splitResponse.json();
+      if(!splitResponse.ok)throw new Error(String(splitBody.message||splitBody.error||"Cashfree split request failed"));
+      await supabase.from("payments").update({split_status:"success",split_error:null,metadata:{...meta,cashfree_split_response:splitBody}}).eq("id",row.id).eq("split_status","processing");
+     }catch(splitError){
+      await supabase.from("payments").update({split_status:"failed",split_error:splitError instanceof Error?splitError.message:"Split request failed"}).eq("id",row.id).eq("split_status","processing");
+     }
+    })());
+   }
+  }
+  return json({received:true,result:data,split_queued:row.split_status==="pending"});
  }catch(e){return json({error:e instanceof Error?e.message:"Webhook processing failed"},500)}
 });
