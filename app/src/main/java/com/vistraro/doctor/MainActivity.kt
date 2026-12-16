@@ -105,6 +105,20 @@ private class Api(private val ctx:Context){
   access=token;uid=userId
   prefs.edit().clear().putString("access",token).putString("uid",userId).putString("refresh",o.get("refresh_token")?.asString).apply()
  }
+ suspend fun debugPhoneSignIn(phone:String){
+  if(!BuildConfig.DEBUG)throw Exception("Testing phone sign-in is disabled in production builds.")
+  val clean=phone.filter{it.isDigit()}
+  if(clean.length !in 10..15)throw Exception("Enter a valid phone number.")
+  val payload=JsonObject().apply{add("data",JsonObject().apply{addProperty("phone_number",clean);addProperty("auth_mode","vistraro_debug_otp")})}
+  val(c,raw)=withContext(Dispatchers.IO){
+   val request=Request.Builder().url(base+"/auth/v1/signup").header("apikey",key).header("Content-Type","application/json").post(payload.toString().toRequestBody("application/json".toMediaType())).build()
+   http.newCall(request).execute().use{it.code to (it.body?.string()?: "")}
+  }
+  if(c !in 200..299)throw Exception(msg(raw,"Testing sign-in needs Supabase Anonymous Sign-Ins enabled."))
+  val response=JsonParser.parseString(raw).asJsonObject
+  if(!response.has("access_token")||response.get("access_token").isJsonNull)throw Exception("Supabase did not create a testing session. Enable Anonymous Sign-Ins in Supabase Auth settings.")
+  saveSession(raw)
+ }
  suspend fun signInEmail(email:String,password:String){
   val clean=email.trim().lowercase()
   if(!android.util.Patterns.EMAIL_ADDRESS.matcher(clean).matches())throw Exception("Enter a valid email address.")
@@ -262,7 +276,7 @@ private class Api(private val ctx:Context){
 @Composable private fun DoctorApp(ctx:Context){
  val api=remember{Api(ctx)};val scope=rememberCoroutineScope()
  var logged by remember{mutableStateOf(api.restore())};var busy by remember{mutableStateOf(false)};var error by remember{mutableStateOf("")};var note by remember{mutableStateOf("")}
- var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")};var authMode by remember{mutableStateOf("login")}
+ var phone by remember{mutableStateOf("")};var otp by remember{mutableStateOf("")};var otpSent by remember{mutableStateOf(false)}
  var profile by remember{mutableStateOf<Profile?>(null)};var clinics by remember{mutableStateOf(listOf<Clinic>())};var appointments by remember{mutableStateOf(listOf<JsonObject>())}
  var clinicId by remember{mutableStateOf("")};var current by remember{mutableIntStateOf(0)};var last by remember{mutableIntStateOf(0)};var accepting by remember{mutableStateOf(true)};var platformFee by remember{mutableStateOf(5.0)}
  val fields=remember{mutableStateMapOf<String,String>().apply{putAll(mapOf("name" to "","email" to "","phone" to "","dob" to "","gender" to "","specialty" to "","reg" to "","qualification" to "","experience" to "","bio" to "","clinic" to "","address" to "","city" to "","state" to "","postal" to "","fee" to "0","booking" to "5","opening" to "09:00:00","closing" to "18:00:00","slot" to "15"))}}
@@ -273,7 +287,7 @@ private class Api(private val ctx:Context){
  LaunchedEffect(logged,clinicId,profile?.id){if(logged&&profile!=null&&clinicId.isNotBlank()){while(true){try{val q=api.syncQueue(clinicId,profile!!.id);current=q.first;last=q.second;accepting=q.third;appointments=api.appointments(profile!!.id)}catch(_:Throwable){};delay(5000)}}}
  MaterialTheme(colorScheme=lightColorScheme(primary=MINT,secondary=BLUE,background=BG,surface=PANEL,onSurface=WHITE,error=Color(0xFFB42318))){
   Surface(Modifier.fillMaxSize(),color=BG){
-    if(!logged) Auth(email, password, authMode, busy, error, onEmail = { email = it }, onPassword = { password = it }, onMode = { authMode = it }, onLogin = { task { api.signInEmail(email, password); fields["email"] = email.trim(); logged = true; note = "Signed in successfully." } }, onSignup = { task { val hasSession = api.signUpEmail(email, password); fields["email"] = email.trim(); if (hasSession) { logged = true; note = "Doctor account created. Complete your professional registration." } else { authMode = "login"; error = "Account created. Verify your email, then sign in with your password." } } }, onReset = { task { api.sendPasswordReset(email); note = "Password reset link sent. Check your email inbox." } })
+    if(!logged) Auth(phone,otp,otpSent,busy,error,{phone=it.filter{ch->ch.isDigit()}.take(15)},{otp=it.filter{ch->ch.isDigit()}.take(6)},{if(phone.filter{it.isDigit()}.length !in 10..15)error="Enter a valid phone number." else {otpSent=true;error=""}},{task{if(!BuildConfig.DEBUG)throw Exception("Testing OTP is available only in debug builds.");if(otp!="123456")throw Exception("Incorrect OTP. For testing, enter 123456.");api.debugPhoneSignIn(phone);fields["phone"]=phone;logged=true;note="Testing session created. Complete your doctor profile."}})
    else if(profile==null&&!busy)Registration(fields,docs,docType,busy,error,{docType=it},{docs=it}){task{api.register(fields.toMap(),docs);profile=api.profile();note="Application submitted for Super Admin review."}}
    else if(profile==null)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=MINT)}
    else if(profile!!.status !in listOf("active","verified"))Pending(profile!!,busy,error,{refresh()},{api.logout();logged=false;profile=null})
@@ -282,30 +296,29 @@ private class Api(private val ctx:Context){
  }
 }
 
-@Composable private fun Auth(email:String,password:String,mode:String,busy:Boolean,error:String,onEmail:(String)->Unit,onPassword:(String)->Unit,onMode:(String)->Unit,onLogin:()->Unit,onSignup:()->Unit,onReset:()->Unit){
+@Composable private fun Auth(phone:String,otp:String,otpSent:Boolean,busy:Boolean,error:String,onPhone:(String)->Unit,onOtp:(String)->Unit,onSendOtp:()->Unit,onVerify:()->Unit){
  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal=20.dp, vertical=18.dp),verticalArrangement=Arrangement.Center){
   Text("Vistraro",color=WHITE,fontSize=32.sp,fontWeight=FontWeight.Bold,letterSpacing=0.2.sp)
   Text("DOCTOR PORTAL",color=BLUE,fontSize=12.sp,fontWeight=FontWeight.SemiBold,letterSpacing=1.5.sp)
   Spacer(Modifier.height(24.dp))
   Card(colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(22.dp)){
    Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-    Text(if(mode=="signup")"Create doctor account" else "Welcome, Doctor",color=WHITE,fontSize=23.sp,fontWeight=FontWeight.Bold)
-    Text(if(mode=="signup")"Register securely with your email and password." else "Sign in to your doctor workspace using your registered email.",color=MUTED,fontSize=13.sp)
-    OutlinedTextField(email,onEmail,label={Text("Email address")},modifier=Modifier.fillMaxWidth(),singleLine=true,enabled=!busy)
-    OutlinedTextField(password,onPassword,label={Text("Password")},modifier=Modifier.fillMaxWidth(),singleLine=true,enabled=!busy,visualTransformation=PasswordVisualTransformation())
-    if(mode=="signup")Text("Use at least 8 characters. Email confirmation may be required.",color=MUTED,fontSize=11.sp)
-    Button(onClick=if(mode=="signup")onSignup else onLogin,enabled=!busy&&email.isNotBlank()&&password.isNotBlank(),modifier=Modifier.fillMaxWidth().height(52.dp)){Text(if(busy)"PLEASE WAIT" else if(mode=="signup")"CREATE DOCTOR ACCOUNT" else "SIGN IN")}
-    if(mode=="login"){
-     TextButton(onClick=onReset,enabled=!busy&&email.isNotBlank(),modifier=Modifier.align(Alignment.End)){Text("Forgot password?")}
-     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){Text("New to Vistraro? ",color=MUTED,fontSize=12.sp);TextButton(onClick={onMode("signup")},enabled=!busy){Text("Create account")}}
+    Text("Welcome, Doctor",color=WHITE,fontSize=23.sp,fontWeight=FontWeight.Bold)
+    Text("Enter your mobile number to continue to your doctor workspace.",color=MUTED,fontSize=13.sp)
+    OutlinedTextField(phone,onPhone,label={Text("Phone number")},modifier=Modifier.fillMaxWidth(),singleLine=true,enabled=!busy,placeholder={Text("Enter mobile number")})
+    if(otpSent){
+     OutlinedTextField(otp,onOtp,label={Text("6-digit OTP")},modifier=Modifier.fillMaxWidth(),singleLine=true,enabled=!busy,placeholder={Text("Enter OTP")})
+     Text("Testing mode: use OTP 123456.",color=MINT,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
+     Button(onClick=onVerify,enabled=!busy&&otp.length==6,modifier=Modifier.fillMaxWidth().height(52.dp)){Text(if(busy)"PLEASE WAIT" else "VERIFY & CONTINUE")}
+     TextButton(onClick=onSendOtp,enabled=!busy,modifier=Modifier.align(Alignment.End)){Text("Change / resend number")}
     }else{
-     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){Text("Already registered? ",color=MUTED,fontSize=12.sp);TextButton(onClick={onMode("login")},enabled=!busy){Text("Sign in")}}
+     Button(onClick=onSendOtp,enabled=!busy&&phone.filter{it.isDigit()}.length in 10..15,modifier=Modifier.fillMaxWidth().height(52.dp)){Text(if(busy)"PLEASE WAIT" else "CONTINUE")}
     }
     if(error.isNotBlank())Text(error,color=Color(0xFFB42318),fontSize=12.sp)
    }
   }
   Spacer(Modifier.height(14.dp))
-  Text("Secure email authentication • Doctor profile approval required",color=MUTED,fontSize=11.sp)
+  Text("Debug build • Testing OTP only • Production authentication remains protected",color=MUTED,fontSize=11.sp)
  }
 }
 @Composable private fun Registration(f:Map<String,String>,docs:List<Doc>,type:String,busy:Boolean,error:String,onType:(String)->Unit,onDocs:(List<Doc>)->Unit,onSubmit:()->Unit){
