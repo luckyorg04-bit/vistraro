@@ -273,6 +273,7 @@ private class Api(private val ctx:Context){
   val result=JsonParser.parseString(raw).asJsonObject
   if(result.has("error")&&!result.get("error").isJsonNull)throw Exception(result.get("error").asString)
  }
+ suspend fun syncCashfreeVendorStatus(){try{req("functions/v1/cashfree-vendor-status","POST","{}")}catch(_:Throwable){}} 
  suspend fun bookingFeeRupees():Double{
   val(c,raw)=req("rest/v1/rpc/get_public_booking_fee","POST","{}")
   if(c !in 200..299)return 5.0
@@ -305,7 +306,7 @@ private class Api(private val ctx:Context){
  val fields=remember{mutableStateMapOf<String,String>().apply{putAll(mapOf("name" to "","email" to "","phone" to "","dob" to "","gender" to "","specialty" to "","reg" to "","qualification" to "","experience" to "","bio" to "","clinic" to "","address" to "","city" to "","state" to "","postal" to "","fee" to "0","booking" to "5","opening" to "09:00:00","closing" to "18:00:00","slot" to "15"))}}
  var docs by remember{mutableStateOf(listOf<Doc>())};var docType by remember{mutableStateOf("medical_registration")}
  fun task(block:suspend()->Unit){scope.launch{busy=true;error="";note="";try{block()}catch(t:Throwable){error=t.message?:"Request failed"}finally{busy=false}}}
- fun refresh(){task{profile=api.profile();platformFee=api.bookingFeeRupees();if(profile!=null){clinics=api.clinics(profile!!.id);appointments=api.appointments(profile!!.id);if(clinicId.isBlank())clinicId=clinics.firstOrNull()?.id?:"";if(clinicId.isNotBlank()){val q=api.syncQueue(clinicId,profile!!.id);current=q.first;last=q.second;accepting=q.third}}}}
+ fun refresh(){task{api.syncCashfreeVendorStatus();profile=api.profile();platformFee=api.bookingFeeRupees();if(profile!=null){clinics=api.clinics(profile!!.id);appointments=api.appointments(profile!!.id);if(clinicId.isBlank())clinicId=clinics.firstOrNull()?.id?:"";if(clinicId.isNotBlank()){val q=api.syncQueue(clinicId,profile!!.id);current=q.first;last=q.second;accepting=q.third}}}}
  LaunchedEffect(logged){if(logged)refresh()}
  LaunchedEffect(logged,clinicId,profile?.id){if(logged&&profile!=null&&clinicId.isNotBlank()){while(true){try{val q=api.syncQueue(clinicId,profile!!.id);current=q.first;last=q.second;accepting=q.third;appointments=api.appointments(profile!!.id)}catch(_:Throwable){};delay(5000)}}}
  MaterialTheme(colorScheme=lightColorScheme(primary=MINT,secondary=BLUE,background=BG,surface=PANEL,onSurface=WHITE,error=Color(0xFFB42318))){
