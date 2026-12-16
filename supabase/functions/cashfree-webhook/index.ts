@@ -22,12 +22,13 @@ Deno.serve(async(req:Request)=>{
    if(!vendorId||!settlementId)return json({error:"Missing vendor settlement identifiers"},400);
    const from=settlement.payment_from?String(settlement.payment_from):null,till=settlement.payment_till?String(settlement.payment_till):null;
    const settledOn=settlement.settled_on&&String(settlement.settled_on)!=="null"?String(settlement.settled_on):null;
+   const safeEvent={type:eventType,event_time:event.event_time||null,data:{settlement:{settlement_id:settlementId,vendor_id:vendorId,status:rawStatus,utr:settlement.utr||null,settlement_amount:settlement.settlement_amount??null,vendor_transaction_amount:settlement.vendor_transaction_amount??null,payment_from:from,payment_till:till,settled_on:settledOn,account_mode:settlement.account_mode||null,settled_orders_count:settlement.settled_orders_count??null}}};
    const {error:settlementError}=await supabase.from("cashfree_vendor_settlements").upsert({
     settlement_id:settlementId,vendor_id:vendorId,status,
     settlement_amount_paise:Math.round(Number(settlement.settlement_amount||0)*100),
     vendor_transaction_amount_paise:Math.round(Number(settlement.vendor_transaction_amount||0)*100),
     utr:settlement.utr?String(settlement.utr):null,payment_from:from,payment_till:till,
-    settled_on:settledOn,event_time:event.event_time||new Date().toISOString(),raw_event:event,updated_at:new Date().toISOString()
+    settled_on:settledOn,event_time:event.event_time||new Date().toISOString(),raw_event:safeEvent,updated_at:new Date().toISOString()
    },{onConflict:"settlement_id"});
    if(settlementError)return json({error:settlementError.message},500);
    if(from&&till&&status!=="initiated"){
