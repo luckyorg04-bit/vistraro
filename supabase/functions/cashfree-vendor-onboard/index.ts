@@ -27,7 +27,7 @@ Deno.serve(async(req:Request)=>{
   if(doctor.cashfree_vendor_id&&doctor.cashfree_vendor_status==="active")return json({ok:true,vendor_id:doctor.cashfree_vendor_id,status:"active",message:"Payout account is already active."});
   const phone=String(doctor.phone||user.phone||"").replace(/\D/g,""),email=String(doctor.email||user.email||"").trim().toLowerCase();
   if(phone.length<8||phone.length>12||!email.includes("@"))return json({error:"Add a valid mobile number and email to your doctor profile first."},400);
-  const cleanName=String(doctor.full_name||"Doctor").replace(/[^A-Za-z0-9 .\/-&]/g," ").replace(/\s+/g," ").trim().slice(0,100)||"Doctor";
+  const cleanName=String(doctor.full_name||"Doctor").replace(/[^A-Za-z0-9 .\/&-]/g," ").replace(/\s+/g," ").trim().slice(0,100)||"Doctor";
   const vendorId=doctor.cashfree_vendor_id||("VIS_DOC_"+doctor.id.replaceAll("-","").slice(0,24).toUpperCase());
   const base=Deno.env.get("CASHFREE_ENV")==="PRODUCTION"?"https://api.cashfree.com/pg":"https://sandbox.cashfree.com/pg";
   if(doctor.cashfree_vendor_id&&doctor.cashfree_vendor_status==="pending"){
