@@ -11,7 +11,7 @@ Deno.serve(async(req:Request)=>{
  if(!url||!service||!appId||!secret)return json({error:"Cashfree payout status is not configured."},503);
  if(!token)return json({error:"Doctor sign-in required."},401);
  try{
-  const anon=Deno.env.get("SUPABASE_ANON_KEY")||"";
+  const anon=Deno.env.get("SUPABASE_ANON_KEY")||Deno.env.get("SUPABASE_PUBLISHABLE_KEY")||"";
   if(!anon)return json({error:"Authentication verifier is not configured."},503);
   const userClient=createClient(url,anon,{global:{headers:{Authorization:"Bearer "+token}},auth:{persistSession:false}});
   const {data:{user},error:userError}=await userClient.auth.getUser(token);
