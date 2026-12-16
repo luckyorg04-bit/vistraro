@@ -73,7 +73,7 @@ export default function ClinicBookingPage(){
     <div className="booking-total"><span>Consultation fee</span><b>{money(clinic.consultation_fee_paise)}</b></div>
     
     <div className="booking-total" style={{fontSize:16}}><strong>Total payable</strong><strong style={{color:"#00e5b0"}}>{money(total)}</strong></div>
-    <button className="booking-button" disabled={busy||!sdkReady||(clinic.booking_mode==="fixed"&&(loadingSlots||!selectedSlot))||(clinic.booking_mode==="queue"&&queueChoice==="now"&&!queue?.is_accepting)} onClick={book}>{busy?"CONNECTING TO SECURE PAYMENT…":!sdkReady?"LOADING PAYMENT…":!queue?.is_accepting?"ONLINE BOOKINGS PAUSED":(clinic.booking_mode==="fixed"?"CONFIRM SELECTED SLOT & PAY ":"CONFIRM QUEUE BOOKING & PAY ")+money(total)}</button>
+    <button className="booking-button" disabled={busy||!sdkReady||(clinic.booking_mode==="fixed"&&(loadingSlots||!selectedSlot))||(clinic.booking_mode==="queue"&&queueChoice==="now"&&!queue?.is_accepting)} onClick={book}>{busy?"CONNECTING TO SECURE PAYMENT…":!sdkReady?"LOADING PAYMENT…":(clinic.booking_mode==="queue"&&queueChoice==="now"&&!queue?.is_accepting)?"ONLINE BOOKINGS PAUSED":(clinic.booking_mode==="fixed"?"CONFIRM SELECTED SLOT & PAY ":"CONFIRM QUEUE BOOKING & PAY ")+money(total)}</button>
     {error&&<div className="booking-error">{error}</div>}{info&&<div className="booking-info">{info}</div>}
     <p className="booking-muted" style={{fontSize:10,marginTop:13}}>Your name and mobile number will be shared with this doctor for appointment management. The consultation fee and Vistraro platform booking fee are collected together. Your token is assigned only after verified payment confirmation.</p>
    </section></>}
