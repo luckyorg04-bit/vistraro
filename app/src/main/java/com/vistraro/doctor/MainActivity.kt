@@ -62,7 +62,7 @@ private const val BOOKING_BASE_URL = "https://pleasant-forestgreen-toad-77.hosti
 private val BG=Color(0xFFF5F8FC); private val PANEL=Color(0xFFFFFFFF); private val MINT=Color(0xFF087F8C); private val BLUE=Color(0xFF2463A6); private val WHITE=Color(0xFF172B3A); private val MUTED=Color(0xFF637587)
 class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);WindowCompat.setDecorFitsSystemWindows(window,true);setContent{DoctorApp(this)}}}
 private data class Profile(val id:String,val name:String,val status:String,val specialty:String,val email:String="",val phone:String="",val registrationNumber:String="",val qualification:String="",val experience:Int=0,val city:String="",val state:String="",val profileImageUrl:String="",val bio:String="",val dob:String="",val gender:String="")
-private data class Clinic(val id:String,val name:String,val qr:String,val address:String="",val city:String="",val phone:String="",val feePaise:Int=0,val opening:String="09:00:00",val closing:String="18:00:00",val slot:Int=15,val bookingEnabled:Boolean=true,val bookingMode:String="fixed")
+private data class Clinic(val id:String,val name:String,val qr:String,val address:String="",val city:String="",val phone:String="",val feePaise:Int=0,val opening:String="09:00:00",val closing:String="18:00:00",val slot:Int=15,val bookingEnabled:Boolean=true,val bookingMode:String="queue")
 private data class Doc(val type:String,val uri:Uri,val name:String,val mime:String)
 private fun JsonObject.stringValue(key:String, default:String=""):String { val e=get(key) ?: return default; return if(e.isJsonNull || !e.isJsonPrimitive) default else e.asString }
 private fun JsonObject.intValue(key:String, default:Int=0):Int { val e=get(key) ?: return default; return try { if(e.isJsonNull || !e.isJsonPrimitive) default else e.asInt } catch(_:Throwable) { default } }
@@ -436,7 +436,7 @@ private class Api(private val ctx:Context){
  var openingTime by remember(clinic?.id){mutableStateOf(clinic?.opening?.take(5)?:"09:00")}
  var closingTime by remember(clinic?.id){mutableStateOf(clinic?.closing?.take(5)?:"18:00")}
  var slotMinutes by remember(clinic?.id){mutableStateOf((clinic?.slot?:15).toString())}
- var bookingEnabled by remember(clinic?.id){mutableStateOf(clinic?.bookingEnabled?:true)}\n var bookingMode by remember(clinic?.id){mutableStateOf(clinic?.bookingMode?:"fixed")}
+ var bookingEnabled by remember(clinic?.id){mutableStateOf(clinic?.bookingEnabled?:true)}\n var bookingMode by remember(clinic?.id){mutableStateOf(clinic?.bookingMode?:"queue")}
  var editName by remember(p.id){mutableStateOf(p.name)}
  var editEmail by remember(p.id){mutableStateOf(p.email)}
  var editPhone by remember(p.id){mutableStateOf(p.phone)}
