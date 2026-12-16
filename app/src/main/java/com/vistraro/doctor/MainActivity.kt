@@ -189,7 +189,7 @@ private class Api(private val ctx:Context){
    addProperty("specialty",v["specialty"]);addProperty("registration_number",v["reg"]);addProperty("qualification",v["qualification"]);addProperty("experience_years",v["experience"]?.takeWhile{it.isDigit()}?.toIntOrNull()?:0)
    addProperty("bio",v["bio"]);addProperty("date_of_birth",v["dob"]?.takeIf{it.isNotBlank()});addProperty("gender",v["gender"])
    addProperty("clinic_address",v["address"]);addProperty("city",v["city"]);addProperty("state",v["state"])
-   addProperty("consultation_fee_paise",((v["fee"]?.toDoubleOrNull()?:0.0)*100).toInt());addProperty("booking_fee_paise",((v["booking"]?.toDoubleOrNull()?:5.0)*100).toInt())
+   addProperty("consultation_fee_paise",((v["fee"]?.toDoubleOrNull()?:0.0)*100).toInt());addProperty("booking_fee_paise",((v["booking"]?.toDoubleOrNull()?:0.0)*100).toInt())
    addProperty("profile_completed",true)
   }
   val existing=profile()
@@ -205,7 +205,7 @@ private class Api(private val ctx:Context){
   }
   val clinic=JsonObject().apply{
    addProperty("doctor_id",doctorId);addProperty("name",v["clinic"]);addProperty("address",v["address"]);addProperty("city",v["city"]);addProperty("state",v["state"]);addProperty("postal_code",v["postal"]);addProperty("phone",v["clinic_phone"]?.takeIf{it.isNotBlank()}?:v["phone"])
-   addProperty("consultation_fee_paise",((v["fee"]?.toDoubleOrNull()?:0.0)*100).toInt());addProperty("booking_fee_paise",((v["booking"]?.toDoubleOrNull()?:5.0)*100).toInt())
+   addProperty("consultation_fee_paise",((v["fee"]?.toDoubleOrNull()?:0.0)*100).toInt());addProperty("booking_fee_paise",((v["booking"]?.toDoubleOrNull()?:0.0)*100).toInt())
    addProperty("opening_time",v["opening"]);addProperty("closing_time",v["closing"]);addProperty("slot_minutes",v["slot"]?.toIntOrNull()?:15)
   }
   val(ec,er)=req("rest/v1/clinics?select=id&doctor_id=eq."+doctorId+"&limit=1")
@@ -303,7 +303,7 @@ private class Api(private val ctx:Context){
   val(c,raw)=req("rest/v1/rpc/get_public_booking_fee","POST","{}")
   if(c !in 200..299)return 0.0
   val value=JsonParser.parseString(raw)
-  if(value.isJsonNull || !value.isJsonPrimitive || !value.asJsonPrimitive.isNumber) return 5.0
+  if(value.isJsonNull || !value.isJsonPrimitive || !value.asJsonPrimitive.isNumber) return 0.0
   return value.asInt.coerceAtLeast(0)/100.0
  }
  suspend fun appointments(id:String):List<JsonObject>{
@@ -328,7 +328,7 @@ private class Api(private val ctx:Context){
  var phone by remember{mutableStateOf("")};var otp by remember{mutableStateOf("")};var otpSent by remember{mutableStateOf(false)}
  var profile by remember{mutableStateOf<Profile?>(null)};var clinics by remember{mutableStateOf(listOf<Clinic>())};var appointments by remember{mutableStateOf(listOf<JsonObject>())};var settlement by remember{mutableStateOf(SettlementPreference())}
  var clinicId by remember{mutableStateOf("")};var current by remember{mutableIntStateOf(0)};var last by remember{mutableIntStateOf(0)};var accepting by remember{mutableStateOf(true)};var platformFee by remember{mutableStateOf(0.0)}
- val fields=remember{mutableStateMapOf<String,String>().apply{putAll(mapOf("name" to "","email" to "","phone" to "","dob" to "","gender" to "","specialty" to "","reg" to "","qualification" to "","experience" to "","bio" to "","clinic" to "","address" to "","city" to "","state" to "","postal" to "","fee" to "0","booking" to "5","opening" to "09:00:00","closing" to "18:00:00","slot" to "15","settlement_mode" to "not_configured","payout_upi" to ""))}}
+ val fields=remember{mutableStateMapOf<String,String>().apply{putAll(mapOf("name" to "","email" to "","phone" to "","dob" to "","gender" to "","specialty" to "","reg" to "","qualification" to "","experience" to "","bio" to "","clinic" to "","address" to "","city" to "","state" to "","postal" to "","fee" to "0","booking" to "0","opening" to "09:00:00","closing" to "18:00:00","slot" to "15","settlement_mode" to "not_configured","payout_upi" to ""))}}
  var docs by remember{mutableStateOf(listOf<Doc>())};var docType by remember{mutableStateOf("medical_registration")}
  fun task(block:suspend()->Unit){scope.launch{busy=true;error="";note="";try{block()}catch(t:Throwable){error=t.message?:"Request failed"}finally{busy=false}}}
  fun refresh(){task{api.syncCashfreeVendorStatus();profile=api.profile();platformFee=api.bookingFeeRupees();if(profile!=null){settlement=api.settlementPreference(profile!!.id);clinics=api.clinics(profile!!.id);appointments=api.appointments(profile!!.id);if(clinicId.isBlank())clinicId=clinics.firstOrNull()?.id?:"";if(clinicId.isNotBlank()){val q=api.syncQueue(clinicId,profile!!.id);current=q.first;last=q.second;accepting=q.third}}}}
