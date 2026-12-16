@@ -11,10 +11,10 @@ Deno.serve(async(req:Request)=>{
   const {order_id}=await req.json();
   if(typeof order_id!=="string"||!/^VIS[A-F0-9]{24}$/.test(order_id))return json({error:"Invalid booking reference"},400);
   const supabase=createClient(url,service,{auth:{persistSession:false}});
-  const {data,error}=await supabase.from("payments").select("status,amount_paise,appointments(booking_code,status,token_number,starts_at,patient_name_snapshot,clinics(name))").eq("provider_order_id",order_id).maybeSingle();
+  const {data,error}=await supabase.from("payments").select("status,amount_paise,split_status,split_vendor_amount_paise,split_platform_amount_paise,appointments(booking_code,status,token_number,starts_at,patient_name_snapshot,clinics(name))").eq("provider_order_id",order_id).maybeSingle();
   if(error||!data)return json({error:"Booking not found"},404);
   const a=Array.isArray(data.appointments)?data.appointments[0]:data.appointments;
   const c=a?.clinics?(Array.isArray(a.clinics)?a.clinics[0]:a.clinics):null;
-  return json({payment_status:data.status,amount_paise:data.amount_paise,booking_code:a?.booking_code||null,appointment_status:a?.status||null,token_number:a?.token_number??null,starts_at:a?.starts_at||null,patient_name:a?.patient_name_snapshot||null,clinic_name:c?.name||null});
+  return json({payment_status:data.status,amount_paise:data.amount_paise,split_status:data.split_status||"not_required",split_vendor_amount_paise:data.split_vendor_amount_paise||0,split_platform_amount_paise:data.split_platform_amount_paise||0,booking_code:a?.booking_code||null,appointment_status:a?.status||null,token_number:a?.token_number??null,starts_at:a?.starts_at||null,patient_name:a?.patient_name_snapshot||null,clinic_name:c?.name||null});
  }catch(e){return json({error:e instanceof Error?e.message:"Status lookup failed"},500)}
 });
