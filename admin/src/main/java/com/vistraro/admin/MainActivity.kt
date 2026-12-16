@@ -37,12 +37,14 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
-private val BG=Color(0xFFF3F6FA)
-private val PANEL=Color.White
-private val INK=Color(0xFF172638)
-private val MUTED=Color(0xFF64748B)
-private val TEAL=Color(0xFF087F8C)
-private val NAVY=Color(0xFF10243A)
+private val BG=Color(0xFF050B0A)
+private val PANEL=Color(0xFF0B1714)
+private val INK=Color(0xFFE2FFF3)
+private val MUTED=Color(0xFF82A99A)
+private val TEAL=Color(0xFF00F5A0)
+private val NAVY=Color(0xFF07110F)
+private val GRID=Color(0xFF17372B)
+private val ALERT=Color(0xFFFFB454)
 
 class MainActivity:ComponentActivity(){
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{AdminApp(this)}}
@@ -152,52 +154,57 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
  fun run(block:suspend()->Unit){scope.launch{busy=true;error="";note="";try{block()}catch(t:Throwable){error=t.message?: "Request failed"}finally{busy=false}}}
  fun refresh(){run{doctors=api.doctors();appointments=api.appointments();fee=api.bookingFee();feeInput=(fee/100.0).toString()}}
  LaunchedEffect(logged){if(logged)refresh()}
- MaterialTheme(colorScheme=lightColorScheme(primary=TEAL,secondary=NAVY,background=BG,surface=PANEL,onSurface=INK)){
+ MaterialTheme(colorScheme=darkColorScheme(primary=TEAL,secondary=NAVY,background=BG,surface=PANEL,onSurface=INK)){
   Surface(Modifier.fillMaxSize(),color=BG){
    if(!logged){
     Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center){
-     Text("VISTRARO",fontSize=30.sp,fontWeight=FontWeight.Black,color=NAVY)
-     Text("SUPER ADMIN MOBILE CONSOLE",fontSize=11.sp,letterSpacing=1.4.sp,color=TEAL)
+     Text("VISTRARO // ROOT ACCESS",fontSize=27.sp,fontWeight=FontWeight.Black,color=TEAL)
+     Text("SECURE CONTROL NODE  ·  AUTHENTICATED ACCESS",fontSize=10.sp,letterSpacing=1.4.sp,color=MUTED)
      Spacer(Modifier.height(24.dp))
      Card(colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(18.dp)){
       Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-       Text("Secure admin sign in",fontSize=21.sp,fontWeight=FontWeight.Bold,color=INK)
+       Text("IDENTITY VERIFICATION",fontSize=18.sp,fontWeight=FontWeight.Bold,color=TEAL)
        OutlinedTextField(email,{email=it},label={Text("Admin email")},singleLine=true,modifier=Modifier.fillMaxWidth(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email))
        OutlinedTextField(password,{password=it},label={Text("Password")},singleLine=true,modifier=Modifier.fillMaxWidth(),visualTransformation=PasswordVisualTransformation())
        Button(onClick={run{api.login(email,password);logged=true}},enabled=!busy&&email.contains("@")&&password.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text(if(busy)"SIGNING IN…" else "SIGN IN")}
       }
      }
      if(error.isNotBlank())Text(error,color=Color.Red,modifier=Modifier.padding(top=12.dp))
-     Text("Only an account listed as Vistraro Super Admin can access this app.",color=MUTED,fontSize=11.sp,modifier=Modifier.padding(top=14.dp))
+     Text("RESTRICTED NETWORK // AUTHORIZED SUPER ADMIN ONLY",color=MUTED,fontSize=10.sp,modifier=Modifier.padding(top=14.dp))
     }
    }else{
     Column(Modifier.fillMaxSize()){
-     Row(Modifier.fillMaxWidth().background(NAVY).padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
-      Column{Text("VISTRARO",color=Color.White,fontWeight=FontWeight.Black,fontSize=20.sp);Text("SUPER ADMIN",color=Color(0xFF71E2D1),fontSize=10.sp,letterSpacing=1.5.sp)}
-      TextButton(onClick={api.logout();logged=false;selected=null}){Text("SIGN OUT",color=Color.White)}
+     Row(Modifier.fillMaxWidth().background(NAVY).padding(horizontal=16.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+      Column{Text("VISTRARO",color=TEAL,fontWeight=FontWeight.Black,fontSize=21.sp,letterSpacing=2.sp);Text("ROOT CONSOLE  /  ${tab.uppercase()}",color=MUTED,fontSize=9.sp,letterSpacing=1.2.sp)}
+      Row(verticalAlignment=Alignment.CenterVertically){Text("● LIVE",color=TEAL,fontSize=10.sp,fontWeight=FontWeight.Bold);TextButton(onClick={api.logout();logged=false;selected=null}){Text("EXIT  ↗",color=ALERT,fontSize=10.sp)}}
      }
-     Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=8.dp),horizontalArrangement=Arrangement.SpaceEvenly){
-      listOf("Overview","Doctors","Appointments","Settings").forEach{TextButton(onClick={tab=it;selected=null}){Text(it,color=if(tab==it)TEAL else MUTED,fontWeight=if(tab==it)FontWeight.Bold else FontWeight.Normal,fontSize=11.sp)}}
+     Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=9.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+      Text("SYSTEM STATUS  /  ENCRYPTED SESSION",color=MUTED,fontSize=9.sp,letterSpacing=1.sp)
+      TextButton(onClick={refresh()},enabled=!busy){Text(if(busy)"SYNCING…" else "↻ SYNC",color=TEAL,fontSize=10.sp)}
      }
      if(error.isNotBlank())Text(error,color=Color(0xFFB42318),modifier=Modifier.padding(horizontal=16.dp))
      if(note.isNotBlank())Text(note,color=TEAL,modifier=Modifier.padding(horizontal=16.dp))
      when(tab){
-      "Overview"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-       item{Text("Platform overview",fontSize=23.sp,fontWeight=FontWeight.Bold,color=INK)}
-       item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Metric("Doctors",doctors.size.toString(),Modifier.weight(1f));Metric("Pending",doctors.count{it.status=="pending"}.toString(),Modifier.weight(1f))}}
-       item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Metric("Appointments",appointments.size().toString(),Modifier.weight(1f));Metric("Booking fee","₹"+(fee/100.0),Modifier.weight(1f))}}
-       item{Button(onClick={refresh()},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("REFRESH LIVE DATA")}}
+      "Overview"->LazyColumn(Modifier.weight(1f).padding(horizontal=14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+       item{Column(Modifier.fillMaxWidth().background(PANEL, RoundedCornerShape(16.dp)).padding(16.dp)){Text("COMMAND CENTER  /  OVERVIEW",color=TEAL,fontSize=10.sp,letterSpacing=1.8.sp,fontWeight=FontWeight.Bold);Text("Platform at a glance",fontSize=23.sp,fontWeight=FontWeight.Black,color=INK);Text("Live records from Vistraro control plane",fontSize=11.sp,color=MUTED);Spacer(Modifier.height(10.dp));Row(verticalAlignment=Alignment.CenterVertically){Text("●",color=TEAL);Text("  SECURE SESSION ACTIVE",color=TEAL,fontSize=10.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f));Text(if(busy)"SYNCING" else "CONNECTED",color=MUTED,fontSize=9.sp)}}}
+       item{Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){Metric("DOCTORS",doctors.size.toString(),Modifier.weight(1f));Metric("PENDING REVIEW",doctors.count{it.status=="pending"}.toString(),Modifier.weight(1f))}}
+       item{Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){Metric("APPOINTMENTS",appointments.size().toString(),Modifier.weight(1f));Metric("BOOKING FEE","₹"+(fee/100.0),Modifier.weight(1f))}}
+       item{Text("QUICK OPERATIONS",color=TEAL,fontWeight=FontWeight.Bold,fontSize=10.sp,letterSpacing=1.6.sp)}
+       item{ConsoleAction("01","DOCTOR VERIFICATION","Review applications, credentials and documents","OPEN MODULE"){tab="Doctors";selected=null}}
+       item{ConsoleAction("02","APPOINTMENT MONITOR","Inspect platform bookings and current statuses","OPEN MODULE"){tab="Appointments";selected=null}}
+       item{ConsoleAction("03","PLATFORM CONFIGURATION","Control booking fee and core settings","OPEN MODULE"){tab="Settings";selected=null}}
+       item{Text("LIVE DATA ONLY  ·  NO SIMULATED METRICS",color=MUTED,fontSize=9.sp,letterSpacing=1.sp,modifier=Modifier.padding(vertical=8.dp))}
       }
       "Doctors"->LazyColumn(Modifier.weight(1f).padding(horizontal=14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-       item{Text("Doctor applications",fontSize=22.sp,fontWeight=FontWeight.Bold,color=INK);Text("Open each profile to review submitted details and documents.",fontSize=11.sp,color=MUTED)}
+       item{Text("DOCTOR ACCESS CONTROL",fontSize=21.sp,fontWeight=FontWeight.Black,color=TEAL);Text("Select an application to inspect profile, credentials and uploaded proof.",fontSize=11.sp,color=MUTED)}
        items(doctors){d->Card(Modifier.fillMaxWidth().clickable{run{selected=api.detail(d.id)}},colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(12.dp)){Column(Modifier.padding(14.dp)){Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){Text(d.name,fontWeight=FontWeight.Bold,color=INK);Text(label(d.status),color=if(d.status=="pending")Color(0xFFB7791F) else TEAL,fontSize=10.sp)};Text(d.specialty+" · "+d.city,color=MUTED,fontSize=11.sp);Text(d.phone,color=MUTED,fontSize=11.sp);Text("VIEW APPLICATION  →",color=TEAL,fontSize=10.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=8.dp))}}}
       }
       "Appointments"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-       item{Text("Appointments",fontSize=22.sp,fontWeight=FontWeight.Bold,color=INK)}
+       item{Text("GLOBAL APPOINTMENT MONITOR",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL)}
        items(appointments.elements()){a->val o=a.asJsonObject;Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(12.dp)){Text(o.str("booking_code")+" · "+label(o.str("status")),fontWeight=FontWeight.Bold,color=INK);Text(o.str("patient_name_snapshot")+" · "+o.str("patient_phone_snapshot"),color=MUTED,fontSize=11.sp);Text("Consultation ₹"+((o.get("consultation_fee_paise")?.asInt?:0)/100.0)+" + Platform ₹"+((o.get("booking_fee_paise")?.asInt?:0)/100.0),color=TEAL,fontSize=11.sp)}}}
       }
       "Settings"->Column(Modifier.weight(1f).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-       Text("Platform booking fee",fontSize=22.sp,fontWeight=FontWeight.Bold,color=INK)
+       Text("PLATFORM CONFIGURATION",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL)
        Text("This amount is added to each new patient QR booking. Existing bookings keep their saved fee.",color=MUTED,fontSize=12.sp)
        OutlinedTextField(feeInput,{feeInput=it},label={Text("Fee in INR")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),modifier=Modifier.fillMaxWidth())
        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("5","10","15").forEach{OutlinedButton(onClick={feeInput=it}){Text("₹$it")}}}
@@ -205,7 +212,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
        Text("Current saved fee: ₹"+(fee/100.0),color=TEAL,fontWeight=FontWeight.Bold)
       }
      }
-     Row(Modifier.fillMaxWidth().background(PANEL).padding(6.dp),horizontalArrangement=Arrangement.SpaceEvenly){listOf("Overview","Doctors","Appointments","Settings").forEach{TextButton(onClick={tab=it}){Text(it,color=if(tab==it)TEAL else MUTED,fontSize=10.sp)}}}
+     NavigationBar(containerColor=NAVY,contentColor=TEAL){listOf("Overview","Doctors","Appointments","Settings").forEach{item->NavigationBarItem(selected=tab==item,onClick={tab=item;selected=null},icon={Text(when(item){"Overview"->"⌂";"Doctors"->"⌘";"Appointments"->"▤";else->"⚙"},fontSize=19.sp)},label={Text(item,fontSize=9.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=TEAL,selectedTextColor=TEAL,indicatorColor=GRID,unselectedIconColor=MUTED,unselectedTextColor=MUTED))}}
     }
     if(selected!=null)DoctorReviewDialog(selected!!,busy,{selected=null},{url->try{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}catch(_:Throwable){}},{id,status->run{api.setDoctorStatus(id,status);doctors=api.doctors();selected=null;note="Doctor status updated."}})
    }
@@ -213,8 +220,18 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
  }
 }
 
+@Composable private fun ConsoleAction(number:String,title:String,detail:String,action:String,onClick:()->Unit){
+ Card(Modifier.fillMaxWidth().clickable(onClick=onClick),colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(14.dp),border=androidx.compose.foundation.BorderStroke(1.dp,GRID)){
+  Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){
+   Text(number,color=TEAL,fontSize=22.sp,fontWeight=FontWeight.Black)
+   Spacer(Modifier.width(13.dp))
+   Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(title,color=INK,fontSize=12.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp);Text(detail,color=MUTED,fontSize=10.sp)}
+   Text(action+"  →",color=TEAL,fontSize=9.sp,fontWeight=FontWeight.Bold)
+  }
+ }
+}
 @Composable private fun Metric(title:String,value:String,modifier:Modifier=Modifier){
- Card(modifier,colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(12.dp)){Column(Modifier.padding(14.dp)){Text(title,color=MUTED,fontSize=11.sp);Text(value,color=INK,fontSize=22.sp,fontWeight=FontWeight.Bold)}}
+ Card(modifier,colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(12.dp),border=androidx.compose.foundation.BorderStroke(1.dp,GRID)){Column(Modifier.padding(14.dp)){Text(title,color=MUTED,fontSize=9.sp,letterSpacing=1.sp);Text(value,color=TEAL,fontSize=25.sp,fontWeight=FontWeight.Black)}}
 }
 
 @Composable private fun DoctorReviewDialog(detail:Detail,busy:Boolean,onClose:()->Unit,onOpen:(String)->Unit,onStatus:(String,String)->Unit){
