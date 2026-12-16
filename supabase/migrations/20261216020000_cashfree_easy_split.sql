@@ -1,0 +1,28 @@
+-- Cashfree Easy Split vendor settlement support for Vistraro.
+-- Patient still pays once through Cashfree PG; Easy Split allocates the captured consultation share to the doctor.
+alter table public.clinics
+  add column if not exists payment_collection_mode text not null default 'platform'
+  check (payment_collection_mode in ('platform','split'));
+
+alter table public.doctors
+  add column if not exists cashfree_vendor_id text unique,
+  add column if not exists cashfree_vendor_status text not null default 'not_started'
+    check (cashfree_vendor_status in ('not_started','pending','active','blocked','failed')),
+  add column if not exists cashfree_vendor_upi_masked text,
+  add column if not exists cashfree_vendor_schedule_id integer not null default 1,
+  add column if not exists cashfree_vendor_updated_at timestamptz;
+
+alter table public.payments
+  add column if not exists split_status text not null default 'not_required'
+    check (split_status in ('not_required','pending','processing','success','failed')),
+  add column if not exists split_vendor_amount_paise integer not null default 0 check (split_vendor_amount_paise >= 0),
+  add column if not exists split_platform_amount_paise integer not null default 0 check (split_platform_amount_paise >= 0),
+  add column if not exists split_reference text,
+  add column if not exists split_error text,
+  add column if not exists split_attempted_at timestamptz;
+
+create index if not exists doctors_cashfree_vendor_status_idx on public.doctors(cashfree_vendor_status);
+create index if not exists payments_split_status_created_idx on public.payments(split_status,created_at);
+
+comment on column public.clinics.payment_collection_mode is 'platform: keep full booking collection with Vistraro. split: split consultation share to Cashfree vendor after captured payment; platform fee remains with Vistraro.';
+comment on column public.doctors.cashfree_vendor_upi_masked is 'Masked UPI hint only. Full payout details are held by Cashfree, not stored in Vistraro.';
