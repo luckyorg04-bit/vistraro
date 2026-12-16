@@ -5,7 +5,7 @@ const tables = {
   doctors: "id,full_name,email,phone,specialty,registration_number,status,created_at",
   patients: "id,full_name,phone,city,status,created_at",
   appointments: "id,booking_code,patient_id,doctor_id,clinic_id,starts_at,token_number,status,booking_fee_paise,created_at",
-  clinics: "id,name,doctor_id,address,city,is_active,created_at",
+  clinics: "id,name,doctor_id,address,city,booking_mode,slot_minutes,opening_time,closing_time,is_active,created_at",
   payments: "id,appointment_id,doctor_id,purpose,amount_paise,currency,status,created_at",
   activity: "id,actor_user_id,action,target_table,target_id,metadata,created_at"
 } as const;
