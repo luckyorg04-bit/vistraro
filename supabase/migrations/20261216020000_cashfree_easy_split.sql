@@ -47,6 +47,7 @@ alter table public.cashfree_vendor_settlements enable row level security;
 revoke all on public.cashfree_vendor_settlements from public, anon, authenticated;
 create index if not exists cashfree_vendor_settlements_vendor_event_idx on public.cashfree_vendor_settlements(vendor_id,event_time desc);
 
+grant select on public.cashfree_vendor_settlements to authenticated;
 create policy "super admin reads cashfree vendor settlements"
   on public.cashfree_vendor_settlements
   for select to authenticated
