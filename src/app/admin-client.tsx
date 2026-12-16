@@ -19,6 +19,7 @@ const sections = [
   { key:"appointments", label:"Appointments", icon:CalendarDays },
   { key:"clinics", label:"Clinics & Booking", icon:ClipboardList },
   { key:"payments", label:"Payments", icon:CreditCard },
+  { key:"settlements", label:"Vendor settlements", icon:CreditCard },
   { key:"activity", label:"Activity logs", icon:Activity },
   { key:"settings", label:"Platform fees", icon:CreditCard }
 ] as const;
@@ -132,7 +133,7 @@ export default function AdminClient() {
     <main>
       <header className="topbar"><button className="menubtn" onClick={()=>setMobile(!mobile)}><Menu/></button><div className="crumb">Vistraro <span>/</span> <b>{title}</b></div><div className="topright"><div className="search"><Search size={15}/><input placeholder="Search clinics, doctors, bookings…" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&active!=="dashboard")void loadRecords(active,query);}}/></div><button className="bell" title="Owner verified"><ShieldCheck size={18}/></button></div></header>
       <div className="content"><div className="system-strip"><span><i className="pulse-dot"/> SYSTEM ONLINE</span><span>VIStraro // SECURE CONTROL NODE</span><span>ENCRYPTED SESSION</span></div>
-        <div className="heading"><div><label>◈ PLATFORM CONTROL CENTER / ROOT ACCESS</label><h1>{title}</h1><p>{active==="dashboard"?"Live platform data from the Vistraro database.":"Manage real platform records. Changes are recorded in the admin audit log."}</p></div><button className="date" onClick={()=>void refresh()}>{busy?"Refreshing…":"↻ Refresh data"}</button></div>
+        <div className="heading"><div><label>◈ PLATFORM CONTROL CENTER / ROOT ACCESS</label><h1>{title}</h1><p>{active==="dashboard"?"Live platform data from the Vistraro database.":active==="payments"?"Track Cashfree collections, split requests, doctor amounts and platform share.":active==="settlements"?"Track Cashfree vendor settlement batches, UTR references, settlement amounts and final success/failure events.":"Manage real platform records. Changes are recorded in the admin audit log."}</p></div><button className="date" onClick={()=>void refresh()}>{busy?"Refreshing…":"↻ Refresh data"}</button></div>
         {error&&<div className="notice"><b>Request error</b><p>{error}</p></div>}
         {active==="dashboard"&&overview&&<><div className="stats">
           {[[Stethoscope,"Total doctors",overview.doctors],[Users,"Registered patients",overview.patients],[CalendarDays,"Appointments",overview.appointments],[CreditCard,"Total revenue",money(overview.totalRevenuePaise)]].map(([Icon,label,value]:any)=><div className="stat" key={label}><div className="stathead">{label}<span><Icon size={18}/></span></div><strong>{value}</strong><small className="growth">{label==="Total doctors"?overview.pendingDoctors+" pending verification":"Live database total"}</small></div>)}
