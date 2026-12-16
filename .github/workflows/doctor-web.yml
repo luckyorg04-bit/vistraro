@@ -1,11 +1,25 @@
 name: Vistraro Doctor Web Build
 on:
   push:
-    branches: [doctor-app, feature/cashfree-easy-split]
+    branches: [doctor-app, feature/cashfree-easy-split, fix/cashfree-easysplit-reliability]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  edge-functions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Cashfree Edge Functions
+        run: |
+          deno check --no-lock supabase/functions/cashfree-create-order/index.ts
+          deno check --no-lock supabase/functions/cashfree-webhook/index.ts
+          deno check --no-lock supabase/functions/cashfree-vendor-onboard/index.ts
+          deno check --no-lock supabase/functions/cashfree-vendor-status/index.ts
+          deno check --no-lock supabase/functions/booking-status/index.ts
   build:
     runs-on: ubuntu-latest
     steps:

@@ -25,7 +25,7 @@ Deno.serve(async(req:Request)=>{
   const result=await response.json();
   if(!response.ok)return json({error:result.message||"Cashfree vendor status lookup failed."},502);
   const raw=String(result.status||"").toUpperCase();
-  const status=raw==="ACTIVE"?"active":raw==="BLOCKED"||raw==="DELETED"?"blocked":"pending";
+  const status=raw==="ACTIVE"?"active":raw==="BLOCKED"||raw==="DELETED"?"blocked":["ACTION_REQUIRED","BANK_VALIDATION_FAILED","BENE_CREATION_FAILED"].includes(raw)?"failed":"pending";
   await admin.from("doctors").update({cashfree_vendor_status:status,cashfree_vendor_updated_at:new Date().toISOString()}).eq("id",doctor.id);
   return json({status,vendor_id:doctor.cashfree_vendor_id,upi_masked:doctor.cashfree_vendor_upi_masked||null,cashfree_status:raw});
  }catch(e){return json({error:e instanceof Error?e.message:"Payout status check failed."},500)}
