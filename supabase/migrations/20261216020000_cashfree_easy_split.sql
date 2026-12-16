@@ -46,3 +46,8 @@ create table if not exists public.cashfree_vendor_settlements (
 alter table public.cashfree_vendor_settlements enable row level security;
 revoke all on public.cashfree_vendor_settlements from public, anon, authenticated;
 create index if not exists cashfree_vendor_settlements_vendor_event_idx on public.cashfree_vendor_settlements(vendor_id,event_time desc);
+
+create policy "super admin reads cashfree vendor settlements"
+  on public.cashfree_vendor_settlements
+  for select to authenticated
+  using (public.is_vistraro_super_admin());
