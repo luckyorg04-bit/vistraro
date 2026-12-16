@@ -131,6 +131,16 @@ private class AdminApi(ctx:Context){
   if(c !in 200..299)throw Exception(message(raw,"Unable to load appointments"))
   return JsonParser.parseString(raw).asJsonArray
  }
+ suspend fun payments():JsonArray{
+  val(c,raw)=request("rest/v1/payments?select=id,provider_order_id,provider_payment_id,status,amount_paise,split_status,split_vendor_amount_paise,split_platform_amount_paise,split_reference,split_error&order=created_at.desc&limit=200")
+  if(c !in 200..299)throw Exception(message(raw,"Unable to load payment records"))
+  return JsonParser.parseString(raw).asJsonArray
+ }
+ suspend fun settlements():JsonArray{
+  val(c,raw)=request("rest/v1/cashfree_vendor_settlements?select=id,settlement_id,vendor_id,status,settlement_amount_paise,vendor_transaction_amount_paise,utr,payment_from,payment_till,settled_on,event_time&order=created_at.desc&limit=200")
+  if(c !in 200..299)throw Exception(message(raw,"Unable to load vendor settlements"))
+  return JsonParser.parseString(raw).asJsonArray
+ }
  suspend fun bookingFee():Int{
   val(c,raw)=request("rest/v1/rpc/get_admin_booking_fee","POST","{}")
   if(c !in 200..299)throw Exception(message(raw,"Unable to load platform fee"))
@@ -149,10 +159,10 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
  val api=remember{AdminApi(ctx)};val scope=rememberCoroutineScope()
  var logged by remember{mutableStateOf(api.isLogged())};var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")}
  var busy by remember{mutableStateOf(false)};var error by remember{mutableStateOf("")};var note by remember{mutableStateOf("")}
- var tab by remember{mutableStateOf("Overview")};var doctors by remember{mutableStateOf(emptyList<Doctor>())};var appointments by remember{mutableStateOf(JsonArray())}
+ var tab by remember{mutableStateOf("Overview")};var doctors by remember{mutableStateOf(emptyList<Doctor>())};var appointments by remember{mutableStateOf(JsonArray())};var payments by remember{mutableStateOf(JsonArray())};var settlements by remember{mutableStateOf(JsonArray())}
  var fee by remember{mutableIntStateOf(500)};var feeInput by remember{mutableStateOf("5")};var selected by remember{mutableStateOf<Detail?>(null)}
  fun run(block:suspend()->Unit){scope.launch{busy=true;error="";note="";try{block()}catch(t:Throwable){error=t.message?: "Request failed"}finally{busy=false}}}
- fun refresh(){run{doctors=api.doctors();appointments=api.appointments();fee=api.bookingFee();feeInput=(fee/100.0).toString()}}
+ fun refresh(){run{doctors=api.doctors();appointments=api.appointments();payments=api.payments();settlements=api.settlements();fee=api.bookingFee();feeInput=(fee/100.0).toString()}}
  LaunchedEffect(logged){if(logged)refresh()}
  MaterialTheme(colorScheme=darkColorScheme(primary=TEAL,secondary=NAVY,background=BG,surface=PANEL,onSurface=INK)){
   Surface(Modifier.fillMaxSize(),color=BG){
@@ -192,7 +202,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
        item{Text("QUICK OPERATIONS",color=TEAL,fontWeight=FontWeight.Bold,fontSize=10.sp,letterSpacing=1.6.sp)}
        item{ConsoleAction("01","DOCTOR VERIFICATION","Review applications, credentials and documents","OPEN MODULE"){tab="Doctors";selected=null}}
        item{ConsoleAction("02","APPOINTMENT MONITOR","Inspect platform bookings and current statuses","OPEN MODULE"){tab="Appointments";selected=null}}
-       item{ConsoleAction("03","PLATFORM CONFIGURATION","Control booking fee and core settings","OPEN MODULE"){tab="Settings";selected=null}}
+       item{ConsoleAction("03","PAYMENT MONITOR","Inspect Cashfree collections and split status","OPEN MODULE"){tab="Payments";selected=null}}\n       item{ConsoleAction("04","VENDOR SETTLEMENTS","Review settlement batches, UTRs and failures","OPEN MODULE"){tab="Settlements";selected=null}}\n       item{ConsoleAction("05","PLATFORM CONFIGURATION","Control booking fee and core settings","OPEN MODULE"){tab="Settings";selected=null}}
        item{Text("LIVE DATA ONLY  ·  NO SIMULATED METRICS",color=MUTED,fontSize=9.sp,letterSpacing=1.sp,modifier=Modifier.padding(vertical=8.dp))}
       }
       "Doctors"->LazyColumn(Modifier.weight(1f).padding(horizontal=14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -203,6 +213,16 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
        item{Text("GLOBAL APPOINTMENT MONITOR",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL)}
        items(appointments.elements()){a->val o=a.asJsonObject;Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(12.dp)){Text(o.str("booking_code")+" · "+label(o.str("status")),fontWeight=FontWeight.Bold,color=INK);Text(o.str("patient_name_snapshot")+" · "+o.str("patient_phone_snapshot"),color=MUTED,fontSize=11.sp);Text("Consultation ₹"+((o.get("consultation_fee_paise")?.asInt?:0)/100.0)+" + Platform ₹"+((o.get("booking_fee_paise")?.asInt?:0)/100.0),color=TEAL,fontSize=11.sp)}}}
       }
+      "Payments"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+       item{Text("CASHFREE PAYMENT MONITOR",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL);Text("Payment collection and Easy Split request status. Requested does not mean settled.",fontSize=11.sp,color=MUTED)}
+       items(payments.elements()){a->val o=a.asJsonObject;Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(o.str("provider_order_id").ifBlank{"Payment "+o.str("id").take(8)},fontWeight=FontWeight.Bold,color=INK);Text("Payment: "+label(o.str("status"))+" · Split: "+label(o.str("split_status")),color=TEAL,fontSize=11.sp);Text("Total ₹"+((o.get("amount_paise")?.asInt?:0)/100.0)+" · Doctor ₹"+((o.get("split_vendor_amount_paise")?.asInt?:0)/100.0)+" · Platform ₹"+((o.get("split_platform_amount_paise")?.asInt?:0)/100.0),color=MUTED,fontSize=11.sp);if(o.str("split_reference").isNotBlank())Text("Split ref: "+o.str("split_reference"),color=MUTED,fontSize=10.sp);if(o.str("split_error").isNotBlank())Text("Error: "+o.str("split_error"),color=ALERT,fontSize=10.sp)} }}
+       if(payments.size()==0)item{Text("No payment records found.",color=MUTED)}
+      }
+      "Settlements"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+       item{Text("CASHFREE VENDOR SETTLEMENTS",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL);Text("Only Cashfree settlement webhook confirmations are shown here.",fontSize=11.sp,color=MUTED)}
+       items(settlements.elements()){a->val o=a.asJsonObject;Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(o.str("settlement_id"),fontWeight=FontWeight.Bold,color=INK);Text("Status: "+label(o.str("status")),color=TEAL,fontSize=11.sp);Text("Vendor: "+o.str("vendor_id"),color=MUTED,fontSize=10.sp);Text("Settlement ₹"+((o.get("settlement_amount_paise")?.asInt?:0)/100.0)+" · Vendor transaction ₹"+((o.get("vendor_transaction_amount_paise")?.asInt?:0)/100.0),color=MUTED,fontSize=11.sp);Text("UTR: "+o.str("utr").ifBlank{"—"},color=MUTED,fontSize=10.sp);Text("Period: "+o.str("payment_from")+" → "+o.str("payment_till"),color=MUTED,fontSize=10.sp)} }}
+       if(settlements.size()==0)item{Text("No confirmed vendor settlements yet.",color=MUTED)}
+      }
       "Settings"->Column(Modifier.weight(1f).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
        Text("PLATFORM CONFIGURATION",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL)
        Text("This amount is added to each new patient QR booking. Existing bookings keep their saved fee.",color=MUTED,fontSize=12.sp)
@@ -212,7 +232,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
        Text("Current saved fee: ₹"+(fee/100.0),color=TEAL,fontWeight=FontWeight.Bold)
       }
      }
-     NavigationBar(containerColor=NAVY,contentColor=TEAL){listOf("Overview","Doctors","Appointments","Settings").forEach{item->NavigationBarItem(selected=tab==item,onClick={tab=item;selected=null},icon={Text(when(item){"Overview"->"⌂";"Doctors"->"⌘";"Appointments"->"▤";else->"⚙"},fontSize=19.sp)},label={Text(item,fontSize=9.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=TEAL,selectedTextColor=TEAL,indicatorColor=GRID,unselectedIconColor=MUTED,unselectedTextColor=MUTED))}}
+     NavigationBar(containerColor=NAVY,contentColor=TEAL){listOf("Overview","Doctors","Appointments","Payments","Settlements","Settings").forEach{item->NavigationBarItem(selected=tab==item,onClick={tab=item;selected=null},icon={Text(when(item){"Overview"->"⌂";"Doctors"->"⌘";"Appointments"->"▤";"Payments"->"₹";"Settlements"->"⇄";else->"⚙"},fontSize=19.sp)},label={Text(item,fontSize=9.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=TEAL,selectedTextColor=TEAL,indicatorColor=GRID,unselectedIconColor=MUTED,unselectedTextColor=MUTED))}}
     }
     if(selected!=null)DoctorReviewDialog(selected!!,busy,{selected=null},{url->try{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}catch(_:Throwable){}},{id,status->run{api.setDoctorStatus(id,status);doctors=api.doctors();selected=null;note="Doctor status updated."}})
    }
