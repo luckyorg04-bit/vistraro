@@ -259,7 +259,7 @@ private class Api(private val ctx:Context){
  suspend fun clinics(id:String):List<Clinic>{
   val(c,raw)=req("rest/v1/clinics?select=id,name,qr_slug,address,city,phone,consultation_fee_paise,opening_time,closing_time,slot_minutes,booking_enabled,booking_mode,timezone&doctor_id=eq."+id+"&order=created_at.asc")
   if(c !in 200..299)throw Exception(msg(raw,"Clinic fetch failed"))
-  return JsonParser.parseString(raw).asJsonArray.map{val o=it.asJsonObject;Clinic(o.stringValue("id"),o.stringValue("name"),o.stringValue("qr_slug"),o.stringValue("address"),o.stringValue("city"),o.stringValue("phone"),o.intValue("consultation_fee_paise"),o.stringValue("opening_time","09:00:00"),o.stringValue("closing_time","18:00:00"),o.intValue("slot_minutes",15),o.boolValue("booking_enabled",true),o.stringValue("booking_mode","fixed"))}
+  return JsonParser.parseString(raw).asJsonArray.map{val o=it.asJsonObject;Clinic(o.stringValue("id"),o.stringValue("name"),o.stringValue("qr_slug"),o.stringValue("address"),o.stringValue("city"),o.stringValue("phone"),o.intValue("consultation_fee_paise"),o.stringValue("opening_time","09:00:00"),o.stringValue("closing_time","18:00:00"),o.intValue("slot_minutes",15),o.boolValue("booking_enabled",true),o.stringValue("booking_mode","queue"),o.stringValue("timezone","Asia/Kolkata"))}
  }
  suspend fun updateClinic(id:String,name:String,address:String,city:String,phone:String,feePaise:Int,opening:String,closing:String,slot:Int,enabled:Boolean,mode:String){
   val body=JsonObject().apply{addProperty("name",name);addProperty("address",address);addProperty("city",city);addProperty("phone",phone);addProperty("consultation_fee_paise",feePaise);addProperty("opening_time",opening);addProperty("closing_time",closing);addProperty("slot_minutes",slot);addProperty("booking_enabled",enabled);addProperty("booking_mode",mode)}
@@ -274,7 +274,7 @@ private class Api(private val ctx:Context){
   return value.asInt.coerceAtLeast(0)/100.0
  }
  suspend fun appointments(id:String):List<JsonObject>{
-  val(c,raw)=req("rest/v1/appointments?select=id,booking_code,patient_id,token_number,status,starts_at,patient_name_snapshot,patient_phone_snapshot,consultation_fee_paise,booking_fee_paise,patients(full_name,phone)&doctor_id=eq."+id+"&order=token_number.asc&limit=200")
+  val(c,raw)=req("rest/v1/appointments?select=id,booking_code,patient_id,token_number,status,starts_at,patient_name_snapshot,patient_phone_snapshot,consultation_fee_paise,booking_fee_paise,service_date,patients(full_name,phone)&doctor_id=eq."+id+"&order=token_number.asc&limit=200")
   if(c !in 200..299)throw Exception(msg(raw,"Appointment fetch failed"))
   return JsonParser.parseString(raw).asJsonArray.map{it.asJsonObject}
  }
