@@ -124,7 +124,7 @@ export default function AdminClient() {
   const headers=records.length?Object.keys(records[0]):[];
   return <div className="shell">
     <aside className={"sidebar "+(mobile?"open":"")}>
-      <div className="brand"><span className="brandmark">V</span><span>VISTRARO<small>ROOT CONTROL // ADMIN</small></span></div>
+      <div className="brand"><span className="brandmark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 8h10l7 18 7-18h8L24 34h-5z" fill="currentColor"/><path d="M17 13h6v5h5v6h-5v5h-6v-5h-5v-6h5z" fill="#fff"/></svg></span><span>VISTRARO<small>ROOT CONTROL // ADMIN</small></span></div>
       <div className="workspace"><ShieldCheck size={16}/> SECURE WORKSPACE <ChevronDown size={14}/></div>
       <nav>{sections.map(s=><button key={s.key} className={"navlink "+(active===s.key?"selected":"")} onClick={()=>{setActive(s.key);setMobile(false);setQuery("");}}><s.icon size={17}/><span>{s.label}</span></button>)}</nav>
       <div className="sidebottom"><div className="secure"><ShieldCheck size={17}/><span><b>Owner-only access</b><small>Server verified</small></span></div><button className="navlink" onClick={signOut}><LogOut size={17}/>Sign out</button></div>
