@@ -416,8 +416,9 @@ private class Api(private val ctx:Context){
     item{ChoiceField("Consultation fee (₹)",state["fee"].orEmpty(),listOf("0","100","200","300","400","500","700","1000","1500","Other")){state["fee"]=it}}
     item{Text("Vistraro platform booking fee is controlled by the platform, not by the doctor.",color=BLUE,fontSize=11.sp)}
     item{Head("OPTIONAL SETTLEMENT PREFERENCE")}
-    item{ChoiceField("Who should handle your settlement?",state["settlement_mode"].orEmpty(),listOf("not_configured","platform_managed","cashfree_easy_split")){state["settlement_mode"]=it}}
-    item{Field("UPI ID (optional; required if choosing a settlement method)",state["payout_upi"].orEmpty()){state["payout_upi"]=it}}
+    item{Text("Settlement preference (optional)",color=MUTED,fontSize=12.sp)}
+    item{Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){FilterChip(selected=state["settlement_mode"]=="platform_managed",onClick={state["settlement_mode"]="platform_managed"},label={Text("Vistraro manages")});FilterChip(selected=state["settlement_mode"]=="cashfree_easy_split",onClick={state["settlement_mode"]="cashfree_easy_split"},label={Text("Cashfree direct")});FilterChip(selected=state["settlement_mode"]=="not_configured",onClick={state["settlement_mode"]="not_configured"},label={Text("Later")})}}
+    item{if(state["settlement_mode"]!="not_configured")Field("UPI ID (required for selected settlement method)",state["payout_upi"].orEmpty()){state["payout_upi"]=it}}
     item{Field("Opening time (HH:MM)",state["opening"].orEmpty()){state["opening"]=it}}
     item{Field("Closing time (HH:MM)",state["closing"].orEmpty()){state["closing"]=it}}
     item{ChoiceField("Slot duration (minutes)",state["slot"].orEmpty(),listOf("10","15","20","30","45","60","Other")){state["slot"]=it}}
