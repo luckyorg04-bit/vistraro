@@ -255,7 +255,9 @@ private class Api(private val ctx:Context){
  suspend fun bookingFeeRupees():Double{
   val(c,raw)=req("rest/v1/rpc/get_public_booking_fee","POST","{}")
   if(c !in 200..299)throw Exception(msg(raw,"Platform fee unavailable"))
-  return JsonParser.parseString(raw).asInt/100.0
+  val value=JsonParser.parseString(raw)
+  if(value.isJsonNull || !value.isJsonPrimitive || !value.asJsonPrimitive.isNumber) return 5.0
+  return value.asInt.coerceAtLeast(0)/100.0
  }
  suspend fun appointments(id:String):List<JsonObject>{
   val(c,raw)=req("rest/v1/appointments?select=id,booking_code,patient_id,token_number,status,starts_at,patient_name_snapshot,patient_phone_snapshot,consultation_fee_paise,booking_fee_paise,patients(full_name,phone)&doctor_id=eq."+id+"&order=token_number.asc&limit=200")
