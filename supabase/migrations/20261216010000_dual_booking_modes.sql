@@ -1,4 +1,7 @@
--- Source-controlled copy of the Vistraro queue/fixed booking migration.\nalter table public.clinics add column if not exists booking_mode text not null default 'fixed' check (booking_mode in ('queue','fixed'));\ndrop function if exists public.get_public_clinic(text);\nCREATE OR REPLACE FUNCTION public.create_public_booking(p_slug text, p_patient_name text, p_patient_phone text, p_starts_at timestamp with time zone, p_patient_note text DEFAULT NULL::text)
+-- Source-controlled copy of the Vistraro queue/fixed booking migration.
+alter table public.clinics add column if not exists booking_mode text not null default 'fixed' check (booking_mode in ('queue','fixed'));
+drop function if exists public.get_public_clinic(text);
+CREATE OR REPLACE FUNCTION public.create_public_booking(p_slug text, p_patient_name text, p_patient_phone text, p_starts_at timestamp with time zone, p_patient_note text DEFAULT NULL::text)
  RETURNS TABLE(appointment_id uuid, booking_code text, payment_id uuid, amount_paise integer, doctor_id uuid, clinic_id uuid)
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -41,13 +44,17 @@ begin
  values(ap_id,d.id,pat_id,'booking_fee',total,'pending','cashfree',jsonb_build_object('clinic_id',c.id,'booking_code',code,'booking_mode',c.booking_mode,'consultation_fee_paise',coalesce(c.consultation_fee_paise,0),'platform_fee_paise',platform_fee)) returning id into pay_id;
  return query select ap_id,code,pay_id,total,d.id,c.id;
 end $function$
-;\n\nCREATE OR REPLACE FUNCTION public.get_public_clinic(p_slug text)
+;
+
+CREATE OR REPLACE FUNCTION public.get_public_clinic(p_slug text)
  RETURNS TABLE(clinic_id uuid, clinic_name text, doctor_id uuid, doctor_name text, specialty text, city text, address text, consultation_fee_paise integer, booking_fee_paise integer, opening_time time without time zone, closing_time time without time zone, slot_minutes integer, timezone text, consultation_mode text, profile_image_url text, booking_mode text)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$ select c.id,c.name,d.id,d.full_name,d.specialty,c.city,c.address,c.consultation_fee_paise,public.get_public_booking_fee(),c.opening_time,c.closing_time,c.slot_minutes,c.timezone,c.consultation_mode,d.profile_image_url,c.booking_mode from public.clinics c join public.doctors d on d.id=c.doctor_id where c.qr_slug=p_slug and c.is_active=true and c.booking_enabled=true and d.status in ('active','verified') limit 1 $function$
-;\n\nCREATE OR REPLACE FUNCTION public.get_public_slots(p_slug text, p_date date)
+;
+
+CREATE OR REPLACE FUNCTION public.get_public_slots(p_slug text, p_date date)
  RETURNS TABLE(slot_at timestamp with time zone)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
@@ -76,4 +83,8 @@ begin
   order by g.t;
  end if;
 end $function$
-;\n\nrevoke all on function public.get_public_slots(text,date) from public; grant execute on function public.get_public_slots(text,date) to anon,authenticated;\ngrant execute on function public.get_public_clinic(text) to anon,authenticated;\nrevoke all on function public.create_public_booking(text,text,text,timestamptz,text) from public; grant execute on function public.create_public_booking(text,text,text,timestamptz,text) to anon,authenticated;\n
+;
+
+revoke all on function public.get_public_slots(text,date) from public; grant execute on function public.get_public_slots(text,date) to anon,authenticated;
+grant execute on function public.get_public_clinic(text) to anon,authenticated;
+revoke all on function public.create_public_booking(text,text,text,timestamptz,text) from public; grant execute on function public.create_public_booking(text,text,text,timestamptz,text) to anon,authenticated;
