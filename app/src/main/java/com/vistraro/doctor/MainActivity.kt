@@ -60,7 +60,7 @@ import java.util.concurrent.TimeUnit
 private const val BOOKING_BASE_URL = "https://pleasant-forestgreen-toad-77.hostingersite.com"
 private val BG=Color(0xFFF5F8FC); private val PANEL=Color(0xFFFFFFFF); private val MINT=Color(0xFF087F8C); private val BLUE=Color(0xFF2463A6); private val WHITE=Color(0xFF172B3A); private val MUTED=Color(0xFF637587)
 class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);WindowCompat.setDecorFitsSystemWindows(window,true);setContent{DoctorApp(this)}}}
-private data class Profile(val id:String,val name:String,val status:String,val specialty:String,val email:String="",val phone:String="",val registrationNumber:String="",val qualification:String="",val experience:Int=0,val city:String="",val state:String="")
+private data class Profile(val id:String,val name:String,val status:String,val specialty:String,val email:String="",val phone:String="",val registrationNumber:String="",val qualification:String="",val experience:Int=0,val city:String="",val state:String="",val profileImageUrl:String="")
 private data class Clinic(val id:String,val name:String,val qr:String,val address:String="",val city:String="",val phone:String="",val feePaise:Int=0,val opening:String="09:00:00",val closing:String="18:00:00",val slot:Int=15,val bookingEnabled:Boolean=true)
 private data class Doc(val type:String,val uri:Uri,val name:String,val mime:String)
 private fun qrBitmap(value:String,size:Int=560):Bitmap { val hints=mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,EncodeHintType.MARGIN to 1);val matrix=QRCodeWriter().encode(value,BarcodeFormat.QR_CODE,size,size,hints);val bmp=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);for(y in 0 until size)for(x in 0 until size)bmp.setPixel(x,y,if(matrix[x,y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE);return bmp }
@@ -72,12 +72,27 @@ private class Api(private val ctx:Context){
  private var access:String?=null; private var uid:String?=null
  fun restore():Boolean{access=prefs.getString("access",null);uid=prefs.getString("uid",null);return access!=null&&uid!=null}
  fun logout(){access=null;uid=null;prefs.edit().clear().apply()}
- private suspend fun req(path:String,method:String="GET",body:String?=null,extra:Map<String,String> = emptyMap(),mime:String="application/json"):Pair<Int,String> = withContext(Dispatchers.IO){
+ private suspend fun performReq(path:String,method:String,body:String?,extra:Map<String,String>,mime:String):Pair<Int,String> = withContext(Dispatchers.IO){
   val b=Request.Builder().url(base+"/"+path).header("apikey",key).header("Accept","application/json")
   access?.let{b.header("Authorization","Bearer "+it)};extra.forEach{(k,v)->b.header(k,v)}
   val rb=body?.toRequestBody(mime.toMediaType())
   when(method){"POST"->b.post(rb?: "{}".toRequestBody("application/json".toMediaType()));"PATCH"->b.patch(rb?: "{}".toRequestBody("application/json".toMediaType()));else->b.get()}
   http.newCall(b.build()).execute().use{it.code to (it.body?.string()?: "")}
+ }
+ private suspend fun refreshSession():Boolean{
+  val refresh=prefs.getString("refresh",null)?:return false
+  val payload=JsonObject().apply{addProperty("refresh_token",refresh)}
+  val(c,raw)=withContext(Dispatchers.IO){
+   val request=Request.Builder().url(base+"/auth/v1/token?grant_type=refresh_token").header("apikey",key).header("Content-Type","application/json").post(payload.toString().toRequestBody("application/json".toMediaType())).build()
+   http.newCall(request).execute().use{it.code to (it.body?.string()?: "")}
+  }
+  if(c !in 200..299)return false
+  return try{saveSession(raw);true}catch(_:Throwable){false}
+ }
+ private suspend fun req(path:String,method:String="GET",body:String?=null,extra:Map<String,String> = emptyMap(),mime:String="application/json"):Pair<Int,String>{
+  val first=performReq(path,method,body,extra,mime)
+  if(first.first==401 && !path.startsWith("auth/v1/") && refreshSession())return performReq(path,method,body,extra,mime)
+  return first
  }
  private fun msg(raw:String,fallback:String)=try{val o=JsonParser.parseString(raw).asJsonObject;o.get("message")?.asString?:o.get("msg")?.asString?:o.get("error_description")?.asString?:fallback}catch(_:Throwable){fallback}
 
@@ -129,10 +144,10 @@ private class Api(private val ctx:Context){
   if(c !in 200..299)throw Exception(msg(raw,"Password reset email could not be sent."))
  }
  suspend fun profile():Profile?{
-  val(c,raw)=req("rest/v1/doctors?select=id,full_name,status,specialty,email,phone,registration_number,qualification,experience_years,city,state&auth_user_id=eq."+uid+"&limit=1")
+  val(c,raw)=req("rest/v1/doctors?select=id,full_name,status,specialty,email,phone,registration_number,qualification,experience_years,city,state,profile_image_url,bio,date_of_birth,gender&auth_user_id=eq."+uid+"&limit=1")
   if(c !in 200..299)throw Exception(msg(raw,"Profile load failed"))
   val a=JsonParser.parseString(raw).asJsonArray;if(a.size()==0)return null
-  val o=a[0].asJsonObject;return Profile(o.get("id").asString,o.get("full_name").asString,o.get("status").asString,o.get("specialty")?.asString?:"",o.get("email")?.asString?:"",o.get("phone")?.asString?:"",o.get("registration_number")?.asString?:"",o.get("qualification")?.asString?:"",o.get("experience_years")?.asInt?:0,o.get("city")?.asString?:"",o.get("state")?.asString?:"")
+  val o=a[0].asJsonObject;return Profile(o.get("id").asString,o.get("full_name").asString,o.get("status").asString,o.get("specialty")?.asString?:"",o.get("email")?.asString?:"",o.get("phone")?.asString?:"",o.get("registration_number")?.asString?:"",o.get("qualification")?.asString?:"",o.get("experience_years")?.asInt?:0,o.get("city")?.asString?:"",o.get("state")?.asString?:"",o.get("profile_image_url")?.asString?:"")
  }
  suspend fun register(v:Map<String,String>,docs:List<Doc>){
   val userId=uid?:throw Exception("Session expired. Please sign in again.")
