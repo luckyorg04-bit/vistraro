@@ -23,7 +23,12 @@ export default function DoctorPortal(){
    if(!s){setDoctor(null);setClinic(null);setAppointments([]);return;}
    const {data:d,error:de}=await supabase.from("doctors").select("*").eq("auth_user_id",s.user.id).maybeSingle();
    if(de)throw de;if(!d){setDoctor(null);return;}
-   setDoctor(d);setProfile(d);
+   let doctorRow=d;
+   if(d.cashfree_vendor_id&&d.cashfree_vendor_status==="pending"){
+    const {data:vendorStatus}=await supabase.functions.invoke("cashfree-vendor-status",{body:{}});
+    if(vendorStatus?.status){const {data:updated}=await supabase.from("doctors").select("*").eq("id",d.id).maybeSingle();if(updated)doctorRow=updated;}
+   }
+   setDoctor(doctorRow);setProfile(doctorRow);
    const [{data:cs,error:ce},{data:ap,error:ae}]=await Promise.all([
     supabase.from("clinics").select("*").eq("doctor_id",d.id).order("created_at").limit(1),
     supabase.from("appointments").select("id,booking_code,starts_at,status,token_number,patient_name_snapshot,patient_phone_snapshot,consultation_fee_paise,booking_fee_paise").eq("doctor_id",d.id).order("starts_at",{ascending:false}).limit(100)
