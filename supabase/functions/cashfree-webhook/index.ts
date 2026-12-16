@@ -13,12 +13,36 @@ Deno.serve(async(req:Request)=>{
  const expected=btoa(String.fromCharCode(...new Uint8Array(digest)));
  if(expected!==signature) return json({error:"Invalid webhook signature"},401);
  try{
-  const event=JSON.parse(raw), payment=event.data?.payment, order=event.data?.order;
+  const event=JSON.parse(raw), eventType=String(event.type||"");
+  const supabase=createClient(url,service,{auth:{persistSession:false}});
+  if(eventType.startsWith("VENDOR_SETTLEMENT_")){
+   const settlement=event.data?.settlement||{},vendorId=String(settlement.vendor_id||""),settlementId=String(settlement.settlement_id||"");
+   const rawStatus=String(settlement.status||"").toUpperCase();
+   const status=eventType.endsWith("_SUCCESS")||rawStatus==="SUCCESS"?"success":eventType.endsWith("_FAILED")||rawStatus==="FAILED"?"failed":eventType.endsWith("_REVERSED")||rawStatus==="REVERSED"?"reversed":"initiated";
+   if(!vendorId||!settlementId)return json({error:"Missing vendor settlement identifiers"},400);
+   const from=settlement.payment_from?String(settlement.payment_from):null,till=settlement.payment_till?String(settlement.payment_till):null;
+   const settledOn=settlement.settled_on&&String(settlement.settled_on)!=="null"?String(settlement.settled_on):null;
+   const {error:settlementError}=await supabase.from("cashfree_vendor_settlements").upsert({
+    settlement_id:settlementId,vendor_id:vendorId,status,
+    settlement_amount_paise:Math.round(Number(settlement.settlement_amount||0)*100),
+    vendor_transaction_amount_paise:Math.round(Number(settlement.vendor_transaction_amount||0)*100),
+    utr:settlement.utr?String(settlement.utr):null,payment_from:from,payment_till:till,
+    settled_on:settledOn,event_time:event.event_time||new Date().toISOString(),raw_event:event,updated_at:new Date().toISOString()
+   },{onConflict:"settlement_id"});
+   if(settlementError)return json({error:settlementError.message},500);
+   if(from&&till&&status!=="initiated"){
+    const start=new Date(from+"T00:00:00.000Z").toISOString(),end=new Date(till+"T23:59:59.999Z").toISOString();
+    const {error:paymentUpdateError}=await supabase.from("payments").update({split_status:status==="success"?"settled":status})
+     .eq("status","paid").eq("split_status","requested").filter("metadata->>cashfree_vendor_id","eq",vendorId).gte("paid_at",start).lte("paid_at",end);
+    if(paymentUpdateError)return json({error:paymentUpdateError.message},500);
+   }
+   return json({received:true,settlement_status:status,settlement_id:settlementId,vendor_id:vendorId});
+  }
+  const payment=event.data?.payment,order=event.data?.order;
   if(payment?.payment_status!=="SUCCESS") return json({received:true,ignored:true});
   const orderId=String(order?.order_id||""), paymentId=String(payment?.cf_payment_id||"");
   const amount=Number(payment?.payment_amount), currency=String(payment?.payment_currency||order?.order_currency||"");
   if(!orderId||!paymentId||!Number.isFinite(amount)||!currency) return json({error:"Missing payment details"},400);
-  const supabase=createClient(url,service,{auth:{persistSession:false}});
   const {data,error}=await supabase.rpc("confirm_cashfree_payment",{p_order_id:orderId,p_payment_id:paymentId,p_amount:amount,p_currency:currency});
   if(error) return json({error:error.message},500);
   const {data:row,error:readError}=await supabase.from("payments").select("id,status,metadata,split_status").eq("provider_order_id",orderId).maybeSingle();
