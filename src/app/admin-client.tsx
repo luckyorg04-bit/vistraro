@@ -61,7 +61,8 @@ export default function AdminClient() {
     if(response.status===401){window.location.assign("/admin/login?session=expired");return;}
     if(response.status===403){window.location.assign("/unauthorized");return;}
     if(!response.ok) throw new Error(body.error??"Settings load failed");
-    const amount=Number(body.bookingFeeRupees);\n    if(!Number.isFinite(amount)) throw new Error("Platform booking fee is unavailable.");
+    const amount=Number(body.bookingFeeRupees);
+    if(!Number.isFinite(amount)) throw new Error("Platform booking fee is unavailable.");
     setFeeValue(amount.toFixed(2).replace(/\.00$/,""));
     setSavedFee(amount);
   },[]);
