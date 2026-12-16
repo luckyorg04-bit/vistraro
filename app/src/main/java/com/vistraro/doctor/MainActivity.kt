@@ -15,6 +15,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.view.WindowCompat
@@ -275,8 +276,8 @@ private class Api(private val ctx:Context){
     if(!logged) Auth(email, password, authMode, busy, error, onEmail = { email = it }, onPassword = { password = it }, onMode = { authMode = it }, onLogin = { task { api.signInEmail(email, password); fields["email"] = email.trim(); logged = true; note = "Signed in successfully." } }, onSignup = { task { val hasSession = api.signUpEmail(email, password); fields["email"] = email.trim(); if (hasSession) { logged = true; note = "Doctor account created. Complete your professional registration." } else { authMode = "login"; error = "Account created. Verify your email, then sign in with your password." } } }, onReset = { task { api.sendPasswordReset(email); note = "Password reset link sent. Check your email inbox." } })
    else if(profile==null&&!busy)Registration(fields,docs,docType,busy,error,{docType=it},{docs=it}){task{api.register(fields.toMap(),docs);profile=api.profile();note="Application submitted for Super Admin review."}}
    else if(profile==null)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=MINT)}
-   else if(profile!!.status !in listOf("active","verified"))Pending(profile!!,busy,error,{refresh()},{api.logout();logged=false;profile=null},{values,photo->task{api.updateProfile(profile!!.id,values,photo);profile=api.profile();note="Professional profile saved."}})
-   else Dashboard(profile!!,clinics,appointments,clinicId,current,last,accepting,platformFee,busy,error,note,{clinicId=it},{task{current=api.next(clinicId);note="Now serving token #"+current}},{task{api.toggle(clinicId,!accepting);accepting=!accepting}},{refresh()},{id,s->task{api.appointmentStatus(id,s);appointments=api.appointments(profile!!.id)}},{name,address,city,phone,fee,opening,closing,slot,enabled->task{api.updateClinic(clinicId,name,address,city,phone,((fee.toDoubleOrNull()?:0.0)*100).toInt(),opening,closing,slot.toIntOrNull()?:15,enabled);clinics=api.clinics(profile!!.id);note="Clinic settings saved."}},{api.logout();logged=false;profile=null})
+   else if(profile!!.status !in listOf("active","verified"))Pending(profile!!,busy,error,{refresh()},{api.logout();logged=false;profile=null})
+   else Dashboard(profile!!,clinics,appointments,clinicId,current,last,accepting,platformFee,busy,error,note,{clinicId=it},{task{current=api.next(clinicId);note="Now serving token #"+current}},{task{api.toggle(clinicId,!accepting);accepting=!accepting}},{refresh()},{id,s->task{api.appointmentStatus(id,s);appointments=api.appointments(profile!!.id)}},{name,address,city,phone,fee,opening,closing,slot,enabled->task{api.updateClinic(clinicId,name,address,city,phone,((fee.toDoubleOrNull()?:0.0)*100).toInt(),opening,closing,slot.toIntOrNull()?:15,enabled);clinics=api.clinics(profile!!.id);note="Clinic settings saved."}},{api.logout();logged=false;profile=null},{values,photo->task{api.updateProfile(profile!!.id,values,photo);profile=api.profile();note="Professional profile saved."}})
   }
  }
 }
