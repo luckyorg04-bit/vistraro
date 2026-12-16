@@ -9,7 +9,8 @@ Deno.serve(async(req:Request)=>{
  const url=Deno.env.get("SUPABASE_URL"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
  const appId=Deno.env.get("CASHFREE_APP_ID"),secret=Deno.env.get("CASHFREE_SECRET_KEY");
  const base=(Deno.env.get("PUBLIC_APP_URL")||"https://pleasant-forestgreen-toad-77.hostingersite.com").replace(/\/$/,"");
- const env=Deno.env.get("CASHFREE_ENV")==="PRODUCTION"?"https://api.cashfree.com/pg":"https://sandbox.cashfree.com/pg";
+ const paymentMode=Deno.env.get("CASHFREE_ENV")==="PRODUCTION"?"production":"sandbox";
+  const env=paymentMode==="production"?"https://api.cashfree.com/pg":"https://sandbox.cashfree.com/pg";
  if(!url||!service||!appId||!secret)return json({error:"Payment service is not configured. Contact the clinic."},503);
  try{
   const body=await req.json(),slug=String(body.slug||""),name=String(body.patient_name||"").trim();
@@ -52,6 +53,6 @@ Deno.serve(async(req:Request)=>{
   const splitPlatformAmount=collectionMode==="split"?Math.max(0,Number(b.amount_paise)-splitVendorAmount):Number(b.amount_paise);
   const {error:updateError}=await supabase.from("payments").update({provider_order_id:orderId,provider_order_status:"ACTIVE",split_status:collectionMode==="split"&&splitVendorAmount>0?"pending":"not_required",split_vendor_amount_paise:splitVendorAmount,split_platform_amount_paise:splitPlatformAmount,metadata:{...previousMetadata,cashfree_order:data,payment_collection_mode:collectionMode,cashfree_vendor_id:collectionMode==="split"?doctorPayout.cashfree_vendor_id:null,split_vendor_amount_paise:splitVendorAmount,split_platform_amount_paise:splitPlatformAmount}}).eq("id",b.payment_id);
   if(updateError)return json({error:"Could not save payment order"},500);
-  return json({order_id:orderId,payment_session_id:data.payment_session_id,amount:Number(b.amount_paise)/100,currency:"INR",booking_code:b.booking_code});
+  return json({order_id:orderId,payment_session_id:data.payment_session_id,payment_mode:paymentMode,amount:Number(b.amount_paise)/100,currency:"INR",booking_code:b.booking_code});
  }catch(e){return json({error:e instanceof Error?e.message:"Unexpected payment error"},500)}
 });
