@@ -44,3 +44,15 @@ Public QR patient booking and Cashfree payment functions are included. The activ
 
 ## Deployment
 Node.js 20; build command `npm run build`; output `.next`. Set the two Supabase environment variables in the hosting dashboard. Production build and deployment verification must be completed before launch.
+
+
+## Cashfree Easy Split (doctor settlements)
+- Apply `supabase/migrations/20261216020000_cashfree_easy_split.sql` after the existing booking-mode migrations.
+- Deploy Edge Functions: `cashfree-create-order`, `cashfree-webhook`, `booking-status`, `cashfree-vendor-onboard`, and `cashfree-vendor-status`.
+- Keep Cashfree API credentials and webhook secret in Supabase Edge Function secrets; never add them to the web app or Android app.
+- Enable Easy Split on the Cashfree merchant account before doctor onboarding. Production and sandbox credentials must match `CASHFREE_ENV`.
+- Configure the existing Cashfree webhook URL to receive payment events and Easy Split vendor settlement events: `VENDOR_SETTLEMENT_INITIATED`, `VENDOR_SETTLEMENT_SUCCESS`, `VENDOR_SETTLEMENT_FAILED`, and `VENDOR_SETTLEMENT_REVERSED`.
+- Doctors complete one-time UPI + PAN onboarding in the Doctor app or web portal. The full UPI destination is sent to Cashfree; Vistraro stores only a masked UPI hint and Cashfree vendor ID/status.
+- A patient pays once through the existing Cashfree checkout. In Easy Split mode, the consultation amount is requested for the doctor vendor after Cashfree's required post-payment delay; the platform booking fee remains with Vistraro.
+- The admin Payments page shows split request state; Vendor settlements shows Cashfree settlement batches and UTRs. A split request is not considered settled until a Cashfree settlement webhook confirms it.
+- Keep each clinic in Platform collection mode until its doctor vendor status is ACTIVE. Only then enable Easy Split for that clinic.
