@@ -60,7 +60,7 @@ private class AdminApi(ctx:Context){
  private var access:String?=prefs.getString("access",null)
  fun isLogged()=access!=null
  fun logout(){access=null;prefs.edit().clear().apply()}
- private suspend fun request(path:String,method:String="GET",body:String?=null,prefer:String?=null):Pair<Int,String> = withContext(Dispatchers.IO){
+ private suspend fun performRequest(path:String,method:String,body:String?,prefer:String?):Pair<Int,String> = withContext(Dispatchers.IO){
   val b=Request.Builder().url(base+"/"+path).header("apikey",key).header("Accept","application/json")
   access?.let{b.header("Authorization","Bearer "+it)}
   if(prefer!=null)b.header("Prefer",prefer)
@@ -68,13 +68,29 @@ private class AdminApi(ctx:Context){
   when(method){"POST"->b.post(payload?: "{}".toRequestBody("application/json".toMediaType()));"PATCH"->b.patch(payload?: "{}".toRequestBody("application/json".toMediaType()));else->b.get()}
   http.newCall(b.build()).execute().use{it.code to (it.body?.string()?: "")}
  }
+ private suspend fun refreshSession():Boolean{
+  val refresh=prefs.getString("refresh",null)?:return false
+  val payload=JsonObject().apply{addProperty("refresh_token",refresh)}
+  val(c,raw)=withContext(Dispatchers.IO){
+   val b=Request.Builder().url(base+"/auth/v1/token?grant_type=refresh_token").header("apikey",key).header("Content-Type","application/json").post(payload.toString().toRequestBody("application/json".toMediaType()))
+   http.newCall(b.build()).execute().use{it.code to (it.body?.string()?: "")}
+  }
+  if(c !in 200..299)return false
+  return try{val o=JsonParser.parseString(raw).asJsonObject;access=o.get("access_token").asString;prefs.edit().putString("access",access).putString("refresh",o.get("refresh_token")?.asString?:refresh).apply();true}catch(_:Throwable){false}
+ }
+ private suspend fun request(path:String,method:String="GET",body:String?=null,prefer:String?=null):Pair<Int,String>{
+  val first=performRequest(path,method,body,prefer)
+  if(first.first==401&&!path.startsWith("auth/v1/")&&refreshSession())return performRequest(path,method,body,prefer)
+  return first
+ }
  private fun message(raw:String,fallback:String)=try{val o=JsonParser.parseString(raw).asJsonObject;o.get("message")?.asString?:o.get("msg")?.asString?:o.get("error_description")?.asString?:fallback}catch(_:Throwable){fallback}
  suspend fun login(email:String,password:String){
   val body=JsonObject().apply{addProperty("email",email.trim());addProperty("password",password)}
   val(c,raw)=request("auth/v1/token?grant_type=password","POST",body.toString())
   if(c !in 200..299)throw Exception(message(raw,"Admin sign-in failed"))
-  val token=JsonParser.parseString(raw).asJsonObject.get("access_token")?.asString?:throw Exception("No session returned")
-  access=token;prefs.edit().putString("access",token).apply()
+  val session=JsonParser.parseString(raw).asJsonObject
+  val token=session.get("access_token")?.asString?:throw Exception("No session returned")
+  access=token;prefs.edit().putString("access",token).putString("refresh",session.get("refresh_token")?.asString).apply()
   val(rc,rr)=request("rest/v1/rpc/is_vistraro_super_admin","POST","{}")
   if(rc !in 200..299||rr.trim()!="true"){logout();throw Exception("This account is not authorized as Vistraro Super Admin.")}
  }
