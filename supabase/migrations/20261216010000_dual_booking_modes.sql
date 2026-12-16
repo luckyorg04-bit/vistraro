@@ -162,3 +162,32 @@ begin
  return query select ap_id,code,pay_id,total,d.id,c.id;
 end $function$
 ;
+
+-- Guard invalid schedule intervals while generating candidate slots.
+CREATE OR REPLACE FUNCTION public.get_public_slots(p_slug text, p_date date)
+ RETURNS TABLE(slot_at timestamp with time zone)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare c public.clinics%rowtype; n integer;
+begin
+ select * into c from public.clinics where qr_slug=p_slug and is_active and booking_enabled;
+ if not found or c.booking_mode<>'fixed' then return; end if;
+ if p_date<(now() at time zone coalesce(c.timezone,'Asia/Kolkata'))::date or p_date>(now() at time zone coalesce(c.timezone,'Asia/Kolkata'))::date+90 then return; end if;
+ if exists(select 1 from public.doctor_holidays h where h.clinic_id=c.id and h.holiday_date=p_date) then return; end if;
+ select count(*) into n from public.doctor_schedules s where s.clinic_id=c.id;
+ if n>0 then
+  return query select (g.t at time zone coalesce(c.timezone,'Asia/Kolkata')) from public.doctor_schedules s
+  cross join lateral generate_series(p_date+s.start_time,p_date+s.end_time-make_interval(mins=>greatest(s.slot_minutes,1)),make_interval(mins=>greatest(s.slot_minutes,1))) g(t)
+  where s.clinic_id=c.id and s.is_available and s.weekday=extract(dow from p_date)::smallint and s.slot_minutes>0
+   and (g.t at time zone coalesce(c.timezone,'Asia/Kolkata'))>now()
+   and not exists(select 1 from public.appointments a where a.clinic_id=c.id and a.starts_at=(g.t at time zone coalesce(c.timezone,'Asia/Kolkata')) and a.status in ('pending','confirmed')) order by g.t;
+ else
+  if c.opening_time is null or c.closing_time is null or c.slot_minutes<=0 then return; end if;
+  return query select (g.t at time zone coalesce(c.timezone,'Asia/Kolkata')) from generate_series(p_date+c.opening_time,p_date+c.closing_time-make_interval(mins=>c.slot_minutes),make_interval(mins=>c.slot_minutes)) g(t)
+  where (g.t at time zone coalesce(c.timezone,'Asia/Kolkata'))>now()
+   and not exists(select 1 from public.appointments a where a.clinic_id=c.id and a.starts_at=(g.t at time zone coalesce(c.timezone,'Asia/Kolkata')) and a.status in ('pending','confirmed')) order by g.t;
+ end if;
+end $function$
+;
