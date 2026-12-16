@@ -21,7 +21,7 @@ Deno.serve(async(req:Request)=>{
   if(!/^[A-Za-z0-9._-]{1,50}@[A-Za-z0-9.-]{2,50}$/.test(vpa))return json({error:"Enter a valid UPI ID."},400);
   if(![1,2,5,8,9,14,17].includes(schedule))return json({error:"Unsupported settlement schedule."},400);
   const admin=createClient(url,service,{auth:{persistSession:false}});
-  const {data:doctor,error:doctorError}=await admin.from("doctors").select("id,full_name,email,phone,status,cashfree_vendor_id,cashfree_vendor_status").eq("auth_user_id",user.id).maybeSingle();
+  const {data:doctor,error:doctorError}=await admin.from("doctors").select("id,full_name,email,phone,status,cashfree_vendor_id,cashfree_vendor_status,cashfree_vendor_upi_masked").eq("auth_user_id",user.id).maybeSingle();
   if(doctorError||!doctor)return json({error:"Doctor profile not found."},404);
   if(!["active","verified"].includes(doctor.status))return json({error:"Doctor profile must be verified before payout onboarding."},403);
   if(doctor.cashfree_vendor_id&&doctor.cashfree_vendor_status==="active")return json({ok:true,vendor_id:doctor.cashfree_vendor_id,status:"active",message:"Payout account is already active."});
