@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { CalendarDays, ClipboardList, Home, LogOut, Save, UserRound, Camera, RefreshCw, ShieldCheck } from "lucide-react";
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "@/lib/supabase-config";
@@ -33,7 +33,7 @@ export default function DoctorPortal(){
   finally{setLoading(false);}
  }
  useEffect(()=>{void load();const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,s)=>{setSession(s);if(!s){setDoctor(null);setClinic(null)}});return()=>subscription.unsubscribe();},[]);
- async function signIn(e:React.FormEvent){e.preventDefault();setBusy(true);setError("");try{const {error}=await supabase.auth.signInWithPassword({email:loginEmail,password});if(error)throw error;await load()}catch(x:any){setError(x.message??"Sign in failed")}finally{setBusy(false)}}
+ async function signIn(e:FormEvent){e.preventDefault();setBusy(true);setError("");try{const {error}=await supabase.auth.signInWithPassword({email:loginEmail,password});if(error)throw error;await load()}catch(x:any){setError(x.message??"Sign in failed")}finally{setBusy(false)}}
  async function saveProfile(){
   if(!doctor)return;setBusy(true);setError("");setNotice("");
   try{
@@ -60,7 +60,7 @@ export default function DoctorPortal(){
  async function signOut(){await supabase.auth.signOut();setSession(null);setDoctor(null);setClinic(null);setTab("Overview")}
  const pending=doctor?.status==="pending";
  const approved=["active","verified"].includes(doctor?.status??"");
- const qr=clinic?.qr_slug?window.location.origin+"/book/"+clinic.qr_slug:"";
+ const qr=clinic?.qr_slug?"/book/"+clinic.qr_slug:"";
  if(loading)return <main className="doctor-loading"> <div className="v-mark">V</div><b>Vistraro</b><span>Loading your secure workspace…</span></main>;
  if(!session)return <main className="doctor-login"><form onSubmit={signIn} className="doctor-login-card"><div className="v-brand"><div className="v-mark">V</div><div><b>Vistraro</b><small>DOCTOR WORKSPACE</small></div></div><div className="doctor-kicker">HEALTHCARE PROFESSIONAL PORTAL</div><h1>Welcome back, Doctor</h1><p>Sign in to manage your appointments, clinic details and professional profile.</p><label>Email address<input type="email" required autoComplete="username" value={loginEmail} onChange={e=>setLoginEmail(e.target.value)}/></label><label>Password<input type="password" required autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)}/></label>{error&&<div className="doctor-error">{error}</div>}<button className="doctor-primary" disabled={busy}>{busy?"Signing in…":"Sign in securely"}</button><small className="doctor-muted">Use the email and password from your Vistraro Doctor account.</small></form></main>;
  if(!doctor)return <main className="doctor-login"><section className="doctor-login-card"><div className="v-brand"><div className="v-mark">V</div><b>Vistraro</b></div><h1>Doctor profile not found</h1><p>This login does not have a doctor profile yet. Complete doctor registration in the Vistraro Doctor app, then sign in here.</p><button className="doctor-primary" onClick={signOut}>Back to sign in</button></section></main>;
