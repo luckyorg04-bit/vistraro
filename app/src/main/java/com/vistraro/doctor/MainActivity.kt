@@ -1,5 +1,7 @@
 package com.vistraro.doctor
 
+// Cashfree Easy Split vendor payout onboarding and clinic collection mode are handled server-side.
+
 // Platform booking fee is fetched from the shared Super Admin setting.
 // CI rebuild checkpoint: doctor email/password authentication.
 import android.content.Context
