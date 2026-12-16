@@ -64,6 +64,9 @@ class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:
 private data class Profile(val id:String,val name:String,val status:String,val specialty:String,val email:String="",val phone:String="",val registrationNumber:String="",val qualification:String="",val experience:Int=0,val city:String="",val state:String="",val profileImageUrl:String="",val bio:String="",val dob:String="",val gender:String="")
 private data class Clinic(val id:String,val name:String,val qr:String,val address:String="",val city:String="",val phone:String="",val feePaise:Int=0,val opening:String="09:00:00",val closing:String="18:00:00",val slot:Int=15,val bookingEnabled:Boolean=true)
 private data class Doc(val type:String,val uri:Uri,val name:String,val mime:String)
+private fun JsonObject.stringValue(key:String, default:String=""):String { val e=get(key) ?: return default; return if(e.isJsonNull || !e.isJsonPrimitive) default else e.asString }
+private fun JsonObject.intValue(key:String, default:Int=0):Int { val e=get(key) ?: return default; return try { if(e.isJsonNull || !e.isJsonPrimitive) default else e.asInt } catch(_:Throwable) { default } }
+private fun JsonObject.boolValue(key:String, default:Boolean=false):Boolean { val e=get(key) ?: return default; return try { if(e.isJsonNull || !e.isJsonPrimitive) default else e.asBoolean } catch(_:Throwable) { default } }
 private fun qrBitmap(value:String,size:Int=560):Bitmap { val hints=mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,EncodeHintType.MARGIN to 1);val matrix=QRCodeWriter().encode(value,BarcodeFormat.QR_CODE,size,size,hints);val bmp=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);for(y in 0 until size)for(x in 0 until size)bmp.setPixel(x,y,if(matrix[x,y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE);return bmp }
 
 private class Api(private val ctx:Context){
@@ -110,7 +113,7 @@ private class Api(private val ctx:Context){
   val user=o.getAsJsonObject("user")?:throw Exception("Authentication response did not include a user.")
   val userId=user.get("id")?.asString?:throw Exception("User ID missing from authentication response.")
   access=token;uid=userId
-  prefs.edit().clear().putString("access",token).putString("uid",userId).putString("refresh",o.get("refresh_token")?.asString).apply()
+  prefs.edit().clear().putString("access",token).putString("uid",userId).putString("refresh",o.get("refresh_token")?.takeUnless{it.isJsonNull}?.asString).apply()
  }
  suspend fun debugPhoneSignIn(phone:String){
   if(!BuildConfig.DEBUG)throw Exception("Testing phone sign-in is disabled in production builds.")
@@ -169,7 +172,7 @@ private class Api(private val ctx:Context){
   val(c,raw)=req("rest/v1/doctors?select=id,full_name,status,specialty,email,phone,registration_number,qualification,experience_years,city,state,profile_image_url,bio,date_of_birth,gender&auth_user_id=eq."+uid+"&limit=1")
   if(c !in 200..299)throw Exception(msg(raw,"Profile load failed"))
   val a=JsonParser.parseString(raw).asJsonArray;if(a.size()==0)return null
-  val o=a[0].asJsonObject;return Profile(o.get("id").asString,o.get("full_name").asString,o.get("status").asString,o.get("specialty")?.asString?:"",o.get("email")?.asString?:"",o.get("phone")?.asString?:"",o.get("registration_number")?.asString?:"",o.get("qualification")?.asString?:"",o.get("experience_years")?.asInt?:0,o.get("city")?.asString?:"",o.get("state")?.asString?:"",o.get("profile_image_url")?.asString?:"",o.get("bio")?.asString?:"",o.get("date_of_birth")?.asString?:"",o.get("gender")?.asString?:"")
+  val o=a[0].asJsonObject;val doctorId=o.stringValue("id");if(doctorId.isBlank())throw Exception("Doctor profile response is missing its ID.");return Profile(doctorId,o.stringValue("full_name"),o.stringValue("status","pending"),o.stringValue("specialty"),o.stringValue("email"),o.stringValue("phone"),o.stringValue("registration_number"),o.stringValue("qualification"),o.intValue("experience_years"),o.stringValue("city"),o.stringValue("state"),o.stringValue("profile_image_url"),o.stringValue("bio"),o.stringValue("date_of_birth"),o.stringValue("gender"))
  }
  suspend fun register(v:Map<String,String>,docs:List<Doc>){
   val userId=uid?:throw Exception("Session expired. Please sign in again.")
@@ -252,7 +255,7 @@ private class Api(private val ctx:Context){
  suspend fun clinics(id:String):List<Clinic>{
   val(c,raw)=req("rest/v1/clinics?select=id,name,qr_slug,address,city,phone,consultation_fee_paise,opening_time,closing_time,slot_minutes,booking_enabled&doctor_id=eq."+id+"&order=created_at.asc")
   if(c !in 200..299)throw Exception(msg(raw,"Clinic fetch failed"))
-  return JsonParser.parseString(raw).asJsonArray.map{val o=it.asJsonObject;Clinic(o.get("id").asString,o.get("name").asString,o.get("qr_slug")?.asString?:"",o.get("address")?.asString?:"",o.get("city")?.asString?:"",o.get("phone")?.asString?:"",o.get("consultation_fee_paise")?.asInt?:0,o.get("opening_time")?.asString?:"09:00:00",o.get("closing_time")?.asString?:"18:00:00",o.get("slot_minutes")?.asInt?:15,o.get("booking_enabled")?.asBoolean?:true)}
+  return JsonParser.parseString(raw).asJsonArray.map{val o=it.asJsonObject;Clinic(o.stringValue("id"),o.stringValue("name"),o.stringValue("qr_slug"),o.stringValue("address"),o.stringValue("city"),o.stringValue("phone"),o.intValue("consultation_fee_paise"),o.stringValue("opening_time","09:00:00"),o.stringValue("closing_time","18:00:00"),o.intValue("slot_minutes",15),o.boolValue("booking_enabled",true))}
  }
  suspend fun updateClinic(id:String,name:String,address:String,city:String,phone:String,feePaise:Int,opening:String,closing:String,slot:Int,enabled:Boolean){
   val body=JsonObject().apply{addProperty("name",name);addProperty("address",address);addProperty("city",city);addProperty("phone",phone);addProperty("consultation_fee_paise",feePaise);addProperty("opening_time",opening);addProperty("closing_time",closing);addProperty("slot_minutes",slot);addProperty("booking_enabled",enabled)}
