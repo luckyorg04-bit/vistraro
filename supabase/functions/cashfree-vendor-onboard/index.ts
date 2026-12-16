@@ -30,7 +30,16 @@ Deno.serve(async(req:Request)=>{
   const cleanName=String(doctor.full_name||"Doctor").replace(/[^A-Za-z0-9 .\/-&]/g," ").replace(/\s+/g," ").trim().slice(0,100)||"Doctor";
   const vendorId=doctor.cashfree_vendor_id||("VIS_DOC_"+doctor.id.replaceAll("-","").slice(0,24).toUpperCase());
   const base=Deno.env.get("CASHFREE_ENV")==="PRODUCTION"?"https://api.cashfree.com/pg":"https://sandbox.cashfree.com/pg";
-  const response=await fetch(base+"/easy-split/vendors",{method:"POST",headers:{"Content-Type":"application/json","x-client-id":appId,"x-client-secret":secret,"x-api-version":"2026-01-01","x-idempotency-key":crypto.randomUUID()},body:JSON.stringify({vendor_id:vendorId,status:"ACTIVE",name:cleanName,email,phone:Number(phone),verify_account:true,dashboard_access:false,schedule_option:schedule,upi:{vpa,account_holder:cleanName},kyc_details:{account_type:"INDIVIDUAL",pan}})});
+  if(doctor.cashfree_vendor_id&&doctor.cashfree_vendor_status==="pending"){
+   const existing=await fetch(base+"/easy-split/vendors/"+encodeURIComponent(vendorId),{headers:{"x-client-id":appId,"x-client-secret":secret,"x-api-version":"2026-01-01"}});
+   if(existing.ok){
+    const existingBody=await existing.json(),rawStatus=String(existingBody.status||"").toUpperCase();
+    const mapped=rawStatus==="ACTIVE"?"active":rawStatus==="BLOCKED"||rawStatus==="DELETED"?"blocked":"pending";
+    await admin.from("doctors").update({cashfree_vendor_status:mapped,cashfree_vendor_updated_at:new Date().toISOString()}).eq("id",doctor.id);
+    return json({ok:true,vendor_id:vendorId,status:mapped,upi_masked:doctor.cashfree_vendor_upi_masked||null,message:mapped==="active"?"Payout account verified and ready.":"Cashfree is still verifying this payout account."});
+   }
+  }
+  const response=await fetch(base+"/easy-split/vendors",{method:"POST",headers:{"Content-Type":"application/json","x-client-id":appId,"x-client-secret":secret,"x-api-version":"2026-01-01","x-idempotency-key":crypto.randomUUID()},body:JSON.stringify({vendor_id:vendorId,status:"ACTIVE",name:cleanName,email,phone:Number(phone),verify_account:true,dashboard_access:false,schedule_option:schedule,upi:{vpa,account_holder:cleanName},kyc_details:{account_type:"INDIVIDUAL",business_type:"Professional Services",pan}})});
   const result=await response.json();
   if(!response.ok){await admin.from("doctors").update({cashfree_vendor_status:"failed",cashfree_vendor_updated_at:new Date().toISOString()}).eq("id",doctor.id);return json({error:result.message||result.error||"Cashfree could not onboard this payout account.",details:result},502);}
   const vendorStatus=String(result.status||"pending").toLowerCase()==="active"?"active":"pending";
