@@ -436,7 +436,8 @@ private class Api(private val ctx:Context){
  var openingTime by remember(clinic?.id){mutableStateOf(clinic?.opening?.take(5)?:"09:00")}
  var closingTime by remember(clinic?.id){mutableStateOf(clinic?.closing?.take(5)?:"18:00")}
  var slotMinutes by remember(clinic?.id){mutableStateOf((clinic?.slot?:15).toString())}
- var bookingEnabled by remember(clinic?.id){mutableStateOf(clinic?.bookingEnabled?:true)}\n var bookingMode by remember(clinic?.id){mutableStateOf(clinic?.bookingMode?:"queue")}
+ var bookingEnabled by remember(clinic?.id){mutableStateOf(clinic?.bookingEnabled?:true)}
+ var bookingMode by remember(clinic?.id){mutableStateOf(clinic?.bookingMode?:"queue")}
  var editName by remember(p.id){mutableStateOf(p.name)}
  var editEmail by remember(p.id){mutableStateOf(p.email)}
  var editPhone by remember(p.id){mutableStateOf(p.phone)}
