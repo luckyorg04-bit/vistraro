@@ -60,7 +60,7 @@ import java.util.concurrent.TimeUnit
 private const val BOOKING_BASE_URL = "https://pleasant-forestgreen-toad-77.hostingersite.com"
 private val BG=Color(0xFFF5F8FC); private val PANEL=Color(0xFFFFFFFF); private val MINT=Color(0xFF087F8C); private val BLUE=Color(0xFF2463A6); private val WHITE=Color(0xFF172B3A); private val MUTED=Color(0xFF637587)
 class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);WindowCompat.setDecorFitsSystemWindows(window,true);setContent{DoctorApp(this)}}}
-private data class Profile(val id:String,val name:String,val status:String,val specialty:String,val email:String="",val phone:String="",val registrationNumber:String="",val qualification:String="",val experience:Int=0,val city:String="",val state:String="",val profileImageUrl:String="")
+private data class Profile(val id:String,val name:String,val status:String,val specialty:String,val email:String="",val phone:String="",val registrationNumber:String="",val qualification:String="",val experience:Int=0,val city:String="",val state:String="",val profileImageUrl:String="",val bio:String="",val dob:String="",val gender:String="")
 private data class Clinic(val id:String,val name:String,val qr:String,val address:String="",val city:String="",val phone:String="",val feePaise:Int=0,val opening:String="09:00:00",val closing:String="18:00:00",val slot:Int=15,val bookingEnabled:Boolean=true)
 private data class Doc(val type:String,val uri:Uri,val name:String,val mime:String)
 private fun qrBitmap(value:String,size:Int=560):Bitmap { val hints=mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,EncodeHintType.MARGIN to 1);val matrix=QRCodeWriter().encode(value,BarcodeFormat.QR_CODE,size,size,hints);val bmp=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);for(y in 0 until size)for(x in 0 until size)bmp.setPixel(x,y,if(matrix[x,y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE);return bmp }
@@ -147,7 +147,7 @@ private class Api(private val ctx:Context){
   val(c,raw)=req("rest/v1/doctors?select=id,full_name,status,specialty,email,phone,registration_number,qualification,experience_years,city,state,profile_image_url,bio,date_of_birth,gender&auth_user_id=eq."+uid+"&limit=1")
   if(c !in 200..299)throw Exception(msg(raw,"Profile load failed"))
   val a=JsonParser.parseString(raw).asJsonArray;if(a.size()==0)return null
-  val o=a[0].asJsonObject;return Profile(o.get("id").asString,o.get("full_name").asString,o.get("status").asString,o.get("specialty")?.asString?:"",o.get("email")?.asString?:"",o.get("phone")?.asString?:"",o.get("registration_number")?.asString?:"",o.get("qualification")?.asString?:"",o.get("experience_years")?.asInt?:0,o.get("city")?.asString?:"",o.get("state")?.asString?:"",o.get("profile_image_url")?.asString?:"")
+  val o=a[0].asJsonObject;return Profile(o.get("id").asString,o.get("full_name").asString,o.get("status").asString,o.get("specialty")?.asString?:"",o.get("email")?.asString?:"",o.get("phone")?.asString?:"",o.get("registration_number")?.asString?:"",o.get("qualification")?.asString?:"",o.get("experience_years")?.asInt?:0,o.get("city")?.asString?:"",o.get("state")?.asString?:"",o.get("profile_image_url")?.asString?:"",o.get("bio")?.asString?:"",o.get("date_of_birth")?.asString?:"",o.get("gender")?.asString?:"")
  }
  suspend fun register(v:Map<String,String>,docs:List<Doc>){
   val userId=uid?:throw Exception("Session expired. Please sign in again.")
@@ -200,6 +200,33 @@ private class Api(private val ctx:Context){
    if(dc !in 200..299)throw Exception("Document record failed: "+msg(dr,"Database error"))
   }
  }
+ suspend fun updateProfile(id:String,v:Map<String,String>,photo:Uri?){
+  val body=JsonObject().apply{
+   addProperty("full_name",v["name"]);addProperty("email",v["email"]);addProperty("phone",v["phone"])
+   addProperty("specialty",v["specialty"]);addProperty("registration_number",v["reg"]);addProperty("qualification",v["qualification"])
+   addProperty("experience_years",v["experience"]?.toIntOrNull()?:0);addProperty("bio",v["bio"])
+   addProperty("date_of_birth",v["dob"]?.takeIf{it.isNotBlank()});addProperty("gender",v["gender"])
+   addProperty("city",v["city"]);addProperty("state",v["state"])
+  }
+  val(c,raw)=req("rest/v1/doctors?id=eq."+id,"PATCH",body.toString())
+  if(c !in 200..299)throw Exception(msg(raw,"Doctor profile could not be updated"))
+  if(photo!=null){
+   val mime=ctx.contentResolver.getType(photo)?:"image/jpeg"
+   if(mime !in listOf("image/jpeg","image/png","image/webp"))throw Exception("Choose a JPG, PNG or WebP profile photo.")
+   val ext=when(mime){"image/png"->"png";"image/webp"->"webp";else->"jpg"}
+   val bytes=withContext(Dispatchers.IO){ctx.contentResolver.openInputStream(photo)?.use{it.readBytes()}?:throw Exception("Could not read selected photo")}
+   if(bytes.size>5*1024*1024)throw Exception("Profile photo must be 5 MB or smaller.")
+   val path=id+"/profile."+ext
+   val(up,ur)=withContext(Dispatchers.IO){
+    val b=Request.Builder().url(base+"/storage/v1/object/doctor-profile-images/"+path).header("apikey",key).header("Authorization","Bearer "+access).header("Content-Type",mime).header("x-upsert","true").post(bytes.toRequestBody(mime.toMediaType()))
+    http.newCall(b.build()).execute().use{it.code to (it.body?.string()?: "")}
+   }
+   if(up !in 200..299)throw Exception("Profile photo upload failed: "+msg(ur,"Storage error"))
+   val imageUrl=base+"/storage/v1/object/public/doctor-profile-images/"+path+"?v="+System.currentTimeMillis()
+   val(ic,ir)=req("rest/v1/doctors?id=eq."+id,"PATCH",JsonObject().apply{addProperty("profile_image_url",imageUrl)}.toString())
+   if(ic !in 200..299)throw Exception("Photo uploaded but profile image could not be saved: "+msg(ir,"Database error"))
+  }
+ }
  suspend fun clinics(id:String):List<Clinic>{
   val(c,raw)=req("rest/v1/clinics?select=id,name,qr_slug,address,city,phone,consultation_fee_paise,opening_time,closing_time,slot_minutes,booking_enabled&doctor_id=eq."+id+"&order=created_at.asc")
   if(c !in 200..299)throw Exception(msg(raw,"Clinic fetch failed"))
@@ -248,7 +275,7 @@ private class Api(private val ctx:Context){
     if(!logged) Auth(email, password, authMode, busy, error, onEmail = { email = it }, onPassword = { password = it }, onMode = { authMode = it }, onLogin = { task { api.signInEmail(email, password); fields["email"] = email.trim(); logged = true; note = "Signed in successfully." } }, onSignup = { task { val hasSession = api.signUpEmail(email, password); fields["email"] = email.trim(); if (hasSession) { logged = true; note = "Doctor account created. Complete your professional registration." } else { authMode = "login"; error = "Account created. Verify your email, then sign in with your password." } } }, onReset = { task { api.sendPasswordReset(email); note = "Password reset link sent. Check your email inbox." } })
    else if(profile==null&&!busy)Registration(fields,docs,docType,busy,error,{docType=it},{docs=it}){task{api.register(fields.toMap(),docs);profile=api.profile();note="Application submitted for Super Admin review."}}
    else if(profile==null)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=MINT)}
-   else if(profile!!.status !in listOf("active","verified"))Pending(profile!!,busy,error,{refresh()},{api.logout();logged=false;profile=null})
+   else if(profile!!.status !in listOf("active","verified"))Pending(profile!!,busy,error,{refresh()},{api.logout();logged=false;profile=null},{values,photo->task{api.updateProfile(profile!!.id,values,photo);profile=api.profile();note="Professional profile saved."}})
    else Dashboard(profile!!,clinics,appointments,clinicId,current,last,accepting,platformFee,busy,error,note,{clinicId=it},{task{current=api.next(clinicId);note="Now serving token #"+current}},{task{api.toggle(clinicId,!accepting);accepting=!accepting}},{refresh()},{id,s->task{api.appointmentStatus(id,s);appointments=api.appointments(profile!!.id)}},{name,address,city,phone,fee,opening,closing,slot,enabled->task{api.updateClinic(clinicId,name,address,city,phone,((fee.toDoubleOrNull()?:0.0)*100).toInt(),opening,closing,slot.toIntOrNull()?:15,enabled);clinics=api.clinics(profile!!.id);note="Clinic settings saved."}},{api.logout();logged=false;profile=null})
   }
  }
@@ -371,7 +398,7 @@ private class Api(private val ctx:Context){
  }
 }
 @Composable private fun Dashboard(p:Profile,clinics:List<Clinic>,appointments:List<JsonObject>,clinicId:String,current:Int,last:Int,accepting:Boolean,platformFee:Double,busy:Boolean,error:String,note:String,
- onClinic:(String)->Unit,onNext:()->Unit,onToggle:()->Unit,onRefresh:()->Unit,onAppointment:(String,String)->Unit,onSaveClinic:(String,String,String,String,String,String,String,String,Boolean)->Unit,onLogout:()->Unit){
+ onClinic:(String)->Unit,onNext:()->Unit,onToggle:()->Unit,onRefresh:()->Unit,onAppointment:(String,String)->Unit,onSaveClinic:(String,String,String,String,String,String,String,String,Boolean)->Unit,onLogout:()->Unit,onSaveProfile:(Map<String,String>,Uri?)->Unit){
  var page by remember{mutableStateOf("Home")}
  val ctx=LocalContext.current
  val clinic=clinics.firstOrNull{it.id==clinicId}
@@ -384,6 +411,20 @@ private class Api(private val ctx:Context){
  var closingTime by remember(clinic?.id){mutableStateOf(clinic?.closing?.take(5)?:"18:00")}
  var slotMinutes by remember(clinic?.id){mutableStateOf((clinic?.slot?:15).toString())}
  var bookingEnabled by remember(clinic?.id){mutableStateOf(clinic?.bookingEnabled?:true)}
+ var editName by remember(p.id){mutableStateOf(p.name)}
+ var editEmail by remember(p.id){mutableStateOf(p.email)}
+ var editPhone by remember(p.id){mutableStateOf(p.phone)}
+ var editSpecialty by remember(p.id){mutableStateOf(p.specialty)}
+ var editReg by remember(p.id){mutableStateOf(p.registrationNumber)}
+ var editQualification by remember(p.id){mutableStateOf(p.qualification)}
+ var editExperience by remember(p.id){mutableStateOf(p.experience.toString())}
+ var editCity by remember(p.id){mutableStateOf(p.city)}
+ var editState by remember(p.id){mutableStateOf(p.state)}
+ var editBio by remember(p.id){mutableStateOf(p.bio)}
+ var editDob by remember(p.id){mutableStateOf(p.dob)}
+ var editGender by remember(p.id){mutableStateOf(p.gender)}
+ var profilePhoto by remember(p.id){mutableStateOf<Uri?>(null)}
+ val profilePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){profilePhoto=it}
  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()){
   Row(Modifier.fillMaxWidth().background(PANEL).padding(horizontal=14.dp,vertical=10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
    Column{Text("Vistraro Doctor",color=WHITE,fontSize=19.sp,fontWeight=FontWeight.Bold);Text("DOCTOR WORKSPACE",color=MUTED,fontSize=9.sp,letterSpacing=1.sp)}
@@ -438,9 +479,27 @@ private class Api(private val ctx:Context){
       Button(onClick={onSaveClinic(clinicName,clinicAddress,clinicCity,clinicPhone,clinicFee,openingTime,closingTime,slotMinutes,bookingEnabled)},enabled=!busy&&clinic!=null,modifier=Modifier.fillMaxWidth()){Text("SAVE CLINIC SCHEDULE")}
      }
      else->{
-      Text(p.name,color=WHITE,fontSize=22.sp,fontWeight=FontWeight.Bold);Text(p.specialty,color=MUTED)
-      listOf("Email" to p.email,"Phone" to p.phone,"Medical registration" to p.registrationNumber,"Qualification" to p.qualification,"Experience" to (p.experience.toString()+" years"),"City" to p.city,"State" to p.state,"Doctor ID" to p.id,"Account status" to p.status).forEach{(k,v)->Card(Modifier.fillMaxWidth().padding(vertical=3.dp),colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(11.dp)){Text(k,color=MUTED,fontSize=10.sp);Text(v.ifBlank{"—"},color=WHITE,fontSize=13.sp,fontWeight=FontWeight.SemiBold)}}}
-      Spacer(Modifier.height(12.dp));OutlinedButton(onClick=onLogout,modifier=Modifier.fillMaxWidth()){Text("SIGN OUT")}
+      Text("PROFESSIONAL PROFILE",color=BLUE,fontWeight=FontWeight.Bold,fontSize=12.sp)
+      Text("Your details are shown to patients on your clinic QR booking page.",color=MUTED,fontSize=11.sp)
+      Card(Modifier.fillMaxWidth().padding(vertical=8.dp),colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+       Text(if(profilePhoto!=null)"New profile photo selected" else if(p.profileImageUrl.isNotBlank())"Profile photo uploaded" else "No profile photo uploaded",color=MINT,fontSize=11.sp)
+       OutlinedButton(onClick={profilePicker.launch(arrayOf("image/jpeg","image/png","image/webp"))},modifier=Modifier.fillMaxWidth()){Text("CHOOSE PROFILE PHOTO")}
+       OutlinedTextField(editName,{editName=it},label={Text("Full name")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+       OutlinedTextField(editEmail,{editEmail=it},label={Text("Email address")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+       OutlinedTextField(editPhone,{editPhone=it.filter{ch->ch.isDigit()}.take(10)},label={Text("Mobile number")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+       OutlinedTextField(editDob,{editDob=it},label={Text("Date of birth (YYYY-MM-DD)")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+       OutlinedTextField(editGender,{editGender=it},label={Text("Gender")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+       OutlinedTextField(editSpecialty,{editSpecialty=it},label={Text("Specialization")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+       OutlinedTextField(editReg,{editReg=it},label={Text("Medical registration number")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+       OutlinedTextField(editQualification,{editQualification=it},label={Text("Qualification")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+       OutlinedTextField(editExperience,{editExperience=it.filter{ch->ch.isDigit()}},label={Text("Experience (years)")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+       OutlinedTextField(editBio,{editBio=it},label={Text("Professional bio")},modifier=Modifier.fillMaxWidth(),minLines=3)
+       OutlinedTextField(editCity,{editCity=it},label={Text("City")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+       OutlinedTextField(editState,{editState=it},label={Text("State")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+       Button(onClick={onSaveProfile(mapOf("name" to editName,"email" to editEmail,"phone" to editPhone,"dob" to editDob,"gender" to editGender,"specialty" to editSpecialty,"reg" to editReg,"qualification" to editQualification,"experience" to editExperience,"bio" to editBio,"city" to editCity,"state" to editState),profilePhoto)},enabled=!busy&&editName.isNotBlank()&&editPhone.length==10,modifier=Modifier.fillMaxWidth()){Text(if(busy)"SAVING…" else "SAVE PROFESSIONAL PROFILE")}
+       Text("Doctor ID: "+p.id,color=MUTED,fontSize=9.sp)
+       OutlinedButton(onClick=onLogout,modifier=Modifier.fillMaxWidth()){Text("SIGN OUT")}
+      }}
      }
     }
     if(error.isNotBlank())Text(error,color=Color(0xFFB42318),fontSize=11.sp)
