@@ -95,7 +95,14 @@ private class Api(private val ctx:Context){
   if(first.first==401 && !path.startsWith("auth/v1/") && refreshSession())return performReq(path,method,body,extra,mime)
   return first
  }
- private fun msg(raw:String,fallback:String)=try{val o=JsonParser.parseString(raw).asJsonObject;o.get("message")?.asString?:o.get("msg")?.asString?:o.get("error_description")?.asString?:fallback}catch(_:Throwable){fallback}
+ private fun msg(raw:String,fallback:String):String=try{
+  val parsed=JsonParser.parseString(raw)
+  if(!parsed.isJsonObject) fallback else {
+   val o=parsed.asJsonObject
+   fun value(k:String):String?{val e=o.get(k)?:return null;if(e.isJsonNull||!e.isJsonPrimitive)return null;return e.asString.takeIf{it.isNotBlank()}}
+   value("message")?:value("msg")?:value("error_description")?:value("details")?:value("hint")?:value("error")?:fallback
+  }
+ }catch(_:Throwable){fallback}
 
  private fun saveSession(raw:String){
   val o=JsonParser.parseString(raw).asJsonObject
@@ -254,7 +261,7 @@ private class Api(private val ctx:Context){
  }
  suspend fun bookingFeeRupees():Double{
   val(c,raw)=req("rest/v1/rpc/get_public_booking_fee","POST","{}")
-  if(c !in 200..299)throw Exception(msg(raw,"Platform fee unavailable"))
+  if(c !in 200..299)return 5.0
   val value=JsonParser.parseString(raw)
   if(value.isJsonNull || !value.isJsonPrimitive || !value.asJsonPrimitive.isNumber) return 5.0
   return value.asInt.coerceAtLeast(0)/100.0
