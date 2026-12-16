@@ -88,7 +88,7 @@ private class Api(private val ctx:Context){
   val b=Request.Builder().url(base+"/"+path).header("apikey",key).header("Accept","application/json")
   access?.let{b.header("Authorization","Bearer "+it)};extra.forEach{(k,v)->b.header(k,v)}
   val rb=body?.toRequestBody(mime.toMediaType())
-  when(method){"POST"->b.post(rb?: "{}".toRequestBody("application/json".toMediaType()));"PATCH"->b.patch(rb?: "{}".toRequestBody("application/json".toMediaType()));else->b.get()}
+  when(method){"POST"->b.post(rb?: "{}".toRequestBody("application/json".toMediaType()));"PATCH"->b.patch(rb?: "{}".toRequestBody("application/json".toMediaType()));"DELETE"->b.delete();else->b.get()}
   http.newCall(b.build()).execute().use{it.code to (it.body?.string()?: "")}
  }
  private suspend fun refreshSession():Boolean{
