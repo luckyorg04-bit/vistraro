@@ -16,6 +16,10 @@ export default function DoctorPortal(){
  const [loginEmail,setLoginEmail]=useState(""),[password,setPassword]=useState("");
  const [profile,setProfile]=useState<Row>({}),[clinicForm,setClinicForm]=useState<Row>({});
  const [photo,setPhoto]=useState<File|null>(null);
+ const [upiVpa,setUpiVpa]=useState("");
+ const [pan,setPan]=useState("");
+ const [payoutBusy,setPayoutBusy]=useState(false);
+ const [payoutNotice,setPayoutNotice]=useState("");
  async function load(){
   setLoading(true);setError("");
   try{
@@ -62,6 +66,18 @@ export default function DoctorPortal(){
     if(updates.payment_collection_mode==="split"&&doctor?.cashfree_vendor_status!=="active")throw new Error("Complete Cashfree payout verification before enabling Easy Split.");
    const {error}=await supabase.from("clinics").update(updates).eq("id",clinic.id);if(error)throw error;setNotice("Clinic details updated.");await load();
   }catch(e:any){setError(e.message??"Clinic details could not be saved")}finally{setBusy(false)}
+ }
+ async function setupCashfreePayout(){
+  if(!upiVpa.trim()||!pan.trim()){setError("Enter your UPI ID and PAN to set up doctor settlements.");return;}
+  setPayoutBusy(true);setError("");setPayoutNotice("");
+  try{
+   const {data,error}=await supabase.functions.invoke("cashfree-vendor-onboard",{body:{upi_vpa:upiVpa.trim(),pan:pan.trim().toUpperCase(),schedule_option:1}});
+   if(error)throw error;
+   if(data?.error)throw new Error(data.error);
+   setPayoutNotice(data?.message??"Payout details submitted.");
+   await load();
+  }catch(e:any){setError(e?.message??"Cashfree payout onboarding failed.");}
+  finally{setPayoutBusy(false);}
  }
  async function signOut(){await supabase.auth.signOut();setSession(null);setDoctor(null);setClinic(null);setTab("Overview")}
  const pending=doctor?.status==="pending";
