@@ -37,7 +37,7 @@ Deno.serve(async(req:Request)=>{
       const splitResponse=await fetch(base+"/easy-split/orders/"+encodeURIComponent(orderId)+"/split",{method:"POST",headers:{"Content-Type":"application/json","x-client-id":Deno.env.get("CASHFREE_APP_ID")||"","x-client-secret":Deno.env.get("CASHFREE_SECRET_KEY")||"","x-api-version":"2026-01-01","x-idempotency-key":splitRef},body:JSON.stringify({split:[{vendor_id:vendorId,amount:vendorAmount/100}]})});
       const splitBody=await splitResponse.json();
       if(!splitResponse.ok)throw new Error(String(splitBody.message||splitBody.error||"Cashfree split request failed"));
-      await supabase.from("payments").update({split_status:"success",split_error:null,metadata:{...meta,cashfree_split_response:splitBody}}).eq("id",row.id).eq("split_status","processing");
+      await supabase.from("payments").update({split_status:"requested",split_error:null,metadata:{...meta,cashfree_split_response:splitBody}}).eq("id",row.id).eq("split_status","processing");
      }catch(splitError){
       await supabase.from("payments").update({split_status:"failed",split_error:splitError instanceof Error?splitError.message:"Split request failed"}).eq("id",row.id).eq("split_status","processing");
      }
