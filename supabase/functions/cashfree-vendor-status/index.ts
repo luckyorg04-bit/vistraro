@@ -17,7 +17,7 @@ Deno.serve(async(req:Request)=>{
   const {data:{user},error:userError}=await userClient.auth.getUser(token);
   if(userError||!user)return json({error:"Doctor session is invalid."},401);
   const admin=createClient(url,service,{auth:{persistSession:false}});
-  const {data:doctor,error}=await admin.from("doctors").select("id,cashfree_vendor_id,cashfree_vendor_status").eq("auth_user_id",user.id).maybeSingle();
+  const {data:doctor,error}=await admin.from("doctors").select("id,cashfree_vendor_id,cashfree_vendor_status,cashfree_vendor_upi_masked").eq("auth_user_id",user.id).maybeSingle();
   if(error||!doctor)return json({error:"Doctor profile not found."},404);
   if(!doctor.cashfree_vendor_id)return json({status:"not_started"});
   const base=Deno.env.get("CASHFREE_ENV")==="PRODUCTION"?"https://api.cashfree.com/pg":"https://sandbox.cashfree.com/pg";
