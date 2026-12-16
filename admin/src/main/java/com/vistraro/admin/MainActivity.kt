@@ -1,5 +1,7 @@
 package com.vistraro.admin
 
+// Release rebuild checkpoint: keep the Super Admin APK aligned with the shared Vistraro release.
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
