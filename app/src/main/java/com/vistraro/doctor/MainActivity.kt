@@ -279,7 +279,7 @@ private class Api(private val ctx:Context){
  suspend fun syncCashfreeVendorStatus(){try{req("functions/v1/cashfree-vendor-status","POST","{}")}catch(_:Throwable){}} 
  suspend fun bookingFeeRupees():Double{
   val(c,raw)=req("rest/v1/rpc/get_public_booking_fee","POST","{}")
-  if(c !in 200..299)return 5.0
+  if(c !in 200..299)return 0.0
   val value=JsonParser.parseString(raw)
   if(value.isJsonNull || !value.isJsonPrimitive || !value.asJsonPrimitive.isNumber) return 5.0
   return value.asInt.coerceAtLeast(0)/100.0
@@ -305,7 +305,7 @@ private class Api(private val ctx:Context){
  var logged by remember{mutableStateOf(api.restore())};var busy by remember{mutableStateOf(false)};var error by remember{mutableStateOf("")};var note by remember{mutableStateOf("")}
  var phone by remember{mutableStateOf("")};var otp by remember{mutableStateOf("")};var otpSent by remember{mutableStateOf(false)}
  var profile by remember{mutableStateOf<Profile?>(null)};var clinics by remember{mutableStateOf(listOf<Clinic>())};var appointments by remember{mutableStateOf(listOf<JsonObject>())}
- var clinicId by remember{mutableStateOf("")};var current by remember{mutableIntStateOf(0)};var last by remember{mutableIntStateOf(0)};var accepting by remember{mutableStateOf(true)};var platformFee by remember{mutableStateOf(5.0)}
+ var clinicId by remember{mutableStateOf("")};var current by remember{mutableIntStateOf(0)};var last by remember{mutableIntStateOf(0)};var accepting by remember{mutableStateOf(true)};var platformFee by remember{mutableStateOf(0.0)}
  val fields=remember{mutableStateMapOf<String,String>().apply{putAll(mapOf("name" to "","email" to "","phone" to "","dob" to "","gender" to "","specialty" to "","reg" to "","qualification" to "","experience" to "","bio" to "","clinic" to "","address" to "","city" to "","state" to "","postal" to "","fee" to "0","booking" to "5","opening" to "09:00:00","closing" to "18:00:00","slot" to "15"))}}
  var docs by remember{mutableStateOf(listOf<Doc>())};var docType by remember{mutableStateOf("medical_registration")}
  fun task(block:suspend()->Unit){scope.launch{busy=true;error="";note="";try{block()}catch(t:Throwable){error=t.message?:"Request failed"}finally{busy=false}}}
