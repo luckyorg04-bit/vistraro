@@ -20,6 +20,13 @@ Deno.serve(async(req:Request)=>{
   const {data:clinicRows,error:clinicError}=await supabase.rpc("get_public_clinic",{p_slug:slug});
   if(clinicError||!clinicRows?.length)return json({error:"Clinic booking is unavailable"},404);
   const clinic=clinicRows[0],tz=clinic.timezone||"Asia/Kolkata";
+  const {data:clinicConfig,error:clinicConfigError}=await supabase.from("clinics").select("payment_collection_mode").eq("id",clinic.clinic_id).single();
+  if(clinicConfigError)return json({error:"Could not load clinic payment settings."},500);
+  const collectionMode=clinicConfig?.payment_collection_mode==="split"?"split":"platform";
+  const {data:doctorPayout,error:doctorPayoutError}=await supabase.from("doctors").select("cashfree_vendor_id,cashfree_vendor_status").eq("id",clinic.doctor_id).single();
+  if(doctorPayoutError)return json({error:"Could not load doctor payout profile."},500);
+  if(collectionMode==="split"&&(!doctorPayout?.cashfree_vendor_id||doctorPayout.cashfree_vendor_status!=="active"))
+   return json({error:"This doctor has selected direct settlement, but Cashfree payout verification is not complete yet. Please contact the clinic."},409);
   if(clinic.booking_mode==="queue" && localDate(startsAt,tz)===localDate(new Date(),tz)){
    const {data:queueRows}=await supabase.rpc("get_public_queue",{p_slug:slug});
    if(queueRows?.length&&!queueRows[0].is_accepting)return json({error:"Clinic has paused today's live queue. Choose a future appointment date."},409);
@@ -39,7 +46,7 @@ Deno.serve(async(req:Request)=>{
   const {data:paymentRow,error:paymentReadError}=await supabase.from("payments").select("metadata").eq("id",b.payment_id).single();
   if(paymentReadError)return json({error:"Could not load payment metadata"},500);
   const previousMetadata=paymentRow?.metadata&&typeof paymentRow.metadata==="object"?paymentRow.metadata:{};
-  const {error:updateError}=await supabase.from("payments").update({provider_order_id:orderId,provider_order_status:"ACTIVE",metadata:{...previousMetadata,cashfree_order:data}}).eq("id",b.payment_id);
+  const {error:updateError}=await supabase.from("payments").update({provider_order_id:orderId,provider_order_status:"ACTIVE",metadata:{...previousMetadata,cashfree_order:data,payment_collection_mode:collectionMode,cashfree_vendor_id:collectionMode==="split"?doctorPayout.cashfree_vendor_id:null,split_vendor_amount_paise:collectionMode==="split"?Number(clinic.consultation_fee_paise||0):0,split_platform_amount_paise:collectionMode==="split"?Number(clinic.booking_fee_paise||0):Number(b.amount_paise)}}).eq("id",b.payment_id);
   if(updateError)return json({error:"Could not save payment order"},500);
   return json({order_id:orderId,payment_session_id:data.payment_session_id,amount:Number(b.amount_paise)/100,currency:"INR",booking_code:b.booking_code});
  }catch(e){return json({error:e instanceof Error?e.message:"Unexpected payment error"},500)}
