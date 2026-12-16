@@ -202,7 +202,9 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
        item{Text("QUICK OPERATIONS",color=TEAL,fontWeight=FontWeight.Bold,fontSize=10.sp,letterSpacing=1.6.sp)}
        item{ConsoleAction("01","DOCTOR VERIFICATION","Review applications, credentials and documents","OPEN MODULE"){tab="Doctors";selected=null}}
        item{ConsoleAction("02","APPOINTMENT MONITOR","Inspect platform bookings and current statuses","OPEN MODULE"){tab="Appointments";selected=null}}
-       item{ConsoleAction("03","PAYMENT MONITOR","Inspect Cashfree collections and split status","OPEN MODULE"){tab="Payments";selected=null}}\n       item{ConsoleAction("04","VENDOR SETTLEMENTS","Review settlement batches, UTRs and failures","OPEN MODULE"){tab="Settlements";selected=null}}\n       item{ConsoleAction("05","PLATFORM CONFIGURATION","Control booking fee and core settings","OPEN MODULE"){tab="Settings";selected=null}}
+       item{ConsoleAction("03","PAYMENT MONITOR","Inspect Cashfree collections and split status","OPEN MODULE"){tab="Payments";selected=null}}
+       item{ConsoleAction("04","VENDOR SETTLEMENTS","Review settlement batches, UTRs and failures","OPEN MODULE"){tab="Settlements";selected=null}}
+       item{ConsoleAction("05","PLATFORM CONFIGURATION","Control booking fee and core settings","OPEN MODULE"){tab="Settings";selected=null}}
        item{Text("LIVE DATA ONLY  ·  NO SIMULATED METRICS",color=MUTED,fontSize=9.sp,letterSpacing=1.sp,modifier=Modifier.padding(vertical=8.dp))}
       }
       "Doctors"->LazyColumn(Modifier.weight(1f).padding(horizontal=14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
