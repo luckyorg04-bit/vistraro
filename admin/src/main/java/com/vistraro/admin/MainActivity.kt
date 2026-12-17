@@ -320,7 +320,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
      Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
       Text(o.str("name")+" · "+o.str("address")+" · "+o.str("city"),color=INK,fontSize=12.sp)
       Text("Consultation fee: ₹"+((o.get("consultation_fee_paise")?.asInt?:0)/100.0),color=TEAL,fontSize=12.sp,fontWeight=FontWeight.Bold)
-      Text("Clinic-specific Vistraro platform fee (blank = global default)",color=MUTED,fontSize=10.sp)
+      Text("Set a fixed Vistraro platform fee for this clinic. Applies to new bookings.",color=MUTED,fontSize=10.sp)
       OutlinedTextField(clinicFeeText,{clinicFeeText=it},label={Text("Fixed fee in INR")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),modifier=Modifier.fillMaxWidth())
       Button(enabled=!busy&&clinicFeeText.toDoubleOrNull()!=null&&clinicFeeText.toDoubleOrNull()!!>=0&&clinicFeeText.toDoubleOrNull()!!<=1000,onClick={val amount=clinicFeeText.toDoubleOrNull()?:return@Button;if(amount*100%1.0!=0.0)return@Button;onSetClinicFee(o.str("id"),(amount*100).toInt())},modifier=Modifier.fillMaxWidth()){Text("SAVE CLINIC PLATFORM FEE")}
      }
