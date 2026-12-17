@@ -1,6 +1,6 @@
 package com.vistraro.doctor
 
-// Cashfree Easy Split vendor payout onboarding and clinic collection mode are handled server-side.
+// Patient payments are collected by Vistraro; doctor settlements are manual.
 
 // Platform booking fee is fetched from the shared Super Admin setting.
 // CI rebuild checkpoint: doctor email/password authentication.
@@ -74,7 +74,6 @@ private data class Doc(val type:String,val uri:Uri,val name:String,val mime:Stri
 private fun JsonObject.stringValue(key:String, default:String=""):String { val e=get(key) ?: return default; return if(e.isJsonNull || !e.isJsonPrimitive) default else e.asString }
 private fun JsonObject.intValue(key:String, default:Int=0):Int { val e=get(key) ?: return default; return try { if(e.isJsonNull || !e.isJsonPrimitive) default else e.asInt } catch(_:Throwable) { default } }
 private fun JsonObject.boolValue(key:String, default:Boolean=false):Boolean { val e=get(key) ?: return default; return try { if(e.isJsonNull || !e.isJsonPrimitive) default else e.asBoolean } catch(_:Throwable) { default } }
-private fun splitStatus(a:JsonObject):String { val e=a.get("payments")?:return "—"; val p=if(e.isJsonArray&&e.asJsonArray.size()>0)e.asJsonArray[0].asJsonObject else if(e.isJsonObject)e.asJsonObject else return "—"; return p.stringValue("split_status","not_required") }
 private fun qrBitmap(value:String,size:Int=560):Bitmap { val hints=mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,EncodeHintType.MARGIN to 1);val matrix=QRCodeWriter().encode(value,BarcodeFormat.QR_CODE,size,size,hints);val bmp=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);for(y in 0 until size)for(x in 0 until size)bmp.setPixel(x,y,if(matrix[x,y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE);return bmp }
 
 private class Api(private val ctx:Context){
@@ -291,18 +290,6 @@ private class Api(private val ctx:Context){
  }
  suspend fun walletSummary():JsonObject{val(c,raw)=req("rest/v1/rpc/get_doctor_wallet_summary","POST","{}");if(c !in 200..299)throw Exception(msg(raw,"Doctor wallet could not be loaded"));return JsonParser.parseString(raw).asJsonObject}
  suspend fun requestSettlement():JsonObject{val(c,raw)=req("rest/v1/rpc/request_doctor_settlement","POST","{}");if(c !in 200..299)throw Exception(msg(raw,"Settlement request could not be submitted"));return JsonParser.parseString(raw).asJsonObject}
- suspend fun clearSettlementPreference(doctorId:String){
-  val(c,raw)=req("rest/v1/doctor_settlement_preferences?doctor_id=eq."+doctorId,"DELETE")
-  if(c !in 200..299)throw Exception(msg(raw,"Settlement preference could not be cleared"))
- }
- suspend fun onboardCashfreePayout(upi:String,pan:String){
-  val body=JsonObject().apply{addProperty("upi_vpa",upi.trim());addProperty("pan",pan.trim().uppercase());addProperty("schedule_option",1)}
-  val(c,raw)=req("functions/v1/cashfree-vendor-onboard","POST",body.toString())
-  if(c !in 200..299)throw Exception(msg(raw,"Cashfree payout onboarding failed"))
-  val result=JsonParser.parseString(raw).asJsonObject
-  if(result.has("error")&&!result.get("error").isJsonNull)throw Exception(result.get("error").asString)
- }
- suspend fun syncCashfreeVendorStatus(){try{req("functions/v1/cashfree-vendor-status","POST","{}")}catch(_:Throwable){}} 
  suspend fun bookingFeeRupees():Double{
   val(c,raw)=req("rest/v1/rpc/get_public_booking_fee","POST","{}")
   if(c !in 200..299)return 0.0
@@ -495,9 +482,6 @@ private class Api(private val ctx:Context){
  var bookingEnabled by remember(clinic?.id){mutableStateOf(clinic?.bookingEnabled?:true)}
  var bookingMode by remember(clinic?.id){mutableStateOf(clinic?.bookingMode?:"queue")}
  var paymentMode by remember(clinic?.id){mutableStateOf(clinic?.paymentCollectionMode?:"platform")}
- var payoutUpi by remember(p.id){mutableStateOf(settlement.upi)}
- var payoutPan by remember(p.id){mutableStateOf("")}
- var selectedSettlementMode by remember(p.id){mutableStateOf(settlement.mode)}
  var editName by remember(p.id){mutableStateOf(p.name)}
  var editEmail by remember(p.id){mutableStateOf(p.email)}
  var editPhone by remember(p.id){mutableStateOf(p.phone)}
