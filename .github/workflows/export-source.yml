@@ -33,7 +33,7 @@ jobs:
       - name: Package web app, QR booking routes and Supabase migrations
         run: |
           mkdir -p package
-          git archive HEAD src middleware.ts next.config.ts package.json tsconfig.json next-env.d.ts .env.example README.md HOSTINGER-DEPLOYMENT.md supabase | tar -x -C package
+          git archive HEAD public src middleware.ts next.config.ts package.json tsconfig.json next-env.d.ts .env.example README.md HOSTINGER-DEPLOYMENT.md supabase | tar -x -C package
           cp package-lock.json package/package-lock.json
           cd package
           zip -qr ../vistraro-web-qr-system.zip .
