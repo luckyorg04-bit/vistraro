@@ -3,6 +3,8 @@ package com.vistraro.admin
 // Release rebuild checkpoint: Super Admin APK with manual doctor settlement review.
 
 import android.content.Context
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -254,7 +256,8 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
           if(details.str("payout_method")=="bank"){
            Text("Bank: "+details.str("bank_name")+" · "+details.str("account_holder_name"),color=INK,fontSize=12.sp)
            Text("A/C: "+details.str("bank_account_number")+" · IFSC: "+details.str("ifsc_code"),color=MUTED,fontSize=11.sp)
-          }else Text("UPI ID: "+details.str("upi_vpa"),color=INK,fontSize=12.sp)
+           Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){OutlinedButton(onClick={val cm=ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager;cm.setPrimaryClip(ClipData.newPlainText("Bank account",details.str("bank_account_number")));note="Bank account number copied."}){Text("COPY ACCOUNT")};OutlinedButton(onClick={val cm=ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager;cm.setPrimaryClip(ClipData.newPlainText("IFSC",details.str("ifsc_code")));note="IFSC copied."}){Text("COPY IFSC")}}
+          }else{Text("UPI ID: "+details.str("upi_vpa"),color=INK,fontSize=12.sp);OutlinedButton(onClick={val cm=ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager;cm.setPrimaryClip(ClipData.newPlainText("UPI ID",details.str("upi_vpa")));note="UPI ID copied."}){Text("COPY UPI ID")}}
           Text("PAN: "+details.str("pan_number"),color=MUTED,fontSize=11.sp)
           if(o.str("payment_reference").isNotBlank())Text("Transfer ref: "+o.str("payment_reference"),color=TEAL,fontSize=11.sp)
           if(o.str("status")!="paid"&&o.str("status")!="rejected"){
