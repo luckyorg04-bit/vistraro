@@ -2,7 +2,7 @@ name: Vistraro Admin Build
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/manual-doctor-settlements, feature/doctor-registration-polish, fix/doctor-consultation-fee-sync, feat/admin-clinic-pricing-dated-queue]
+    branches: [main, feature/manual-doctor-settlements, feature/doctor-registration-polish, fix/doctor-consultation-fee-sync, feat/admin-clinic-pricing-dated-queue, fix/queue-notifications-settlement-history]
   pull_request:
     branches: [main]
 jobs:
