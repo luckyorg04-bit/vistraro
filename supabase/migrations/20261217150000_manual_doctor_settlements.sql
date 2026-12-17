@@ -33,6 +33,8 @@ create unique index if not exists doctor_wallet_credit_once_idx
   on public.doctor_wallet_ledger(payment_id) where entry_type='consultation_credit' and payment_id is not null;
 create unique index if not exists doctor_wallet_settlement_debit_once_idx
   on public.doctor_wallet_ledger(settlement_request_id) where entry_type='settlement_debit' and settlement_request_id is not null;
+create unique index if not exists doctor_wallet_refund_once_idx
+  on public.doctor_wallet_ledger(payment_id) where entry_type='adjustment_debit' and payment_id is not null;
 create index if not exists doctor_wallet_ledger_doctor_created_idx
   on public.doctor_wallet_ledger(doctor_id,created_at desc);
 
@@ -83,19 +85,21 @@ set search_path = public, pg_temp
 as $$
 declare v_doctor_id uuid; v_consultation_paise bigint;
 begin
-  if new.status='paid' and new.appointment_id is not null then
-    if tg_op='INSERT' then
-      select a.doctor_id,a.consultation_fee_paise into v_doctor_id,v_consultation_paise
-      from public.appointments a where a.id=new.appointment_id;
-    elsif old.status is distinct from 'paid' then
-      select a.doctor_id,a.consultation_fee_paise into v_doctor_id,v_consultation_paise
-      from public.appointments a where a.id=new.appointment_id;
-    else
-      return new;
-    end if;
+  if new.appointment_id is null then return new; end if;
+  if new.status='paid' and (tg_op='INSERT' or old.status is distinct from 'paid') then
+    select a.doctor_id,a.consultation_fee_paise into v_doctor_id,v_consultation_paise
+    from public.appointments a where a.id=new.appointment_id;
     if v_doctor_id is not null and coalesce(v_consultation_paise,0)>0 then
       insert into public.doctor_wallet_ledger(doctor_id,payment_id,entry_type,amount_paise,description)
       values(v_doctor_id,new.id,'consultation_credit',v_consultation_paise,'Paid consultation booking')
+      on conflict do nothing;
+    end if;
+  elsif tg_op='UPDATE' and old.status='paid' and new.status='refunded' then
+    select a.doctor_id,a.consultation_fee_paise into v_doctor_id,v_consultation_paise
+    from public.appointments a where a.id=new.appointment_id;
+    if v_doctor_id is not null and coalesce(v_consultation_paise,0)>0 then
+      insert into public.doctor_wallet_ledger(doctor_id,payment_id,entry_type,amount_paise,description)
+      values(v_doctor_id,new.id,'adjustment_debit',v_consultation_paise,'Consultation payment refunded')
       on conflict do nothing;
     end if;
   end if;
@@ -112,7 +116,7 @@ insert into public.doctor_wallet_ledger(doctor_id,payment_id,entry_type,amount_p
 select a.doctor_id,p.id,'consultation_credit',a.consultation_fee_paise,'Historical paid consultation booking'
 from public.payments p
 join public.appointments a on a.id=p.appointment_id
-where p.status='paid' and a.consultation_fee_paise>0
+where p.status='paid' and p.split_status in ('not_required','failed','reversed') and a.consultation_fee_paise>0
 on conflict do nothing;
 
 create or replace function public.request_doctor_settlement()
