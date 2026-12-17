@@ -2,11 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminContext } from "@/lib/admin-server";
 
 const tables = {
-  doctors: "id,full_name,email,phone,specialty,registration_number,status,cashfree_vendor_status,cashfree_vendor_upi_masked,cashfree_vendor_schedule_id,created_at",
+  doctors: "id,full_name,email,phone,specialty,registration_number,status,created_at",
   patients: "id,full_name,phone,city,status,created_at",
   appointments: "id,booking_code,patient_id,doctor_id,clinic_id,starts_at,token_number,status,booking_fee_paise,created_at",
-  clinics: "id,name,doctor_id,address,city,booking_mode,payment_collection_mode,slot_minutes,opening_time,closing_time,is_active,created_at",
-  payments: "id,appointment_id,doctor_id,purpose,amount_paise,currency,status,split_status,split_vendor_amount_paise,split_platform_amount_paise,split_reference,split_error,split_attempted_at,provider_order_id,provider_payment_id,created_at",
+  clinics: "id,name,doctor_id,address,city,booking_mode,slot_minutes,opening_time,closing_time,is_active,created_at",
+  payments: "id,appointment_id,doctor_id,purpose,amount_paise,currency,status,provider_order_id,provider_payment_id,created_at",
   settlements: "id,settlement_id,vendor_id,status,settlement_amount_paise,vendor_transaction_amount_paise,utr,payment_from,payment_till,settled_on,event_time,created_at",
   doctor_settlements: "id,doctor_id,amount_paise,status,payout_details_snapshot,payment_reference,admin_note,requested_at,doctors(full_name,phone,email)",
   activity: "id,actor_user_id,action,target_table,target_id,metadata,created_at"
