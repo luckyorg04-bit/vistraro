@@ -209,6 +209,8 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
      if(note.isNotBlank())Text(note,color=TEAL,modifier=Modifier.padding(horizontal=16.dp))
      when(tab){
       "Overview"->LazyColumn(Modifier.weight(1f).padding(horizontal=14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+       val pendingSettlementCount=doctorSettlements.elements().count{it.asJsonObject.str("status") in listOf("requested","processing")}
+       if(pendingSettlementCount>0)item{Card(colors=CardDefaults.cardColors(containerColor=Color(0xFFFFF3E0)),shape=RoundedCornerShape(14.dp)){Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("URGENT · $pendingSettlementCount DOCTOR SETTLEMENT REQUEST(S)",color=Color(0xFF9A4B00),fontWeight=FontWeight.Black,fontSize=12.sp);Text("Manual transfer required. Open requests to view UPI / bank details.",color=Color(0xFF7A4A20),fontSize=10.sp)};Button(onClick={tab="Doctor Settlements"},colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF9A4B00))){Text("OPEN")}}}}
        item{Column(Modifier.fillMaxWidth().background(PANEL, RoundedCornerShape(16.dp)).padding(16.dp)){Text("COMMAND CENTER  /  OVERVIEW",color=TEAL,fontSize=10.sp,letterSpacing=1.8.sp,fontWeight=FontWeight.Bold);Text("Platform at a glance",fontSize=23.sp,fontWeight=FontWeight.Black,color=INK);Text("Live records from Vistraro control plane",fontSize=11.sp,color=MUTED);Spacer(Modifier.height(10.dp));Row(verticalAlignment=Alignment.CenterVertically){Text("●",color=TEAL);Text("  SECURE SESSION ACTIVE",color=TEAL,fontSize=10.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f));Text(if(busy)"SYNCING" else "CONNECTED",color=MUTED,fontSize=9.sp)}}}
        item{Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){Metric("DOCTORS",doctors.size.toString(),Modifier.weight(1f));Metric("PENDING REVIEW",doctors.count{it.status=="pending"}.toString(),Modifier.weight(1f))}}
        item{Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){Metric("APPOINTMENTS",appointments.size().toString(),Modifier.weight(1f));Metric("BOOKING FEE","₹"+(fee/100.0),Modifier.weight(1f))}}
@@ -218,7 +220,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
        item{ConsoleAction("03","PAYMENT MONITOR","Inspect Cashfree collections and split status","OPEN MODULE"){tab="Payments";selected=null}}
        item{ConsoleAction("04","VENDOR SETTLEMENTS","Review settlement batches, UTRs and failures","OPEN MODULE"){tab="Settlements";selected=null}}
        item{ConsoleAction("05","DOCTOR SETTLEMENTS","URGENT · Manual payout requests waiting for transfer","OPEN MODULE"){tab="Doctor Settlements";selected=null}}
-       item{ConsoleAction("05","PLATFORM CONFIGURATION","Control booking fee and core settings","OPEN MODULE"){tab="Settings";selected=null}}
+       item{ConsoleAction("06","PLATFORM CONFIGURATION","Control booking fee and core settings","OPEN MODULE"){tab="Settings";selected=null}}
        item{Text("LIVE DATA ONLY  ·  NO SIMULATED METRICS",color=MUTED,fontSize=9.sp,letterSpacing=1.sp,modifier=Modifier.padding(vertical=8.dp))}
       }
       "Doctors"->LazyColumn(Modifier.weight(1f).padding(horizontal=14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
