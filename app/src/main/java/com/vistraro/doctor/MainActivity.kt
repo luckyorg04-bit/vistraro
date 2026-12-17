@@ -209,7 +209,7 @@ private class Api(private val ctx:Context){
   }
   val clinic=JsonObject().apply{
    addProperty("doctor_id",doctorId);addProperty("name",v["clinic"]);addProperty("address",v["address"]);addProperty("city",v["city"]);addProperty("state",v["state"]);addProperty("postal_code",v["postal"]);addProperty("phone",v["clinic_phone"]?.takeIf{it.isNotBlank()}?:v["phone"])
-   addProperty("consultation_fee_paise",((v["fee"]?.toDoubleOrNull()?:0.0)*100).toInt());addProperty("booking_fee_paise",((v["booking"]?.toDoubleOrNull()?:0.0)*100).toInt())
+   addProperty("consultation_fee_paise",(((if(v["fee"]=="Other")v["fee_other"] else v["fee"])?.toDoubleOrNull()?:0.0)*100).toInt());addProperty("booking_fee_paise",((v["booking"]?.toDoubleOrNull()?:0.0)*100).toInt())
    addProperty("opening_time",v["opening"]);addProperty("closing_time",v["closing"]);addProperty("slot_minutes",(if(v["slot"]=="Other")v["slot_other"] else v["slot"])?.toIntOrNull()?:15)
   }
   val(ec,er)=req("rest/v1/clinics?select=id&doctor_id=eq."+doctorId+"&limit=1")
