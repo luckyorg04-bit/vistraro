@@ -8,6 +8,7 @@ on:
       - 'HOSTINGER-DEPLOYMENT.md'
       - 'supabase/functions/**'
       - 'tsconfig.json'
+      - 'public/**'
       - 'src/**'
       - 'app/**'
       - 'supabase/migrations/**'
