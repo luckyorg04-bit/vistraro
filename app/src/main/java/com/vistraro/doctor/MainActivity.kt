@@ -1,6 +1,6 @@
 package com.vistraro.doctor
 
-// Patient payments are collected by Vistraro; doctor settlements are manual.
+// Patient payments are collected by Vistraro; doctor settlements are manual. Wallet balance is ledger-backed and requests require recorded payout KYC consent.
 
 // Platform booking fee is fetched from the shared Super Admin setting. Manual settlements only.
 // CI rebuild checkpoint: doctor email/password authentication.
