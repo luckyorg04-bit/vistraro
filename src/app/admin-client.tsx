@@ -100,6 +100,12 @@ export default function AdminClient() {
     return()=>window.clearInterval(timer);
   },[active,query,loadRecords]);
 
+  useEffect(()=>{
+    if(active!=="doctors"&&active!=="clinics")return;
+    const timer=window.setInterval(()=>{void loadRecords(active,query);},10000);
+    return()=>window.clearInterval(timer);
+  },[active,query,loadRecords]);
+
   async function changeStatus(row:RecordRow,status:string) {
     const id=String(row.id??"");
     if(!id) return;
