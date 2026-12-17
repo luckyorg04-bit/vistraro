@@ -4,6 +4,7 @@ on:
     branches: [doctor-app]
     paths:
       - 'admin/**'
+      - 'app/**'
       - 'settings.gradle.kts'
       - 'build.gradle.kts'
       - '.github/workflows/admin-android.yml'
