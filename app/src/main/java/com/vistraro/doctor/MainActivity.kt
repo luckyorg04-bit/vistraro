@@ -424,8 +424,8 @@ private class Api(private val ctx:Context){
     item{Field("Opening time (HH:MM)",state["opening"].orEmpty()){state["opening"]=it}}
     item{Field("Closing time (HH:MM)",state["closing"].orEmpty()){state["closing"]=it}}
     item{ChoiceField("Slot duration (minutes)",state["slot"].orEmpty(),listOf("10","15","20","30","45","60","Other")){state["slot"]=it}}
-   }else{
-    item{Head("3. DOCUMENTS & FINAL REVIEW")}
+   }else if(step==3){
+    item{Head("3. DOCUMENTS & VERIFICATION")}
     item{Text("PDF, JPG or PNG • maximum 10 MB each",color=MUTED,fontSize=12.sp)}
     item{Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("medical_registration","degree_certificate","identity_proof","clinic_proof").forEach{FilterChip(selected=type==it,onClick={onType(it)},label={Text(it.replace("_"," "),fontSize=9.sp)})}}}
     item{OutlinedButton(onClick={picker.launch(arrayOf("application/pdf","image/jpeg","image/png"))},modifier=Modifier.fillMaxWidth()){Text("ATTACH DOCUMENT")}}
@@ -433,12 +433,25 @@ private class Api(private val ctx:Context){
     item{Head("APPLICATION SUMMARY")}
     listOf("Doctor" to state["name"],"Specialty" to state["specialty"],"Qualification" to state["qualification"],"Experience" to state["experience"],"Clinic" to state["clinic"],"City" to state["city"],"Consultation fee" to state["fee"]).forEach{(k,v)->item{Text(k+": "+v.orEmpty(),color=WHITE,fontSize=12.sp)}}
     item{Text("Medical registration and degree certificates are mandatory. Admin approval is required before dashboard access.",color=MUTED,fontSize=11.sp)}
+   }else{
+    item{Head("4. PAYOUT DETAILS, KYC & CONSENT")}
+    item{Text("All patient payments are collected by Vistraro. Your consultation earnings are paid manually after you request settlement.",color=MUTED,fontSize=11.sp)}
+    item{ChoiceField("Payout details type",if(state["payout_method"]=="bank")"Bank Account" else "UPI ID",listOf("UPI ID","Bank Account")){state["payout_method"]=if(it=="Bank Account")"bank" else "upi"}}
+    if(state["payout_method"]=="bank"){
+     item{Field("Account holder name",state["account_holder"].orEmpty()){state["account_holder"]=it}}
+     item{Field("Bank account number",state["bank_account"].orEmpty()){state["bank_account"]=it.filter{c->c.isLetterOrDigit()}.take(24)}}
+     item{Field("IFSC code",state["ifsc"].orEmpty()){state["ifsc"]=it.uppercase().take(11)}}
+     item{Field("Bank name",state["bank_name"].orEmpty()){state["bank_name"]=it}}
+    }else{item{Field("UPI ID",state["payout_upi"].orEmpty()){state["payout_upi"]=it}}}
+    item{Field("PAN number (KYC)",state["pan"].orEmpty()){state["pan"]=it.uppercase().take(10)}}
+    item{Text("Settlement terms: I confirm these payout details belong to me and are accurate. I authorize Vistraro to use them only to process my manual doctor settlements. Settlement requests are subject to successful patient-payment confirmation, available balance, verification and platform review. A request is not a payment confirmation; status changes to Paid only after Vistraro records the transfer reference. I am responsible for applicable taxes and for keeping my payout details current.",color=MUTED,fontSize=11.sp)}
+    item{Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=state["terms_accepted"]=="true",onCheckedChange={state["terms_accepted"]=it.toString()});Text("I have read and accept the settlement Terms & Conditions.",color=WHITE,fontSize=12.sp)}}
    }
    if(error.isNotBlank())item{Text(error,color=Color(0xFFB42318),fontSize=12.sp)}
   }
   Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(16.dp)){Row(Modifier.fillMaxWidth().padding(10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){
    if(step>1)OutlinedButton(onClick={step--},modifier=Modifier.weight(0.85f).heightIn(min=48.dp),shape=RoundedCornerShape(12.dp)){Text("BACK")}
-   Button(onClick={if(step<3)step++ else onSubmit()},enabled=!busy&&when(step){1->listOf("name","email","phone","specialty","reg","qualification","experience").all{!state[it].isNullOrBlank()};2->listOf("clinic","postal","address","city","state","fee","opening","closing","slot").all{!state[it].isNullOrBlank()}&&state["postal"]?.length==6&&(state["settlement_mode"]=="not_configured"||state["settlement_mode"].isNullOrBlank()||state["payout_upi"].orEmpty().contains("@"));else->docs.any{it.type=="medical_registration"}&&docs.any{it.type=="degree_certificate"}},modifier=Modifier.weight(1.5f).heightIn(min=48.dp),shape=RoundedCornerShape(12.dp)){Text(if(step<3)"CONTINUE" else if(busy)"SUBMITTING..." else "SUBMIT APPLICATION",maxLines=1,overflow=TextOverflow.Ellipsis)}
+   Button(onClick={if(step<4)step++ else onSubmit()},enabled=!busy&&when(step){1->listOf("name","email","phone","specialty","reg","qualification","experience").all{!state[it].isNullOrBlank()};2->listOf("clinic","postal","address","city","state","fee","opening","closing","slot").all{!state[it].isNullOrBlank()}&&state["postal"]?.length==6;3->docs.any{it.type=="medical_registration"}&&docs.any{it.type=="degree_certificate"};else->state["terms_accepted"]=="true"&&Regex("^[A-Z]{5}[0-9]{4}[A-Z]$").matches(state["pan"].orEmpty())&&(if(state["payout_method"]=="bank")state["account_holder"].orEmpty().isNotBlank()&&state["bank_account"].orEmpty().length>=8&&Regex("^[A-Z]{4}0[A-Z0-9]{6}$").matches(state["ifsc"].orEmpty()) else Regex("^[A-Za-z0-9._-]{1,50}@[A-Za-z0-9.-]{2,50}$").matches(state["payout_upi"].orEmpty()))},modifier=Modifier.weight(1.5f).heightIn(min=48.dp),shape=RoundedCornerShape(12.dp)){Text(if(step<4)"CONTINUE" else if(busy)"SUBMITTING..." else "SUBMIT APPLICATION",maxLines=1,overflow=TextOverflow.Ellipsis)}
   }}
  }
 }
