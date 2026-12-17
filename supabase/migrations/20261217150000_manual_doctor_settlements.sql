@@ -86,7 +86,19 @@ as $$
 declare v_doctor_id uuid; v_consultation_paise bigint;
 begin
   if new.appointment_id is null then return new; end if;
-  if new.status='paid' and (tg_op='INSERT' or old.status is distinct from 'paid') then
+  if tg_op='INSERT' then
+    if new.status='paid' then
+      select a.doctor_id,a.consultation_fee_paise into v_doctor_id,v_consultation_paise
+      from public.appointments a where a.id=new.appointment_id;
+      if v_doctor_id is not null and coalesce(v_consultation_paise,0)>0 then
+        insert into public.doctor_wallet_ledger(doctor_id,payment_id,entry_type,amount_paise,description)
+        values(v_doctor_id,new.id,'consultation_credit',v_consultation_paise,'Paid consultation booking')
+        on conflict do nothing;
+      end if;
+    end if;
+    return new;
+  end if;
+  if new.status='paid' and old.status is distinct from 'paid' then
     select a.doctor_id,a.consultation_fee_paise into v_doctor_id,v_consultation_paise
     from public.appointments a where a.id=new.appointment_id;
     if v_doctor_id is not null and coalesce(v_consultation_paise,0)>0 then
@@ -94,7 +106,7 @@ begin
       values(v_doctor_id,new.id,'consultation_credit',v_consultation_paise,'Paid consultation booking')
       on conflict do nothing;
     end if;
-  elsif tg_op='UPDATE' and old.status='paid' and new.status='refunded' then
+  elsif old.status='paid' and new.status='refunded' then
     select a.doctor_id,a.consultation_fee_paise into v_doctor_id,v_consultation_paise
     from public.appointments a where a.id=new.appointment_id;
     if v_doctor_id is not null and coalesce(v_consultation_paise,0)>0 then
