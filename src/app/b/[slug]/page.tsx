@@ -3,7 +3,6 @@ import {useEffect,useState} from "react";
 import {useParams} from "next/navigation";
 import {createBrowserClient} from "@supabase/ssr";
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from "@/lib/supabase-config";
-declare global { interface Window { Cashfree?: any } }
 const db=createBrowserClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const lab:React.CSSProperties={display:"block",fontWeight:700,margin:"12px 0"};
 const field:React.CSSProperties={display:"block",width:"100%",boxSizing:"border-box",padding:13,border:"1px solid #cbd5e1",borderRadius:10,marginTop:6,fontSize:16,color:"#142536",background:"#fff"};
