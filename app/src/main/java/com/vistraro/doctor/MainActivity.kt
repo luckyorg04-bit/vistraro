@@ -190,10 +190,10 @@ private class Api(private val ctx:Context){
   val userId=uid?:throw Exception("Session expired. Please sign in again.")
   val d=JsonObject().apply{
    addProperty("auth_user_id",userId);addProperty("full_name",v["name"]);addProperty("email",v["email"]);addProperty("phone",v["phone"])
-   addProperty("specialty",if(v["specialty"]=="Other")v["specialty_other"] else v["specialty"]);addProperty("registration_number",v["reg"]);addProperty("qualification",if(v["qualification"]=="Other")v["qualification_other"] else v["qualification"]);addProperty("experience_years",v["experience"]?.takeWhile{it.isDigit()}?.toIntOrNull()?:0)
+   addProperty("specialty",if(v["specialty"]=="Other")v["specialty_other"] else v["specialty"]);addProperty("registration_number",v["reg"]);addProperty("qualification",if(v["qualification"]=="Other")v["qualification_other"] else v["qualification"]);addProperty("experience_years",(if(v["experience"]=="Other")v["experience_other"] else v["experience"])?.takeWhile{it.isDigit()}?.toIntOrNull()?:0)
    addProperty("bio",v["bio"]);addProperty("date_of_birth",v["dob"]?.takeIf{it.matches(Regex("^\\d{2}/\\d{2}/\\d{4}$"))}?.let{val parts=it.split("/");parts[2]+"-"+parts[1]+"-"+parts[0]});addProperty("gender",if(v["gender"]=="Other")v["gender_other"] else v["gender"])
    addProperty("clinic_address",v["address"]);addProperty("city",v["city"]);addProperty("state",v["state"])
-   addProperty("consultation_fee_paise",((v["fee"]?.toDoubleOrNull()?:0.0)*100).toInt());addProperty("booking_fee_paise",((v["booking"]?.toDoubleOrNull()?:0.0)*100).toInt())
+   addProperty("consultation_fee_paise",(((if(v["fee"]=="Other")v["fee_other"] else v["fee"])?.toDoubleOrNull()?:0.0)*100).toInt());addProperty("booking_fee_paise",((v["booking"]?.toDoubleOrNull()?:0.0)*100).toInt())
    addProperty("profile_completed",true)
   }
   val existing=profile()
@@ -210,7 +210,7 @@ private class Api(private val ctx:Context){
   val clinic=JsonObject().apply{
    addProperty("doctor_id",doctorId);addProperty("name",v["clinic"]);addProperty("address",v["address"]);addProperty("city",v["city"]);addProperty("state",v["state"]);addProperty("postal_code",v["postal"]);addProperty("phone",v["clinic_phone"]?.takeIf{it.isNotBlank()}?:v["phone"])
    addProperty("consultation_fee_paise",((v["fee"]?.toDoubleOrNull()?:0.0)*100).toInt());addProperty("booking_fee_paise",((v["booking"]?.toDoubleOrNull()?:0.0)*100).toInt())
-   addProperty("opening_time",v["opening"]);addProperty("closing_time",v["closing"]);addProperty("slot_minutes",v["slot"]?.toIntOrNull()?:15)
+   addProperty("opening_time",v["opening"]);addProperty("closing_time",v["closing"]);addProperty("slot_minutes",(if(v["slot"]=="Other")v["slot_other"] else v["slot"])?.toIntOrNull()?:15)
   }
   val(ec,er)=req("rest/v1/clinics?select=id&doctor_id=eq."+doctorId+"&limit=1")
   if(ec !in 200..299)throw Exception("Doctor profile saved, but clinic lookup failed: "+msg(er,"Clinic lookup failed"))
@@ -427,8 +427,7 @@ private class Api(private val ctx:Context){
    }else if(step==3){
     item{Head("3. DOCUMENTS & VERIFICATION")}
     item{Text("PDF, JPG or PNG • maximum 10 MB each",color=MUTED,fontSize=12.sp)}
-    item{Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("medical_registration","degree_certificate","identity_proof","clinic_proof").forEach{FilterChip(selected=type==it,onClick={onType(it)},label={Text(it.replace("_"," "),fontSize=9.sp)})}}}
-    item{OutlinedButton(onClick={picker.launch(arrayOf("application/pdf","image/jpeg","image/png"))},modifier=Modifier.fillMaxWidth()){Text("ATTACH DOCUMENT")}}
+    item{Column(verticalArrangement=Arrangement.spacedBy(8.dp)){listOf("medical_registration","degree_certificate","identity_proof","clinic_proof").forEach{key->val file=docs.firstOrNull{it.type==key};Card(colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(12.dp)){Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(key.replace("_"," ").replaceFirstChar{it.uppercase()},color=WHITE,fontWeight=FontWeight.SemiBold,fontSize=12.sp);Text(file?.name?: "PDF / JPG / PNG · Max 10 MB",color=MUTED,fontSize=10.sp)};OutlinedButton(onClick={onType(key);picker.launch(arrayOf("application/pdf","image/jpeg","image/png"))}){Text(if(file!=null)"REPLACE" else "UPLOAD",fontSize=10.sp)}}}}}}
     items(docs){Text("✓ "+it.type.replace("_"," ")+": "+it.name,color=MINT,fontSize=11.sp)}
     item{Head("APPLICATION SUMMARY")}
     listOf("Doctor" to state["name"],"Specialty" to state["specialty"],"Qualification" to state["qualification"],"Experience" to state["experience"],"Clinic" to state["clinic"],"City" to state["city"],"Consultation fee" to state["fee"]).forEach{(k,v)->item{Text(k+": "+v.orEmpty(),color=WHITE,fontSize=12.sp)}}
