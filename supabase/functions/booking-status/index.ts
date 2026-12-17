@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
 const cashfreeBase=()=>Deno.env.get("CASHFREE_ENV")==="PRODUCTION"?"https://api.cashfree.com/pg":"https://sandbox.cashfree.com/pg";
-async function verifyCashfreeOrder(orderId:string,supabase:ReturnType<typeof createClient>){
+async function verifyCashfreeOrder(orderId:string,supabase:any){
  const appId=Deno.env.get("CASHFREE_APP_ID"),secret=Deno.env.get("CASHFREE_SECRET_KEY");
  if(!appId||!secret)return;
  const headers={"x-client-id":appId,"x-client-secret":secret,"x-api-version":Deno.env.get("CASHFREE_API_VERSION")||"2025-01-01"};
