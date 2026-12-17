@@ -2,7 +2,7 @@ package com.vistraro.doctor
 
 // Patient payments are collected by Vistraro; doctor settlements are manual.
 
-// Platform booking fee is fetched from the shared Super Admin setting.
+// Platform booking fee is fetched from the shared Super Admin setting. Manual settlements only.
 // CI rebuild checkpoint: doctor email/password authentication.
 import android.content.Context
 import android.content.Intent
