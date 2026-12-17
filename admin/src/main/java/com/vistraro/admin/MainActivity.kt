@@ -149,9 +149,11 @@ private class AdminApi(private val ctx:Context){
   return JsonParser.parseString(raw).asJsonArray
  }
  suspend fun doctorSettlements():JsonArray{
-  val(c,raw)=request("rest/v1/doctor_settlement_requests?select=id,doctor_id,amount_paise,status,payout_details_snapshot,payment_reference,admin_note,requested_at,doctors(full_name,phone,email)&order=requested_at.desc&limit=200")
+  val(c,raw)=request("rest/v1/doctor_settlement_requests?select=id,doctor_id,amount_paise,status,payout_details_snapshot,payment_reference,admin_note,receipt_path,requested_at,doctors(full_name,phone,email)&order=requested_at.desc&limit=200")
   if(c !in 200..299)throw Exception(message(raw,"Unable to load doctor settlement requests"))
-  return JsonParser.parseString(raw).asJsonArray
+  val rows=JsonParser.parseString(raw).asJsonArray
+  for(row in rows){val o=row.asJsonObject;val path=o.str("receipt_path");if(path.isNotBlank()){val encoded=path.split("/").joinToString("/") { Uri.encode(it) };val(sc,sr)=request("storage/v1/object/sign/doctor-settlement-receipts/"+encoded,"POST","""{"expiresIn":300}""");if(sc in 200..299){try{val signed=JsonParser.parseString(sr).asJsonObject.get("signedURL").asString;o.addProperty("receipt_url",base+"/storage/v1"+signed.removePrefix("/storage/v1"))}catch(_:Throwable){}}}}
+  return rows
  }
  suspend fun uploadSettlementReceipt(id:String,uri:Uri){
   val mime=ctx.contentResolver.getType(uri)?:throw Exception("Receipt image type unavailable")
@@ -277,7 +279,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){OutlinedButton(onClick={val cm=ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager;cm.setPrimaryClip(ClipData.newPlainText("Bank account",details.str("bank_account_number")));note="Bank account number copied."}){Text("COPY ACCOUNT")};OutlinedButton(onClick={val cm=ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager;cm.setPrimaryClip(ClipData.newPlainText("IFSC",details.str("ifsc_code")));note="IFSC copied."}){Text("COPY IFSC")}}
           }else{Text("UPI ID: "+details.str("upi_vpa"),color=INK,fontSize=12.sp);OutlinedButton(onClick={val cm=ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager;cm.setPrimaryClip(ClipData.newPlainText("UPI ID",details.str("upi_vpa")));note="UPI ID copied."}){Text("COPY UPI ID")}}
           Text("PAN: "+details.str("pan_number"),color=MUTED,fontSize=11.sp)
-          if(o.str("payment_reference").isNotBlank())Text("Transfer ref: "+o.str("payment_reference"),color=TEAL,fontSize=11.sp);if(o.str("receipt_path").isNotBlank())Text("✓ Transfer receipt uploaded",color=TEAL,fontSize=11.sp);if(o.str("status")=="paid")Text("✓ SUCCESSFULLY TRANSFERRED",color=TEAL,fontWeight=FontWeight.Bold,fontSize=12.sp)
+          if(o.str("payment_reference").isNotBlank())Text("Transfer ref: "+o.str("payment_reference"),color=TEAL,fontSize=11.sp);if(o.str("receipt_url").isNotBlank())TextButton(onClick={ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(o.str("receipt_url"))))}){Text("VIEW RECEIPT IMAGE")};if(o.str("status")=="paid")Text("✓ SUCCESSFULLY TRANSFERRED",color=TEAL,fontWeight=FontWeight.Bold,fontSize=12.sp)
           OutlinedButton(onClick={receiptForSettlement=o.str("id");receiptPicker.launch(arrayOf("image/jpeg","image/png","image/webp"))},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(if(o.str("receipt_path").isNotBlank())"REPLACE RECEIPT IMAGE" else "UPLOAD RECEIPT IMAGE")}
           if(o.str("status")!="paid"&&o.str("status")!="rejected"){
            OutlinedTextField(settlementRef,{settlementRef=it},label={Text("Bank / UPI transfer UTR")},singleLine=true,modifier=Modifier.fillMaxWidth())
