@@ -1,0 +1,2 @@
+drop policy if exists "users update own notification read state" on public.platform_notifications;
+create policy "users update own notification read state" on public.platform_notifications for update to authenticated using(coalesce((auth.jwt()->>'is_anonymous')::boolean,false)=false and (recipient_user_id=(select auth.uid()) or (select public.is_vistraro_super_admin()))) with check(coalesce((auth.jwt()->>'is_anonymous')::boolean,false)=false and (recipient_user_id=(select auth.uid()) or (select public.is_vistraro_super_admin())));
