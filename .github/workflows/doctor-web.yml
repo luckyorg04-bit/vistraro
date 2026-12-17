@@ -17,6 +17,8 @@ jobs:
         run: |
           deno check --no-lock --node-modules-dir=auto supabase/functions/cashfree-create-order/index.ts
           deno check --no-lock --node-modules-dir=auto supabase/functions/cashfree-webhook/index.ts
+          deno check --no-lock --node-modules-dir=auto supabase/functions/business-create-order/index.ts
+          deno check --no-lock --node-modules-dir=auto supabase/functions/cashfree-webhook/index.ts
           deno check --no-lock --node-modules-dir=auto supabase/functions/cashfree-vendor-onboard/index.ts
           deno check --no-lock --node-modules-dir=auto supabase/functions/cashfree-vendor-status/index.ts
           deno check --no-lock --node-modules-dir=auto supabase/functions/booking-status/index.ts
