@@ -347,14 +347,15 @@ private class Api(private val ctx:Context){
 }
 
 @Composable private fun Auth(phone:String,otp:String,otpSent:Boolean,busy:Boolean,error:String,onPhone:(String)->Unit,onOtp:(String)->Unit,onSendOtp:()->Unit,onVerify:()->Unit){
+ val ctx=LocalContext.current
  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal=20.dp, vertical=18.dp),verticalArrangement=Arrangement.Center){
   Text("Vistraro",color=WHITE,fontSize=32.sp,fontWeight=FontWeight.Bold,letterSpacing=0.2.sp)
-  Text("DOCTOR PORTAL",color=BLUE,fontSize=12.sp,fontWeight=FontWeight.SemiBold,letterSpacing=1.5.sp)
+  Text("PROFESSIONAL PORTAL",color=BLUE,fontSize=12.sp,fontWeight=FontWeight.SemiBold,letterSpacing=1.5.sp)
   Spacer(Modifier.height(24.dp))
   Card(colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(22.dp)){
    Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-    Text("Welcome, Doctor",color=WHITE,fontSize=23.sp,fontWeight=FontWeight.Bold)
-    Text("Enter your mobile number to continue to your doctor workspace.",color=MUTED,fontSize=13.sp)
+    Text("Welcome to Vistraro",color=WHITE,fontSize=23.sp,fontWeight=FontWeight.Bold)
+    Text("Sign in to your existing workspace or open the universal business portal.",color=MUTED,fontSize=13.sp)
     OutlinedTextField(phone,onPhone,label={Text("Phone number")},modifier=Modifier.fillMaxWidth(),singleLine=true,enabled=!busy,placeholder={Text("Enter mobile number")})
     if(otpSent){
      OutlinedTextField(otp,onOtp,label={Text("6-digit OTP")},modifier=Modifier.fillMaxWidth(),singleLine=true,enabled=!busy,placeholder={Text("Enter OTP")})
@@ -368,7 +369,8 @@ private class Api(private val ctx:Context){
    }
   }
   Spacer(Modifier.height(14.dp))
-  Text("Debug build • Testing OTP only • Production authentication remains protected",color=MUTED,fontSize=11.sp)
+  OutlinedButton(onClick={try{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("$BOOKING_BASE_URL/business")))}catch(_:Throwable){}},modifier=Modifier.fillMaxWidth().height(48.dp)){Text("OPEN UNIVERSAL BUSINESS PORTAL")}
+  Text("Vistraro supports professionals, businesses and organizations.",color=MUTED,fontSize=11.sp,modifier=Modifier.padding(top=10.dp))
  }
 }
 @Composable private fun Registration(f:Map<String,String>,docs:List<Doc>,type:String,busy:Boolean,error:String,onType:(String)->Unit,onDocs:(List<Doc>)->Unit,onSubmit:()->Unit){
