@@ -23,11 +23,10 @@ Deno.serve(async(req:Request)=>{
   const clinic=clinicRows[0],tz=clinic.timezone||"Asia/Kolkata";
   const {data:clinicConfig,error:clinicConfigError}=await supabase.from("clinics").select("payment_collection_mode").eq("id",clinic.clinic_id).single();
   if(clinicConfigError)return json({error:"Could not load clinic payment settings."},500);
-  const collectionMode=clinicConfig?.payment_collection_mode==="split"?"split":"platform";
+  const collectionMode="platform"; // Vistraro now collects all payments; provider payouts are handled from the platform wallet.
   const {data:doctorPayout,error:doctorPayoutError}=await supabase.from("doctors").select("cashfree_vendor_id,cashfree_vendor_status").eq("id",clinic.doctor_id).single();
   if(doctorPayoutError)return json({error:"Could not load doctor payout profile."},500);
-  if(collectionMode==="split"&&(!doctorPayout?.cashfree_vendor_id||doctorPayout.cashfree_vendor_status!=="active"))
-   return json({error:"This doctor has selected direct settlement, but Cashfree payout verification is not complete yet. Please contact the clinic."},409);
+  // Easy Split is intentionally disabled for the new wallet-based settlement model.
   if(clinic.booking_mode==="queue" && localDate(startsAt,tz)===localDate(new Date(),tz)){
    const {data:queueRows}=await supabase.rpc("get_public_queue",{p_slug:slug});
    if(queueRows?.length&&!queueRows[0].is_accepting)return json({error:"Clinic has paused today's live queue. Choose a future appointment date."},409);
