@@ -30,6 +30,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -175,7 +176,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
  var fee by remember{mutableIntStateOf(0)};var feeInput by remember{mutableStateOf("0")};var selected by remember{mutableStateOf<Detail?>(null)}
  fun run(block:suspend()->Unit){scope.launch{busy=true;error="";note="";try{block()}catch(t:Throwable){error=t.message?: "Request failed"}finally{busy=false}}}
  fun refresh(){run{doctors=api.doctors();appointments=api.appointments();payments=api.payments();settlements=api.settlements();doctorSettlements=api.doctorSettlements();fee=api.bookingFee();feeInput=(fee/100.0).toString()}}
- LaunchedEffect(logged){if(logged)refresh()}
+ LaunchedEffect(logged){if(logged){refresh();while(true){delay(15000);refresh()}}}
  MaterialTheme(colorScheme=darkColorScheme(primary=TEAL,secondary=NAVY,background=BG,surface=PANEL,onSurface=INK)){
   Surface(Modifier.fillMaxSize(),color=BG){
    if(!logged){
@@ -229,7 +230,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
        items(appointments.elements()){a->val o=a.asJsonObject;Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(12.dp)){Text(o.str("booking_code")+" · "+label(o.str("status")),fontWeight=FontWeight.Bold,color=INK);Text(o.str("patient_name_snapshot")+" · "+o.str("patient_phone_snapshot"),color=MUTED,fontSize=11.sp);Text("Consultation ₹"+((o.get("consultation_fee_paise")?.asInt?:0)/100.0)+" + Platform ₹"+((o.get("booking_fee_paise")?.asInt?:0)/100.0),color=TEAL,fontSize=11.sp)}}}
       }
       "Payments"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-       item{Text("CASHFREE PAYMENT MONITOR",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL);Text("Payment collection and Easy Split request status. Requested does not mean settled.",fontSize=11.sp,color=MUTED)}
+       item{Text("CASHFREE PAYMENT MONITOR",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL);Text("Patient payments are collected into the Vistraro Cashfree merchant account. Doctor transfers are handled in Doctor Settlements.",fontSize=11.sp,color=MUTED)}
        items(payments.elements()){a->val o=a.asJsonObject;Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(o.str("provider_order_id").ifBlank{"Payment "+o.str("id").take(8)},fontWeight=FontWeight.Bold,color=INK);Text("Payment: "+label(o.str("status"))+" · Split: "+label(o.str("split_status")),color=TEAL,fontSize=11.sp);Text("Total ₹"+((o.get("amount_paise")?.asInt?:0)/100.0)+" · Doctor ₹"+((o.get("split_vendor_amount_paise")?.asInt?:0)/100.0)+" · Platform ₹"+((o.get("split_platform_amount_paise")?.asInt?:0)/100.0),color=MUTED,fontSize=11.sp);if(o.str("split_reference").isNotBlank())Text("Split ref: "+o.str("split_reference"),color=MUTED,fontSize=10.sp);if(o.str("split_error").isNotBlank())Text("Error: "+o.str("split_error"),color=ALERT,fontSize=10.sp)} }}
        if(payments.size()==0)item{Text("No payment records found.",color=MUTED)}
       }
