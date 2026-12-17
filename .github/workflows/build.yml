@@ -2,7 +2,7 @@ name: Vistraro Admin Build
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/manual-doctor-settlements]
+    branches: [main, feature/manual-doctor-settlements, feature/doctor-registration-polish]
   pull_request:
     branches: [main]
 jobs:
