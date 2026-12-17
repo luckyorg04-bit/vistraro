@@ -1,7 +1,7 @@
 name: Vistraro Doctor Web Build
 on:
   push:
-    branches: [doctor-app, feature/cashfree-easy-split, fix/cashfree-easysplit-reliability, feature/manual-doctor-settlements, feature/doctor-registration-polish]
+    branches: [doctor-app, feature/cashfree-easy-split, fix/cashfree-easysplit-reliability, feature/manual-doctor-settlements, feature/doctor-registration-polish, fix/doctor-consultation-fee-sync]
   workflow_dispatch:
 permissions:
   contents: read
