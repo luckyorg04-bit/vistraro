@@ -2,11 +2,16 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "@/lib/supabase-config";
 
-const publicPaths = ["/login", "/admin/login", "/unauthorized", "/book", "/booking/status", "/doctor"];
+const publicPaths = ["/login", "/admin/login", "/unauthorized", "/book", "/booking/status", "/b", "/business", "/doctor"];
 
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const isPublicPath = publicPaths.some((path) => pathname === path || pathname.startsWith(path + "/"));
+  const isBusinessWorkspace = pathname === "/business" || pathname.startsWith("/business/");
+  const userAgent = request.headers.get("user-agent") ?? "";
+  if (isBusinessWorkspace && !userAgent.includes("VistraroApp/1.0")) {
+    return NextResponse.redirect(new URL("/admin/login", request.url));
+  }
   const url = SUPABASE_URL;
   const key = SUPABASE_PUBLISHABLE_KEY;
 
