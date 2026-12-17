@@ -1,552 +1,125 @@
 package com.vistraro.doctor
 
-// Cashfree Easy Split vendor payout onboarding and clinic collection mode are handled server-side.
-
-// Platform booking fee is fetched from the shared Super Admin setting.
-// CI rebuild checkpoint: doctor email/password authentication.
-import android.content.Context
+import android.annotation.SuppressLint
 import android.content.Intent
-import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.*
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.core.view.WindowCompat
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Logout
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.ViewList
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.*
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.google.gson.JsonObject
-import com.google.gson.JsonParser
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
-import java.util.UUID
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.EncodeHintType
-import com.google.zxing.qrcode.QRCodeWriter
-import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
-import java.util.concurrent.TimeUnit
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
 
-private const val BOOKING_BASE_URL = "https://pleasant-forestgreen-toad-77.hostingersite.com"
-private val BG=Color(0xFFF5F8FC); private val PANEL=Color(0xFFFFFFFF); private val MINT=Color(0xFF087F8C); private val BLUE=Color(0xFF2463A6); private val WHITE=Color(0xFF172B3A); private val MUTED=Color(0xFF637587)
-class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);WindowCompat.setDecorFitsSystemWindows(window,true);setContent{DoctorApp(this)}}}
-private data class Profile(val id:String,val name:String,val status:String,val specialty:String,val email:String="",val phone:String="",val registrationNumber:String="",val qualification:String="",val experience:Int=0,val city:String="",val state:String="",val profileImageUrl:String="",val bio:String="",val dob:String="",val gender:String="",val cashfreeVendorStatus:String="not_started",val cashfreeVendorMasked:String="")
-private data class SettlementPreference(val mode:String="not_configured",val upi:String="")
-private data class Clinic(val id:String,val name:String,val qr:String,val address:String="",val city:String="",val phone:String="",val feePaise:Int=0,val opening:String="09:00:00",val closing:String="18:00:00",val slot:Int=15,val bookingEnabled:Boolean=true,val bookingMode:String="queue",val timezone:String="Asia/Kolkata",val paymentCollectionMode:String="platform")
-private data class Doc(val type:String,val uri:Uri,val name:String,val mime:String)
-private fun JsonObject.stringValue(key:String, default:String=""):String { val e=get(key) ?: return default; return if(e.isJsonNull || !e.isJsonPrimitive) default else e.asString }
-private fun JsonObject.intValue(key:String, default:Int=0):Int { val e=get(key) ?: return default; return try { if(e.isJsonNull || !e.isJsonPrimitive) default else e.asInt } catch(_:Throwable) { default } }
-private fun JsonObject.boolValue(key:String, default:Boolean=false):Boolean { val e=get(key) ?: return default; return try { if(e.isJsonNull || !e.isJsonPrimitive) default else e.asBoolean } catch(_:Throwable) { default } }
-private fun splitStatus(a:JsonObject):String { val e=a.get("payments")?:return "—"; val p=if(e.isJsonArray&&e.asJsonArray.size()>0)e.asJsonArray[0].asJsonObject else if(e.isJsonObject)e.asJsonObject else return "—"; return p.stringValue("split_status","not_required") }
-private fun qrBitmap(value:String,size:Int=560):Bitmap { val hints=mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,EncodeHintType.MARGIN to 1);val matrix=QRCodeWriter().encode(value,BarcodeFormat.QR_CODE,size,size,hints);val bmp=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);for(y in 0 until size)for(x in 0 until size)bmp.setPixel(x,y,if(matrix[x,y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE);return bmp }
+private const val APP_HOME = "https://pleasant-forestgreen-toad-77.hostingersite.com/business?app=1"
 
-private class Api(private val ctx:Context){
- private val prefs=ctx.getSharedPreferences("doctor_auth",Context.MODE_PRIVATE)
- private val http=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).build()
- private val base=BuildConfig.SUPABASE_URL.trimEnd('/'); private val key=BuildConfig.SUPABASE_PUBLISHABLE_KEY
- private var access:String?=null; private var uid:String?=null
- fun restore():Boolean{access=prefs.getString("access",null);uid=prefs.getString("uid",null);return access!=null&&uid!=null}
- fun logout(){access=null;uid=null;prefs.edit().clear().apply()}
- private suspend fun performReq(path:String,method:String,body:String?,extra:Map<String,String>,mime:String):Pair<Int,String> = withContext(Dispatchers.IO){
-  val b=Request.Builder().url(base+"/"+path).header("apikey",key).header("Accept","application/json")
-  access?.let{b.header("Authorization","Bearer "+it)};extra.forEach{(k,v)->b.header(k,v)}
-  val rb=body?.toRequestBody(mime.toMediaType())
-  when(method){"POST"->b.post(rb?: "{}".toRequestBody("application/json".toMediaType()));"PATCH"->b.patch(rb?: "{}".toRequestBody("application/json".toMediaType()));"DELETE"->b.delete();else->b.get()}
-  http.newCall(b.build()).execute().use{it.code to (it.body?.string()?: "")}
- }
- private suspend fun refreshSession():Boolean{
-  val refresh=prefs.getString("refresh",null)?:return false
-  val payload=JsonObject().apply{addProperty("refresh_token",refresh)}
-  val(c,raw)=withContext(Dispatchers.IO){
-   val request=Request.Builder().url(base+"/auth/v1/token?grant_type=refresh_token").header("apikey",key).header("Content-Type","application/json").post(payload.toString().toRequestBody("application/json".toMediaType())).build()
-   http.newCall(request).execute().use{it.code to (it.body?.string()?: "")}
-  }
-  if(c !in 200..299)return false
-  return try{saveSession(raw);true}catch(_:Throwable){false}
- }
- private suspend fun req(path:String,method:String="GET",body:String?=null,extra:Map<String,String> = emptyMap(),mime:String="application/json"):Pair<Int,String>{
-  val first=performReq(path,method,body,extra,mime)
-  if(first.first==401 && !path.startsWith("auth/v1/") && refreshSession())return performReq(path,method,body,extra,mime)
-  return first
- }
- private fun msg(raw:String,fallback:String):String=try{
-  val parsed=JsonParser.parseString(raw)
-  if(!parsed.isJsonObject) fallback else {
-   val o=parsed.asJsonObject
-   fun value(k:String):String?{val e=o.get(k)?:return null;if(e.isJsonNull||!e.isJsonPrimitive)return null;return e.asString.takeIf{it.isNotBlank()}}
-   value("message")?:value("msg")?:value("error_description")?:value("details")?:value("hint")?:value("error")?:fallback
-  }
- }catch(_:Throwable){fallback}
-
- private fun saveSession(raw:String){
-  val o=JsonParser.parseString(raw).asJsonObject
-  val token=o.get("access_token")?.asString?:throw Exception("Authentication response did not include a session.")
-  val user=o.getAsJsonObject("user")?:throw Exception("Authentication response did not include a user.")
-  val userId=user.get("id")?.asString?:throw Exception("User ID missing from authentication response.")
-  access=token;uid=userId
-  prefs.edit().clear().putString("access",token).putString("uid",userId).putString("refresh",o.get("refresh_token")?.takeUnless{it.isJsonNull}?.asString).apply()
- }
- suspend fun debugPhoneSignIn(phone:String){
-  if(!BuildConfig.DEBUG)throw Exception("Testing phone sign-in is disabled in production builds.")
-  val clean=phone.filter{it.isDigit()}
-  if(clean.length !in 10..15)throw Exception("Enter a valid phone number.")
-  val payload=JsonObject().apply{add("data",JsonObject().apply{addProperty("phone_number",clean);addProperty("auth_mode","vistraro_debug_otp")})}
-  val(c,raw)=withContext(Dispatchers.IO){
-   val request=Request.Builder().url(base+"/auth/v1/signup").header("apikey",key).header("Content-Type","application/json").post(payload.toString().toRequestBody("application/json".toMediaType())).build()
-   http.newCall(request).execute().use{it.code to (it.body?.string()?: "")}
-  }
-  if(c !in 200..299)throw Exception(msg(raw,"Testing sign-in needs Supabase Anonymous Sign-Ins enabled."))
-  val response=JsonParser.parseString(raw).asJsonObject
-  if(!response.has("access_token")||response.get("access_token").isJsonNull)throw Exception("Supabase did not create a testing session. Enable Anonymous Sign-Ins in Supabase Auth settings.")
-  saveSession(raw)
- }
- suspend fun signInEmail(email:String,password:String){
-  val clean=email.trim().lowercase()
-  if(!android.util.Patterns.EMAIL_ADDRESS.matcher(clean).matches())throw Exception("Enter a valid email address.")
-  if(password.isBlank())throw Exception("Enter your password.")
-  val payload=JsonObject().apply{addProperty("email",clean);addProperty("password",password)}
-  val(c,raw)=withContext(Dispatchers.IO){
-   val request=Request.Builder().url(base+"/auth/v1/token?grant_type=password").header("apikey",key).header("Content-Type","application/json").post(payload.toString().toRequestBody("application/json".toMediaType())).build()
-   http.newCall(request).execute().use{it.code to (it.body?.string()?: "")}
-  }
-  if(c !in 200..299)throw Exception(msg(raw,"Email or password is incorrect."))
-  saveSession(raw)
- }
- suspend fun signUpEmail(email:String,password:String):Boolean{
-  val clean=email.trim().lowercase()
-  if(!android.util.Patterns.EMAIL_ADDRESS.matcher(clean).matches())throw Exception("Enter a valid email address.")
-  if(password.length<8)throw Exception("Password must contain at least 8 characters.")
-  val payload=JsonObject().apply{addProperty("email",clean);addProperty("password",password)}
-  val(c,raw)=withContext(Dispatchers.IO){
-   val request=Request.Builder().url(base+"/auth/v1/signup").header("apikey",key).header("Content-Type","application/json").post(payload.toString().toRequestBody("application/json".toMediaType())).build()
-   http.newCall(request).execute().use{it.code to (it.body?.string()?: "")}
-  }
-  if(c !in 200..299)throw Exception(msg(raw,"Doctor account could not be created."))
-  val response=JsonParser.parseString(raw).asJsonObject
-  if(response.has("access_token")&&!response.get("access_token").isJsonNull){
-   saveSession(raw)
-   return true
-  }
-  return false
- }
- suspend fun sendPasswordReset(email:String){
-  val clean=email.trim().lowercase()
-  if(!android.util.Patterns.EMAIL_ADDRESS.matcher(clean).matches())throw Exception("Enter a valid email address first.")
-  val payload=JsonObject().apply{addProperty("email",clean)}
-  val(c,raw)=withContext(Dispatchers.IO){
-   val request=Request.Builder().url(base+"/auth/v1/recover").header("apikey",key).header("Content-Type","application/json").post(payload.toString().toRequestBody("application/json".toMediaType())).build()
-   http.newCall(request).execute().use{it.code to (it.body?.string()?: "")}
-  }
-  if(c !in 200..299)throw Exception(msg(raw,"Password reset email could not be sent."))
- }
- suspend fun profile():Profile?{
-  val(c,raw)=req("rest/v1/doctors?select=id,full_name,status,specialty,email,phone,registration_number,qualification,experience_years,city,state,profile_image_url,bio,date_of_birth,gender,cashfree_vendor_status,cashfree_vendor_upi_masked&auth_user_id=eq."+uid+"&limit=1")
-  if(c !in 200..299)throw Exception(msg(raw,"Profile load failed"))
-  val a=JsonParser.parseString(raw).asJsonArray;if(a.size()==0)return null
-  val o=a[0].asJsonObject;val doctorId=o.stringValue("id");if(doctorId.isBlank())throw Exception("Doctor profile response is missing its ID.");return Profile(doctorId,o.stringValue("full_name"),o.stringValue("status","pending"),o.stringValue("specialty"),o.stringValue("email"),o.stringValue("phone"),o.stringValue("registration_number"),o.stringValue("qualification"),o.intValue("experience_years"),o.stringValue("city"),o.stringValue("state"),o.stringValue("profile_image_url"),o.stringValue("bio"),o.stringValue("date_of_birth"),o.stringValue("gender"),o.stringValue("cashfree_vendor_status","not_started"),o.stringValue("cashfree_vendor_upi_masked"))
- }
- suspend fun register(v:Map<String,String>,docs:List<Doc>){
-  val userId=uid?:throw Exception("Session expired. Please sign in again.")
-  val d=JsonObject().apply{
-   addProperty("auth_user_id",userId);addProperty("full_name",v["name"]);addProperty("email",v["email"]);addProperty("phone",v["phone"])
-   addProperty("specialty",v["specialty"]);addProperty("registration_number",v["reg"]);addProperty("qualification",v["qualification"]);addProperty("experience_years",v["experience"]?.takeWhile{it.isDigit()}?.toIntOrNull()?:0)
-   addProperty("bio",v["bio"]);addProperty("date_of_birth",v["dob"]?.takeIf{it.isNotBlank()});addProperty("gender",v["gender"])
-   addProperty("clinic_address",v["address"]);addProperty("city",v["city"]);addProperty("state",v["state"])
-   addProperty("consultation_fee_paise",((v["fee"]?.toDoubleOrNull()?:0.0)*100).toInt());addProperty("booking_fee_paise",((v["booking"]?.toDoubleOrNull()?:0.0)*100).toInt())
-   addProperty("profile_completed",true)
-  }
-  val existing=profile()
-  val doctorId:String
-  if(existing==null){
-   val(c,raw)=req("rest/v1/doctors?select=id","POST",d.toString(),mapOf("Prefer" to "return=representation"))
-   if(c !in 200..299)throw Exception(msg(raw,"Doctor registration failed"))
-   doctorId=try{JsonParser.parseString(raw).asJsonArray[0].asJsonObject.get("id").asString}catch(_:Throwable){throw Exception("Doctor profile was saved but the server did not return its ID. Sign in again and continue.")}
-  }else{
-   val(c,raw)=req("rest/v1/doctors?auth_user_id=eq."+userId,"PATCH",d.toString(),mapOf("Prefer" to "return=representation"))
-   if(c !in 200..299)throw Exception(msg(raw,"Existing doctor profile could not be updated"))
-   doctorId=existing.id
-  }
-  val clinic=JsonObject().apply{
-   addProperty("doctor_id",doctorId);addProperty("name",v["clinic"]);addProperty("address",v["address"]);addProperty("city",v["city"]);addProperty("state",v["state"]);addProperty("postal_code",v["postal"]);addProperty("phone",v["clinic_phone"]?.takeIf{it.isNotBlank()}?:v["phone"])
-   addProperty("consultation_fee_paise",((v["fee"]?.toDoubleOrNull()?:0.0)*100).toInt());addProperty("booking_fee_paise",((v["booking"]?.toDoubleOrNull()?:0.0)*100).toInt())
-   addProperty("opening_time",v["opening"]);addProperty("closing_time",v["closing"]);addProperty("slot_minutes",v["slot"]?.toIntOrNull()?:15)
-  }
-  val(ec,er)=req("rest/v1/clinics?select=id&doctor_id=eq."+doctorId+"&limit=1")
-  if(ec !in 200..299)throw Exception("Doctor profile saved, but clinic lookup failed: "+msg(er,"Clinic lookup failed"))
-  val existingClinic=try{JsonParser.parseString(er).asJsonArray.firstOrNull()?.asJsonObject?.get("id")?.asString}catch(_:Throwable){null}
-  val(cc,cr)=if(existingClinic!=null)req("rest/v1/clinics?id=eq."+existingClinic,"PATCH",clinic.toString()) else{
-   clinic.addProperty("qr_slug",UUID.randomUUID().toString().replace("-","").take(12))
-   req("rest/v1/clinics","POST",clinic.toString())
-  }
-  if(cc !in 200..299)throw Exception("Doctor profile saved, but clinic setup failed: "+msg(cr,"Clinic error"))
-  for(doc in docs){
-   val bytes=withContext(Dispatchers.IO){ctx.contentResolver.openInputStream(doc.uri)?.use{it.readBytes()}?:throw Exception("Cannot read "+doc.name)}
-   if(bytes.size>10*1024*1024)throw Exception("File exceeds 10 MB: "+doc.name)
-   val safe=doc.name.replace(Regex("[^A-Za-z0-9._-]"),"_");val path=userId+"/"+doctorId+"/"+doc.type+"_"+safe
-   val(up,ur)=withContext(Dispatchers.IO){
-    val b=Request.Builder().url(base+"/storage/v1/object/doctor-verification/"+path).header("apikey",key).header("Authorization","Bearer "+access).header("Content-Type",doc.mime).header("x-upsert","true").post(bytes.toRequestBody(doc.mime.toMediaType()))
-    http.newCall(b.build()).execute().use{it.code to (it.body?.string()?: "")}
-   }
-   if(up !in 200..299)throw Exception("Upload failed: "+msg(ur,"Storage error"))
-   val row=JsonObject().apply{addProperty("doctor_id",doctorId);addProperty("document_type",doc.type);addProperty("storage_path",path);addProperty("original_file_name",doc.name)}
-   val(qc,qr)=req("rest/v1/doctor_documents?select=id&doctor_id=eq."+doctorId+"&document_type=eq."+doc.type+"&limit=1")
-   if(qc !in 200..299)throw Exception("Document lookup failed: "+msg(qr,"Database error"))
-   val existingDocId=try{JsonParser.parseString(qr).asJsonArray.firstOrNull()?.asJsonObject?.get("id")?.asString}catch(_:Throwable){null}
-   val(dc,dr)=if(existingDocId!=null)req("rest/v1/doctor_documents?id=eq."+existingDocId,"PATCH",row.toString()) else req("rest/v1/doctor_documents","POST",row.toString())
-   if(dc !in 200..299)throw Exception("Document record failed: "+msg(dr,"Database error"))
-  }
- }
- suspend fun updateProfile(id:String,v:Map<String,String>,photo:Uri?){
-  val body=JsonObject().apply{
-   addProperty("full_name",v["name"]);addProperty("email",v["email"]);addProperty("phone",v["phone"])
-   addProperty("specialty",v["specialty"]);addProperty("registration_number",v["reg"]);addProperty("qualification",v["qualification"])
-   addProperty("experience_years",v["experience"]?.toIntOrNull()?:0);addProperty("bio",v["bio"])
-   addProperty("date_of_birth",v["dob"]?.takeIf{it.isNotBlank()});addProperty("gender",v["gender"])
-   addProperty("city",v["city"]);addProperty("state",v["state"])
-  }
-  val(c,raw)=req("rest/v1/doctors?id=eq."+id,"PATCH",body.toString())
-  if(c !in 200..299)throw Exception(msg(raw,"Doctor profile could not be updated"))
-  if(photo!=null){
-   val mime=ctx.contentResolver.getType(photo)?:"image/jpeg"
-   if(mime !in listOf("image/jpeg","image/png","image/webp"))throw Exception("Choose a JPG, PNG or WebP profile photo.")
-   val ext=when(mime){"image/png"->"png";"image/webp"->"webp";else->"jpg"}
-   val bytes=withContext(Dispatchers.IO){ctx.contentResolver.openInputStream(photo)?.use{it.readBytes()}?:throw Exception("Could not read selected photo")}
-   if(bytes.size>5*1024*1024)throw Exception("Profile photo must be 5 MB or smaller.")
-   val path=id+"/profile."+ext
-   val(up,ur)=withContext(Dispatchers.IO){
-    val b=Request.Builder().url(base+"/storage/v1/object/doctor-profile-images/"+path).header("apikey",key).header("Authorization","Bearer "+access).header("Content-Type",mime).header("x-upsert","true").post(bytes.toRequestBody(mime.toMediaType()))
-    http.newCall(b.build()).execute().use{it.code to (it.body?.string()?: "")}
-   }
-   if(up !in 200..299)throw Exception("Profile photo upload failed: "+msg(ur,"Storage error"))
-   val imageUrl=base+"/storage/v1/object/public/doctor-profile-images/"+path+"?v="+System.currentTimeMillis()
-   val(ic,ir)=req("rest/v1/doctors?id=eq."+id,"PATCH",JsonObject().apply{addProperty("profile_image_url",imageUrl)}.toString())
-   if(ic !in 200..299)throw Exception("Photo uploaded but profile image could not be saved: "+msg(ir,"Database error"))
-  }
- }
- suspend fun clinics(id:String):List<Clinic>{
-  val(c,raw)=req("rest/v1/clinics?select=id,name,qr_slug,address,city,phone,consultation_fee_paise,opening_time,closing_time,slot_minutes,booking_enabled,booking_mode,timezone,payment_collection_mode&doctor_id=eq."+id+"&order=created_at.asc")
-  if(c !in 200..299)throw Exception(msg(raw,"Clinic fetch failed"))
-  return JsonParser.parseString(raw).asJsonArray.map{val o=it.asJsonObject;Clinic(o.stringValue("id"),o.stringValue("name"),o.stringValue("qr_slug"),o.stringValue("address"),o.stringValue("city"),o.stringValue("phone"),o.intValue("consultation_fee_paise"),o.stringValue("opening_time","09:00:00"),o.stringValue("closing_time","18:00:00"),o.intValue("slot_minutes",15),o.boolValue("booking_enabled",true),o.stringValue("booking_mode","queue"),o.stringValue("timezone","Asia/Kolkata"),o.stringValue("payment_collection_mode","platform"))}
- }
- suspend fun updateClinic(id:String,name:String,address:String,city:String,phone:String,feePaise:Int,opening:String,closing:String,slot:Int,enabled:Boolean,mode:String,paymentMode:String){
-  val body=JsonObject().apply{addProperty("name",name);addProperty("address",address);addProperty("city",city);addProperty("phone",phone);addProperty("consultation_fee_paise",feePaise);addProperty("opening_time",opening);addProperty("closing_time",closing);addProperty("slot_minutes",slot);addProperty("booking_enabled",enabled);addProperty("booking_mode",mode);addProperty("payment_collection_mode",paymentMode)}
-  val(c,raw)=req("rest/v1/clinics?id=eq."+id,"PATCH",body.toString(),mapOf("Prefer" to "return=representation"))
-  if(c !in 200..299)throw Exception(msg(raw,"Clinic settings could not be saved"))
- }
- suspend fun settlementPreference(doctorId:String):SettlementPreference{
-  val(c,raw)=req("rest/v1/doctor_settlement_preferences?select=settlement_mode,payout_upi_vpa&doctor_id=eq."+doctorId+"&limit=1")
-  if(c !in 200..299)throw Exception(msg(raw,"Settlement settings could not be loaded"))
-  val a=JsonParser.parseString(raw).asJsonArray
-  if(a.size()==0)return SettlementPreference()
-  val o=a[0].asJsonObject
-  return SettlementPreference(o.stringValue("settlement_mode","not_configured"),o.stringValue("payout_upi_vpa"))
- }
- suspend fun saveSettlementPreference(doctorId:String,mode:String,upi:String){
-  if(mode !in listOf("platform_managed","cashfree_easy_split"))throw Exception("Choose a valid settlement method.")
-  if(!Regex("^[A-Za-z0-9._-]{1,50}@[A-Za-z0-9.-]{2,50}$").matches(upi.trim()))throw Exception("Enter a valid UPI ID.")
-  val body=JsonObject().apply{addProperty("doctor_id",doctorId);addProperty("settlement_mode",mode);addProperty("payout_upi_vpa",upi.trim());addProperty("consent_at",java.time.Instant.now().toString())}
-  val(c,raw)=req("rest/v1/doctor_settlement_preferences?on_conflict=doctor_id","POST",body.toString(),mapOf("Prefer" to "resolution=merge-duplicates,return=minimal"))
-  if(c !in 200..299)throw Exception(msg(raw,"Settlement preference could not be saved"))
- }
- suspend fun clearSettlementPreference(doctorId:String){
-  val(c,raw)=req("rest/v1/doctor_settlement_preferences?doctor_id=eq."+doctorId,"DELETE")
-  if(c !in 200..299)throw Exception(msg(raw,"Settlement preference could not be cleared"))
- }
- suspend fun onboardCashfreePayout(upi:String,pan:String){
-  val body=JsonObject().apply{addProperty("upi_vpa",upi.trim());addProperty("pan",pan.trim().uppercase());addProperty("schedule_option",1)}
-  val(c,raw)=req("functions/v1/cashfree-vendor-onboard","POST",body.toString())
-  if(c !in 200..299)throw Exception(msg(raw,"Cashfree payout onboarding failed"))
-  val result=JsonParser.parseString(raw).asJsonObject
-  if(result.has("error")&&!result.get("error").isJsonNull)throw Exception(result.get("error").asString)
- }
- suspend fun syncCashfreeVendorStatus(){try{req("functions/v1/cashfree-vendor-status","POST","{}")}catch(_:Throwable){}} 
- suspend fun bookingFeeRupees():Double{
-  val(c,raw)=req("rest/v1/rpc/get_public_booking_fee","POST","{}")
-  if(c !in 200..299)return 0.0
-  val value=JsonParser.parseString(raw)
-  if(value.isJsonNull || !value.isJsonPrimitive || !value.asJsonPrimitive.isNumber) return 0.0
-  return value.asInt.coerceAtLeast(0)/100.0
- }
- suspend fun appointments(id:String):List<JsonObject>{
-  val(c,raw)=req("rest/v1/appointments?select=id,booking_code,patient_id,token_number,status,starts_at,patient_name_snapshot,patient_phone_snapshot,consultation_fee_paise,booking_fee_paise,service_date,patients(full_name,phone),payments(split_status,split_vendor_amount_paise)&doctor_id=eq."+id+"&order=token_number.asc&limit=200")
-  if(c !in 200..299)throw Exception(msg(raw,"Appointment fetch failed"))
-  return JsonParser.parseString(raw).asJsonArray.map{it.asJsonObject}
- }
- suspend fun syncQueue(clinic:String,doctor:String):Triple<Int,Int,Boolean>{
-  val(q,raw)=req("rest/v1/rpc/get_doctor_queue","POST",JsonObject().apply{addProperty("p_clinic_id",clinic)}.toString())
-  if(q !in 200..299)throw Exception(msg(raw,"Queue state unavailable"))
-  val a=JsonParser.parseString(raw).asJsonArray;if(a.size()==0)return Triple(0,0,true)
-  val o=a[0].asJsonObject;return Triple(o.get("current_token").asInt,o.get("last_token").asInt,o.get("is_accepting")?.asBoolean?:true)
- }
- suspend fun next(clinic:String):Int{val(c,raw)=req("rest/v1/rpc/advance_clinic_token","POST",JsonObject().apply{addProperty("p_clinic_id",clinic)}.toString());if(c !in 200..299)throw Exception(msg(raw,"Next patient failed"));return JsonParser.parseString(raw).asInt}
- suspend fun notifyPatientTurn(clinic:String,token:Int){val body=JsonObject().apply{addProperty("clinic_id",clinic);addProperty("token_number",token)};val(c,raw)=req("functions/v1/notify-patient-turn","POST",body.toString());if(c !in 200..299)throw Exception(msg(raw,"Patient notification failed"));val result=JsonParser.parseString(raw);if(result.isJsonObject&&result.asJsonObject.has("error"))throw Exception(result.asJsonObject.get("error").asString)}
- suspend fun toggle(clinic:String,enabled:Boolean){val(c,raw)=req("rest/v1/rpc/set_clinic_queue_accepting","POST",JsonObject().apply{addProperty("p_clinic_id",clinic);addProperty("p_accepting",enabled)}.toString());if(c !in 200..299)throw Exception(msg(raw,"Queue setting failed"))}
- suspend fun appointmentStatus(id:String,status:String){val(c,raw)=req("rest/v1/appointments?id=eq."+id,"PATCH",JsonObject().apply{addProperty("status",status)}.toString());if(c !in 200..299)throw Exception(msg(raw,"Appointment update failed"))}
-}
-
-@Composable private fun DoctorApp(ctx:Context){
- val api=remember{Api(ctx)};val scope=rememberCoroutineScope()
- var logged by remember{mutableStateOf(api.restore())};var busy by remember{mutableStateOf(false)};var error by remember{mutableStateOf("")};var note by remember{mutableStateOf("")}
- var phone by remember{mutableStateOf("")};var otp by remember{mutableStateOf("")};var otpSent by remember{mutableStateOf(false)}
- var profile by remember{mutableStateOf<Profile?>(null)};var clinics by remember{mutableStateOf(listOf<Clinic>())};var appointments by remember{mutableStateOf(listOf<JsonObject>())};var settlement by remember{mutableStateOf(SettlementPreference())}
- var clinicId by remember{mutableStateOf("")};var current by remember{mutableIntStateOf(0)};var last by remember{mutableIntStateOf(0)};var accepting by remember{mutableStateOf(true)};var platformFee by remember{mutableStateOf(0.0)}
- val fields=remember{mutableStateMapOf<String,String>().apply{putAll(mapOf("name" to "","email" to "","phone" to "","dob" to "","gender" to "","specialty" to "","reg" to "","qualification" to "","experience" to "","bio" to "","clinic" to "","address" to "","city" to "","state" to "","postal" to "","fee" to "0","booking" to "0","opening" to "09:00:00","closing" to "18:00:00","slot" to "15","settlement_mode" to "not_configured","payout_upi" to ""))}}
- var docs by remember{mutableStateOf(listOf<Doc>())};var docType by remember{mutableStateOf("medical_registration")}
- fun task(block:suspend()->Unit){scope.launch{busy=true;error="";note="";try{block()}catch(t:Throwable){error=t.message?:"Request failed"}finally{busy=false}}}
- fun refresh(){task{api.syncCashfreeVendorStatus();profile=api.profile();platformFee=api.bookingFeeRupees();if(profile!=null){settlement=api.settlementPreference(profile!!.id);clinics=api.clinics(profile!!.id);appointments=api.appointments(profile!!.id);if(clinicId.isBlank())clinicId=clinics.firstOrNull()?.id?:"";if(clinicId.isNotBlank()){val q=api.syncQueue(clinicId,profile!!.id);current=q.first;last=q.second;accepting=q.third}}}}
- LaunchedEffect(logged){if(logged)refresh()}
- LaunchedEffect(logged,clinicId,profile?.id){if(logged&&profile!=null&&clinicId.isNotBlank()){while(true){try{val q=api.syncQueue(clinicId,profile!!.id);current=q.first;last=q.second;accepting=q.third;appointments=api.appointments(profile!!.id)}catch(_:Throwable){};delay(5000)}}}
- MaterialTheme(colorScheme=lightColorScheme(primary=MINT,secondary=BLUE,background=BG,surface=PANEL,onSurface=WHITE,error=Color(0xFFB42318))){
-  Surface(Modifier.fillMaxSize(),color=BG){
-    if(!logged) Auth(phone,otp,otpSent,busy,error,{phone=it.filter{ch->ch.isDigit()}.take(15)},{otp=it.filter{ch->ch.isDigit()}.take(6)},{if(phone.filter{it.isDigit()}.length !in 10..15)error="Enter a valid phone number." else {otpSent=true;error=""}},{task{if(!BuildConfig.DEBUG)throw Exception("Testing OTP is available only in debug builds.");if(otp!="123456")throw Exception("Incorrect OTP. For testing, enter 123456.");api.debugPhoneSignIn(phone);fields["phone"]=phone;logged=true;note="Testing session created. Complete your doctor profile."}})
-   else if(profile==null&&!busy)Registration(fields,docs,docType,busy,error,{docType=it},{docs=it}){task{api.register(fields.toMap(),docs);profile=api.profile();note="Application submitted for Super Admin review."}}
-   else if(profile==null)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=MINT)}
-   else if(profile!!.status !in listOf("active","verified"))Pending(profile!!,busy,error,{refresh()},{api.logout();logged=false;profile=null})
-   else Dashboard(profile!!,clinics,appointments,clinicId,current,last,accepting,platformFee,settlement,busy,error,note,{clinicId=it},{task{val serviceToday=SimpleDateFormat("yyyy-MM-dd",Locale.US).apply{timeZone=TimeZone.getTimeZone(clinics.firstOrNull{it.id==clinicId}?.timezone?: "Asia/Kolkata")}.format(Date());val next=appointments.filter{a->a.stringValue("service_date",a.stringValue("starts_at").take(10))==serviceToday&&a.intValue("token_number",a.stringValue("token_number").toIntOrNull()?:0)>current&&a.stringValue("status").lowercase() !in listOf("completed","cancelled","no_show")}.minByOrNull{a->a.intValue("token_number",a.stringValue("token_number").toIntOrNull()?:0)};if(next!=null){current=api.next(clinicId);appointments=api.appointments(profile!!.id);note="Token #"+current+" started.";try{api.notifyPatientTurn(clinicId,current);note="Token #"+current+" started. Patient turn alert sent."}catch(alertError:Throwable){note="Token #"+current+" started, but patient push alert could not be sent: "+(alertError.message?: "notification error")}}else note="No next patient in queue."}},{task{api.toggle(clinicId,!accepting);accepting=!accepting}},{refresh()},{id,s->task{api.appointmentStatus(id,s);appointments=api.appointments(profile!!.id)}},{name,address,city,phone,fee,opening,closing,slot,enabled,mode,paymentMode->task{api.updateClinic(clinicId,name,address,city,phone,((fee.toDoubleOrNull()?:0.0)*100).toInt(),opening,closing,slot.toIntOrNull()?:15,enabled,mode,paymentMode);clinics=api.clinics(profile!!.id);note="Clinic settings saved."}},{api.logout();logged=false;profile=null},{values,photo->task{api.updateProfile(profile!!.id,values,photo);profile=api.profile();note="Professional profile saved."}},{mode,upi,pan->task{if(mode=="not_configured"){api.clearSettlementPreference(profile!!.id);settlement=SettlementPreference()}else{if(mode=="cashfree_easy_split"){api.onboardCashfreePayout(upi,pan)};api.saveSettlementPreference(profile!!.id,mode,upi);settlement=api.settlementPreference(profile!!.id)};val activeVendor=api.profile()?.cashfreeVendorStatus=="active";val c=clinics.firstOrNull();if(c!=null){api.updateClinic(c.id,c.name,c.address,c.city,c.phone,c.feePaise,c.opening,c.closing,c.slot,c.bookingEnabled,c.bookingMode,if(mode=="cashfree_easy_split"&&activeVendor)"split" else "platform");clinics=api.clinics(profile!!.id)};profile=api.profile();note=if(mode=="cashfree_easy_split"&&activeVendor)"Cashfree UPI settlement is active. PAN was used for Cashfree KYC; no bank details were requested in this UPI flow." else if(mode=="cashfree_easy_split")"Cashfree vendor verification is pending. Platform collection remains enabled until Cashfree approves the vendor." else if(mode=="platform_managed")"UPI saved for Vistraro-managed manual settlement. Payouts are not automatic." else "Settlement preference cleared; platform collection is enabled.";}})
-  }
- }
-}
-
-@Composable private fun Auth(phone:String,otp:String,otpSent:Boolean,busy:Boolean,error:String,onPhone:(String)->Unit,onOtp:(String)->Unit,onSendOtp:()->Unit,onVerify:()->Unit){
- val ctx=LocalContext.current
- Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal=20.dp, vertical=18.dp),verticalArrangement=Arrangement.Center){
-  Text("Vistraro",color=WHITE,fontSize=32.sp,fontWeight=FontWeight.Bold,letterSpacing=0.2.sp)
-  Text("PROFESSIONAL PORTAL",color=BLUE,fontSize=12.sp,fontWeight=FontWeight.SemiBold,letterSpacing=1.5.sp)
-  Spacer(Modifier.height(24.dp))
-  Card(colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(22.dp)){
-   Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-    Text("Welcome to Vistraro",color=WHITE,fontSize=23.sp,fontWeight=FontWeight.Bold)
-    Text("Sign in to your existing workspace or open the universal business portal.",color=MUTED,fontSize=13.sp)
-    OutlinedTextField(phone,onPhone,label={Text("Phone number")},modifier=Modifier.fillMaxWidth(),singleLine=true,enabled=!busy,placeholder={Text("Enter mobile number")})
-    if(otpSent){
-     OutlinedTextField(otp,onOtp,label={Text("6-digit OTP")},modifier=Modifier.fillMaxWidth(),singleLine=true,enabled=!busy,placeholder={Text("Enter OTP")})
-     Text("Testing mode: use OTP 123456.",color=MINT,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
-     Button(onClick=onVerify,enabled=!busy&&otp.length==6,modifier=Modifier.fillMaxWidth().height(52.dp)){Text(if(busy)"PLEASE WAIT" else "VERIFY & CONTINUE")}
-     TextButton(onClick=onSendOtp,enabled=!busy,modifier=Modifier.align(Alignment.End)){Text("Change / resend number")}
-    }else{
-     Button(onClick=onSendOtp,enabled=!busy&&phone.filter{it.isDigit()}.length in 10..15,modifier=Modifier.fillMaxWidth().height(52.dp)){Text(if(busy)"PLEASE WAIT" else "CONTINUE")}
+class MainActivity : ComponentActivity() {
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private val filePicker = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
+        fileCallback?.onReceiveValue(if (uri == null) null else arrayOf(uri))
+        fileCallback = null
     }
-    if(error.isNotBlank())Text(error,color=Color(0xFFB42318),fontSize=12.sp)
-   }
-  }
-  Spacer(Modifier.height(14.dp))
-  OutlinedButton(onClick={try{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("$BOOKING_BASE_URL/business")))}catch(_:Throwable){}},modifier=Modifier.fillMaxWidth().height(48.dp)){Text("OPEN UNIVERSAL BUSINESS PORTAL")}
-  Text("Vistraro supports professionals, businesses and organizations.",color=MUTED,fontSize=11.sp,modifier=Modifier.padding(top=10.dp))
- }
-}
-@Composable private fun Registration(f:Map<String,String>,docs:List<Doc>,type:String,busy:Boolean,error:String,onType:(String)->Unit,onDocs:(List<Doc>)->Unit,onSubmit:()->Unit){
- val ctx=androidx.compose.ui.platform.LocalContext.current
- val state=f as androidx.compose.runtime.snapshots.SnapshotStateMap<String,String>
- var step by remember{mutableIntStateOf(1)}
- var pinStatus by remember{mutableStateOf("")}
- val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){val name=uri.lastPathSegment?.substringAfterLast('/')?:"document";val mime=ctx.contentResolver.getType(uri)?:"application/pdf";onDocs(docs.filterNot{it.type==type}+Doc(type,uri,name,mime))}}
- LaunchedEffect(state["postal"]){
-  val pin=state["postal"].orEmpty()
-  if(pin.length==6&&pin.all{it.isDigit()}){
-   pinStatus="Finding PIN code address..."
-   try{
-    val raw=withContext(Dispatchers.IO){OkHttpClient().newCall(Request.Builder().url("https://api.postalpincode.in/pincode/"+pin).build()).execute().use{it.body?.string().orEmpty()}}
-    val po=JsonParser.parseString(raw).asJsonArray.firstOrNull()?.asJsonObject?.getAsJsonArray("PostOffice")?.firstOrNull()?.asJsonObject
-    if(po!=null){state["city"]=po.get("District")?.asString.orEmpty();state["state"]=po.get("State")?.asString.orEmpty();pinStatus="Location found: "+state["city"]+", "+state["state"]}
-    else pinStatus="PIN not found. Enter address manually."
-   }catch(_:Throwable){pinStatus="Could not fetch PIN details. Enter manually."}
-  }else pinStatus=""
- }
- Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal=16.dp, vertical=12.dp)){
-  Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(18.dp)){Column(Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-   Text("DOCTOR REGISTRATION",color=MINT,fontSize=20.sp,fontWeight=FontWeight.Black)
-   Text("Three-step guided registration",color=MUTED,fontSize=12.sp)
-   Row(Modifier.fillMaxWidth().padding(top=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){(1..3).forEach{n->Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(when(n){1->"PERSONAL";2->"CLINIC";else->"DOCUMENTS"},color=if(step==n)MINT else MUTED,fontSize=9.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis);Box(Modifier.fillMaxWidth().height(5.dp).background(if(step>=n)MINT else Color(0xFFE2E8F0),RoundedCornerShape(8.dp)))}}}
-  }}
-  LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top=10.dp),contentPadding=PaddingValues(bottom=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-   if(step==1){
-    item{Head("1. PERSONAL & PROFESSIONAL DETAILS")}
-    listOf("name" to "Full name","email" to "Email address","phone" to "Mobile number","dob" to "Date of birth (YYYY-MM-DD)").forEach{(k,l)->item{Field(l,state[k].orEmpty()){state[k]=it}}}
-    item{ChoiceField("Gender",state["gender"].orEmpty(),listOf("Male","Female","Other")){state["gender"]=it}}
-    item{ChoiceField("Specialization",state["specialty"].orEmpty(),listOf("General Physician","Cardiologist","Dermatologist","Dentist","Pediatrician","Gynecologist","Orthopedic","Neurologist","Psychiatrist","ENT","Ophthalmologist","Other")){state["specialty"]=it}}
-    item{Field("Medical registration number",state["reg"].orEmpty()){state["reg"]=it}}
-    item{ChoiceField("Qualification",state["qualification"].orEmpty(),listOf("MBBS","BDS","BAMS","BHMS","BUMS","MD","MS","DNB","MDS","DM","MCh","Other")){state["qualification"]=it}}
-    item{ChoiceField("Experience (years)",state["experience"].orEmpty(),listOf("0","1","2","3","4","5","6-10","11-15","16-20","20+","Other")){state["experience"]=it}}
-    item{Field("Professional bio (optional)",state["bio"].orEmpty()){state["bio"]=it}}
-   }else if(step==2){
-    item{Head("2. CLINIC & CONSULTATION SETUP")}
-    item{Field("Clinic / Hospital name",state["clinic"].orEmpty()){state["clinic"]=it}}
-    item{Field("6-digit PIN code",state["postal"].orEmpty()){state["postal"]=it.filter{c->c.isDigit()}.take(6)}}
-    if(pinStatus.isNotBlank())item{Text(pinStatus,color=MINT,fontSize=11.sp)}
-    item{Field("Street / locality",state["address"].orEmpty()){state["address"]=it}}
-    item{Field("City / District",state["city"].orEmpty()){state["city"]=it}}
-    item{Field("State",state["state"].orEmpty()){state["state"]=it}}
-    item{Field("Clinic contact number",state["clinic_phone"].orEmpty()){state["clinic_phone"]=it}}
-    item{ChoiceField("Consultation fee (₹)",state["fee"].orEmpty(),listOf("0","100","200","300","400","500","700","1000","1500","Other")){state["fee"]=it}}
-    item{Text("Vistraro platform booking fee is controlled by the platform, not by the doctor.",color=BLUE,fontSize=11.sp)}
-    item{Text("Payout account setup is available after registration in the Vistraro Business Workspace. Add UPI or bank details there and submit them for Admin verification.",color=MUTED,fontSize=12.sp)}
-    item{Field("Opening time (HH:MM)",state["opening"].orEmpty()){state["opening"]=it}}
-    item{Field("Closing time (HH:MM)",state["closing"].orEmpty()){state["closing"]=it}}
-    item{ChoiceField("Slot duration (minutes)",state["slot"].orEmpty(),listOf("10","15","20","30","45","60","Other")){state["slot"]=it}}
-   }else{
-    item{Head("3. DOCUMENTS & FINAL REVIEW")}
-    item{Text("PDF, JPG or PNG • maximum 10 MB each",color=MUTED,fontSize=12.sp)}
-    item{Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("medical_registration","degree_certificate","identity_proof","clinic_proof").forEach{FilterChip(selected=type==it,onClick={onType(it)},label={Text(it.replace("_"," "),fontSize=9.sp)})}}}
-    item{OutlinedButton(onClick={picker.launch(arrayOf("application/pdf","image/jpeg","image/png"))},modifier=Modifier.fillMaxWidth()){Text("ATTACH DOCUMENT")}}
-    items(docs){Text("✓ "+it.type.replace("_"," ")+": "+it.name,color=MINT,fontSize=11.sp)}
-    item{Head("APPLICATION SUMMARY")}
-    listOf("Doctor" to state["name"],"Specialty" to state["specialty"],"Qualification" to state["qualification"],"Experience" to state["experience"],"Clinic" to state["clinic"],"City" to state["city"],"Consultation fee" to state["fee"]).forEach{(k,v)->item{Text(k+": "+v.orEmpty(),color=WHITE,fontSize=12.sp)}}
-    item{Text("Medical registration and degree certificates are mandatory. Admin approval is required before dashboard access.",color=MUTED,fontSize=11.sp)}
-   }
-   if(error.isNotBlank())item{Text(error,color=Color(0xFFB42318),fontSize=12.sp)}
-  }
-  Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(16.dp)){Row(Modifier.fillMaxWidth().padding(10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){
-   if(step>1)OutlinedButton(onClick={step--},modifier=Modifier.weight(0.85f).heightIn(min=48.dp),shape=RoundedCornerShape(12.dp)){Text("BACK")}
-   Button(onClick={if(step<3)step++ else onSubmit()},enabled=!busy&&when(step){1->listOf("name","email","phone","specialty","reg","qualification","experience").all{!state[it].isNullOrBlank()};2->listOf("clinic","postal","address","city","state","fee","opening","closing","slot").all{!state[it].isNullOrBlank()}&&state["postal"]?.length==6&&(state["settlement_mode"]=="not_configured"||state["settlement_mode"].isNullOrBlank()||state["payout_upi"].orEmpty().contains("@"));else->docs.any{it.type=="medical_registration"}&&docs.any{it.type=="degree_certificate"}},modifier=Modifier.weight(1.5f).heightIn(min=48.dp),shape=RoundedCornerShape(12.dp)){Text(if(step<3)"CONTINUE" else if(busy)"SUBMITTING..." else "SUBMIT APPLICATION",maxLines=1,overflow=TextOverflow.Ellipsis)}
-  }}
- }
-}
-@Composable private fun ChoiceField(label:String,value:String,options:List<String>,onSelect:(String)->Unit){
- var expanded by remember{mutableStateOf(false)}
- Column(verticalArrangement=Arrangement.spacedBy(3.dp)){
-  Text(label,color=MUTED,fontSize=12.sp)
-  Box{
-   OutlinedTextField(value=value,onValueChange={onSelect(it)},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Select or type")},trailingIcon={TextButton(onClick={expanded=!expanded}){Text("▼")}})
-   DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){
-    options.forEach{option->DropdownMenuItem(text={Text(option)},onClick={onSelect(option);expanded=false})}
-   }
-  }
- }
-}
-@Composable private fun Field(label:String,value:String,onChange:(String)->Unit){OutlinedTextField(value,onChange,label={Text(label)},modifier=Modifier.fillMaxWidth(),singleLine=true)}
-@Composable private fun Head(s:String){Text(s,color=BLUE,fontWeight=FontWeight.Bold,fontSize=12.sp,letterSpacing=1.sp,modifier=Modifier.padding(top=8.dp))}
-@Composable private fun Pending(p:Profile,busy:Boolean,error:String,onRefresh:()->Unit,onLogout:()->Unit){
- Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
-  Text("Vistraro Doctor",color=WHITE,fontSize=24.sp,fontWeight=FontWeight.Bold)
-  Text(if(p.status=="rejected")"APPLICATION REJECTED" else if(p.status=="suspended"||p.status=="blocked")"ACCOUNT RESTRICTED" else "PENDING ADMIN REVIEW",color=BLUE,fontWeight=FontWeight.Bold,fontSize=18.sp)
-  Text(p.name,color=WHITE,fontSize=20.sp);Text("Doctor ID: "+p.id,color=MUTED,fontSize=10.sp)
-  Text("Your registration is with Super Admin. Dashboard unlocks after approval.",color=MUTED,fontSize=13.sp)
-  if(error.isNotBlank())Text(error,color=Color(0xFFFF8795))
-  Button(onClick=onRefresh,enabled=!busy){Text("CHECK APPROVAL STATUS")};OutlinedButton(onClick=onLogout){Text("SIGN OUT")}
- }
-}
-@Composable private fun Dashboard(p:Profile,clinics:List<Clinic>,appointments:List<JsonObject>,clinicId:String,current:Int,last:Int,accepting:Boolean,platformFee:Double,settlement:SettlementPreference,busy:Boolean,error:String,note:String,
- onClinic:(String)->Unit,onNext:()->Unit,onToggle:()->Unit,onRefresh:()->Unit,onAppointment:(String,String)->Unit,onSaveClinic:(String,String,String,String,String,String,String,String,Boolean,String,String)->Unit,onLogout:()->Unit,onSaveProfile:(Map<String,String>,Uri?)->Unit,onSaveSettlement:(String,String,String)->Unit){
- var page by remember{mutableStateOf("Home")}
- val ctx=LocalContext.current
- val clinic=clinics.firstOrNull{it.id==clinicId}
- var clinicName by remember(clinic?.id){mutableStateOf(clinic?.name.orEmpty())}
- var clinicAddress by remember(clinic?.id){mutableStateOf(clinic?.address.orEmpty())}
- var clinicCity by remember(clinic?.id){mutableStateOf(clinic?.city.orEmpty())}
- var clinicPhone by remember(clinic?.id){mutableStateOf(clinic?.phone.orEmpty())}
- var clinicFee by remember(clinic?.id){mutableStateOf(if(clinic==null)"0" else (clinic.feePaise/100.0).toString())}
- var openingTime by remember(clinic?.id){mutableStateOf(clinic?.opening?.take(5)?:"09:00")}
- var closingTime by remember(clinic?.id){mutableStateOf(clinic?.closing?.take(5)?:"18:00")}
- var slotMinutes by remember(clinic?.id){mutableStateOf((clinic?.slot?:15).toString())}
- var bookingEnabled by remember(clinic?.id){mutableStateOf(clinic?.bookingEnabled?:true)}
- var bookingMode by remember(clinic?.id){mutableStateOf(clinic?.bookingMode?:"queue")}
- var paymentMode by remember(clinic?.id){mutableStateOf(clinic?.paymentCollectionMode?:"platform")}
- var payoutUpi by remember(p.id){mutableStateOf(settlement.upi)}
- var payoutPan by remember(p.id){mutableStateOf("")}
- var selectedSettlementMode by remember(p.id){mutableStateOf(settlement.mode)}
- var editName by remember(p.id){mutableStateOf(p.name)}
- var editEmail by remember(p.id){mutableStateOf(p.email)}
- var editPhone by remember(p.id){mutableStateOf(p.phone)}
- var editSpecialty by remember(p.id){mutableStateOf(p.specialty)}
- var editReg by remember(p.id){mutableStateOf(p.registrationNumber)}
- var editQualification by remember(p.id){mutableStateOf(p.qualification)}
- var editExperience by remember(p.id){mutableStateOf(p.experience.toString())}
- var editCity by remember(p.id){mutableStateOf(p.city)}
- var editState by remember(p.id){mutableStateOf(p.state)}
- var editBio by remember(p.id){mutableStateOf(p.bio)}
- var editDob by remember(p.id){mutableStateOf(p.dob)}
- var editGender by remember(p.id){mutableStateOf(p.gender)}
- var profilePhoto by remember(p.id){mutableStateOf<Uri?>(null)}
- val profilePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){profilePhoto=it}
- val tokenOf:(JsonObject)->Int={a->a.intValue("token_number",a.stringValue("token_number").toIntOrNull()?:0)}
- val statusOf:(JsonObject)->String={a->a.stringValue("status","pending").lowercase()}
- val nameOf:(JsonObject)->String={a->a.stringValue("patient_name_snapshot").ifBlank{try{a.getAsJsonObject("patients")?.stringValue("full_name","Patient")?:"Patient"}catch(_:Throwable){"Patient"}}}
- val serviceToday=SimpleDateFormat("yyyy-MM-dd",Locale.US).apply{timeZone=TimeZone.getTimeZone(clinic?.timezone?: "Asia/Kolkata")}.format(Date())
- val completed=appointments.filter{statusOf(it)=="completed"}
- val waiting=appointments.filter{it.stringValue("service_date",it.stringValue("starts_at").take(10))==serviceToday&&tokenOf(it)>current&&statusOf(it) !in listOf("cancelled","completed","no_show")}
- val nextPatient=waiting.minByOrNull{tokenOf(it)}
- val pending=appointments.count{statusOf(it) in listOf("pending","confirmed")}
- val collected=completed.sumOf{it.intValue("consultation_fee_paise",0)}
- @Composable fun metric(label:String,value:String,modifier:Modifier=Modifier){Card(modifier,colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(15.dp)){Column(Modifier.padding(14.dp)){Text(label,color=MUTED,fontSize=11.sp);Text(value,color=WHITE,fontSize=23.sp,fontWeight=FontWeight.Bold)}}}
- @Composable fun heading(title:String,sub:String=""){Column(verticalArrangement=Arrangement.spacedBy(3.dp)){Text(title,color=WHITE,fontSize=19.sp,fontWeight=FontWeight.Bold);if(sub.isNotBlank())Text(sub,color=MUTED,fontSize=11.sp)}}
- @Composable fun actionCard(title:String,detail:String,onClick:()->Unit){Card(Modifier.fillMaxWidth().clickable(onClick=onClick),colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(14.dp)){Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(title,color=WHITE,fontWeight=FontWeight.SemiBold);Text(detail,color=MUTED,fontSize=11.sp)};Text("›",color=MINT,fontSize=26.sp)}}}
- Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()){
-  Row(Modifier.fillMaxWidth().background(PANEL).padding(horizontal=18.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){Column{Text("Vistraro",color=WHITE,fontSize=21.sp,fontWeight=FontWeight.Black);Text("DOCTOR WORKSPACE",color=MUTED,fontSize=9.sp,letterSpacing=1.4.sp)};Text("Dr. "+p.name.substringBefore(" "),color=MINT,fontWeight=FontWeight.Bold)}
-  Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=15.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-   when(page){
-    "Home"->{
-     heading("Good day, Dr. "+p.name.substringBefore(" "),"Your clinic at a glance")
-     Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color(0xFF0D5965)),shape=RoundedCornerShape(20.dp)){Column(Modifier.padding(19.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){Text("LIVE TOKEN DESK",color=Color.White.copy(alpha=.8f),fontSize=10.sp,fontWeight=FontWeight.Bold);Text("#"+current,color=Color.White,fontSize=50.sp,fontWeight=FontWeight.Black);Text(if(nextPatient!=null)"Next: "+nameOf(nextPatient) else "No patient waiting",color=Color.White,fontSize=14.sp,fontWeight=FontWeight.SemiBold);Button(onClick={page="Queue"},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color.White,contentColor=Color(0xFF0D5965))){Text("OPEN QUEUE DESK")}}}
-     Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){metric("Bookings",appointments.size.toString(),Modifier.weight(1f));metric("Completed",completed.size.toString(),Modifier.weight(1f));metric("Waiting",waiting.size.toString(),Modifier.weight(1f))}
-     heading("Today’s work","Quick access to essential clinic operations")
-     actionCard("Appointments","View and manage all bookings"){page="Appointments"}
-     actionCard("Completed appointments",completed.size.toString()+" patients completed"){page="Completed"}
-     actionCard("Clinic & QR profile","Public clinic details and booking QR"){page="Clinic & QR"}
-     actionCard("Fees & Payments","Consultation pricing, platform fee and settlement preference"){page="Fees & Payments"}
-     actionCard("Clinic schedule","Opening hours, slot length and booking availability"){page="Schedule"}
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, true)
+        window.statusBarColor = android.graphics.Color.rgb(245, 248, 252)
+        window.navigationBarColor = android.graphics.Color.rgb(245, 248, 252)
+        setContent {
+            MaterialTheme {
+                Surface(Modifier.fillMaxSize(), color = Color(0xFFF5F8FC)) {
+                    UniversalProfessionalApp()
+                }
+            }
+        }
     }
-    "Queue"->{
-     heading("Queue management","Tap NEXT after the current consultation is finished")
-     Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color(0xFF0D5965)),shape=RoundedCornerShape(20.dp)){Column(Modifier.fillMaxWidth().padding(20.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(9.dp)){Text("NOW SERVING",color=Color.White.copy(alpha=.8f));Text("#"+current,color=Color.White,fontSize=60.sp,fontWeight=FontWeight.Black);Divider(color=Color.White.copy(alpha=.25f));Text("NEXT PATIENT",color=Color.White.copy(alpha=.8f),fontSize=10.sp);Text(nextPatient?.let{nameOf(it)}?:"No patient waiting",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold);Text(nextPatient?.let{"TOKEN #"+tokenOf(it)}?:"Queue is clear",color=Color.White.copy(alpha=.8f),fontSize=12.sp);Button(onClick=onNext,enabled=!busy&&nextPatient!=null&&clinicId.isNotBlank(),modifier=Modifier.fillMaxWidth().height(52.dp),colors=ButtonDefaults.buttonColors(containerColor=Color.White,contentColor=Color(0xFF0D5965))){Text(if(busy)"PLEASE WAIT…" else "NEXT  →",fontWeight=FontWeight.Bold)}}}
-     Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){metric("Visitors",appointments.size.toString(),Modifier.weight(1f));metric("Completed",completed.size.toString(),Modifier.weight(1f));metric("Waiting",waiting.size.toString(),Modifier.weight(1f))}
-     Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(15.dp)){Text("NEW TOKEN BOOKINGS",color=WHITE,fontWeight=FontWeight.Bold);Text(if(accepting)"Accepting new tokens" else "New tokens paused",color=MUTED,fontSize=12.sp);Switch(checked=accepting,onCheckedChange={onToggle()},enabled=!busy)}}
-     heading("Waiting list")
-     waiting.sortedBy{tokenOf(it)}.forEach{a->Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=PANEL)){Row(Modifier.fillMaxWidth().padding(13.dp),verticalAlignment=Alignment.CenterVertically){Text("#"+tokenOf(a),color=MINT,fontSize=20.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(nameOf(a),color=WHITE,fontWeight=FontWeight.SemiBold);Text(a.stringValue("starts_at").replace("T"," ").take(16),color=MUTED,fontSize=10.sp)}}}}
+
+    @SuppressLint("SetJavaScriptEnabled")
+    @Composable
+    private fun UniversalProfessionalApp() {
+        var webView by remember { mutableStateOf<WebView?>(null) }
+        var loading by remember { mutableStateOf(true) }
+        BackHandler(enabled = webView?.canGoBack() == true) {
+            webView?.goBack()
+        }
+        Box(Modifier.fillMaxSize()) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { context ->
+                    WebView(context).apply {
+                        webView = this
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.databaseEnabled = true
+                        settings.loadsImagesAutomatically = true
+                        settings.javaScriptCanOpenWindowsAutomatically = false
+                        settings.allowFileAccess = false
+                        settings.allowContentAccess = true
+                        settings.setSupportMultipleWindows(false)
+                        settings.userAgentString = settings.userAgentString + " VistraroApp/1.0"
+                        CookieManagerCompat.enableThirdPartyCookies(this)
+                        webViewClient = object : WebViewClient() {
+                            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                                loading = true
+                            }
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                loading = false
+                            }
+                            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                                val url = request?.url ?: return false
+                                if (url.scheme == "https" && url.host == "pleasant-forestgreen-toad-77.hostingersite.com") return false
+                                return try {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, url))
+                                    true
+                                } catch (_: Throwable) { false }
+                            }
+                        }
+                        webChromeClient = object : WebChromeClient() {
+                            override fun onShowFileChooser(
+                                view: WebView?,
+                                callback: ValueCallback<Array<Uri>>?,
+                                params: FileChooserParams?
+                            ): Boolean {
+                                fileCallback?.onReceiveValue(null)
+                                fileCallback = callback
+                                filePicker.launch("*/*")
+                                return true
+                            }
+                        }
+                        loadUrl(APP_HOME)
+                    }
+                },
+                update = { view -> webView = view }
+            )
+            if (loading) {
+                CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color(0xFF087F8C))
+            }
+        }
     }
-    "Appointments"->{
-     heading("Appointments",appointments.size.toString()+" total bookings")
-     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){metric("Pending",pending.toString(),Modifier.weight(1f));metric("Completed",completed.size.toString(),Modifier.weight(1f))}
-     appointments.forEach{a->val id=a.stringValue("id");val status=statusOf(a);Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(14.dp)){Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Row(verticalAlignment=Alignment.CenterVertically){Text("TOKEN #"+tokenOf(a),color=MINT,fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f));Text(status.uppercase(),color=if(status=="completed")MINT else BLUE,fontSize=10.sp,fontWeight=FontWeight.Bold)};Text(nameOf(a),color=WHITE,fontSize=16.sp,fontWeight=FontWeight.Bold);Text(a.stringValue("starts_at").replace("T"," ").take(16)+"  ·  "+a.stringValue("booking_code"),color=MUTED,fontSize=10.sp);Text("Consultation ₹"+(a.intValue("consultation_fee_paise")/100.0)+"  +  Platform ₹"+(a.intValue("booking_fee_paise")/100.0),color=MUTED,fontSize=11.sp);Text("Doctor payout: "+splitStatus(a).replace("_"," ").uppercase(),color=if(splitStatus(a)=="settled")MINT else BLUE,fontSize=10.sp);if(status!="completed"&&status!="cancelled"){Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){OutlinedButton(onClick={onAppointment(id,"confirmed")},modifier=Modifier.weight(1f),enabled=!busy){Text("CONFIRM")};Button(onClick={onAppointment(id,"completed")},modifier=Modifier.weight(1f),enabled=!busy){Text("COMPLETE")}}}}}}
-     if(appointments.isEmpty())Text("No appointments found.",color=MUTED)
+
+    override fun onDestroy() {
+        fileCallback?.onReceiveValue(null)
+        fileCallback = null
+        super.onDestroy()
     }
-    "Completed"->{heading("Completed appointments",completed.size.toString()+" consultations completed");completed.forEach{a->Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(14.dp)){Text("✓  COMPLETED · TOKEN #"+tokenOf(a),color=MINT,fontWeight=FontWeight.Bold);Text(nameOf(a),color=WHITE,fontSize=16.sp,fontWeight=FontWeight.Bold);Text(a.stringValue("starts_at").replace("T"," ").take(16),color=MUTED,fontSize=11.sp);Text(a.stringValue("booking_code"),color=MUTED,fontSize=10.sp)}}};if(completed.isEmpty())Text("Completed appointments will appear here.",color=MUTED)}
-    "Earnings"->{heading("Earnings","Consultation value from completed appointments");Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(18.dp)){Text("COMPLETED CONSULTATION VALUE",color=MUTED,fontSize=10.sp);Text("₹"+(collected/100.0),color=MINT,fontSize=32.sp,fontWeight=FontWeight.Black);Text(completed.size.toString()+" completed consultations",color=MUTED,fontSize=11.sp)}};Text("This is a summary of loaded consultation fees, not a payout statement.",color=MUTED,fontSize=11.sp)}
-    "Fees & Payments"->{val ctx=LocalContext.current;heading("Fees & Payments","Set your consultation fee and manage payout details");Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Text("CONSULTATION FEE",color=MINT,fontWeight=FontWeight.Bold,fontSize=12.sp);OutlinedTextField(clinicFee,{clinicFee=it.filter{ch->ch.isDigit()||ch=='.'}},label={Text("Patient consultation fee (₹)")},modifier=Modifier.fillMaxWidth(),singleLine=true);Text("The platform commission is deducted from the service fee. It is not shown as a separate customer charge.",color=MUTED,fontSize=11.sp);Text("PAYOUT ACCOUNT",color=MINT,fontWeight=FontWeight.Bold,fontSize=12.sp);Text("Add your UPI ID or bank account and IFSC in the Vistraro Business Workspace. Admin verification is required before payouts are enabled.",color=MUTED,fontSize=11.sp);Button(onClick={try{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("$BOOKING_BASE_URL/business")))}catch(_:Throwable){}},modifier=Modifier.fillMaxWidth()){Text("OPEN PAYOUT & BUSINESS SETTINGS")};Button(onClick={onSaveClinic(clinicName,clinicAddress,clinicCity,clinicPhone,clinicFee,openingTime,closingTime,slotMinutes,bookingEnabled,bookingMode,paymentMode)},enabled=!busy&&clinic!=null&&clinicFee.toDoubleOrNull()!=null&&clinicFee.toDoubleOrNull()!!>=0,modifier=Modifier.fillMaxWidth()){Text(if(busy)"SAVING…" else "SAVE CONSULTATION FEE")}}}}
-    "Clinic & QR"->{heading("Clinic & public profile","Manage your clinic details and share booking QR");clinics.forEach{c->val bookingUrl=BOOKING_BASE_URL.trimEnd('/')+"/book/"+c.qr;val qr=remember(c.qr){qrBitmap(bookingUrl)};Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.fillMaxWidth().padding(14.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)){Text(c.name,color=WHITE,fontWeight=FontWeight.Bold);Image(bitmap=qr.asImageBitmap(),contentDescription="Booking QR",modifier=Modifier.size(190.dp));Text("Scan to view doctor profile and book",color=MUTED,fontSize=11.sp);Text(bookingUrl,color=MINT,fontSize=10.sp);OutlinedTextField(clinicName,{clinicName=it},label={Text("Clinic name")},modifier=Modifier.fillMaxWidth(),singleLine=true);OutlinedTextField(clinicAddress,{clinicAddress=it},label={Text("Address")},modifier=Modifier.fillMaxWidth(),singleLine=true);OutlinedTextField(clinicCity,{clinicCity=it},label={Text("City")},modifier=Modifier.fillMaxWidth(),singleLine=true);OutlinedTextField(clinicPhone,{clinicPhone=it},label={Text("Clinic phone")},modifier=Modifier.fillMaxWidth(),singleLine=true);Text("PAYMENT COLLECTION",color=MINT,fontWeight=FontWeight.Bold,fontSize=11.sp);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=paymentMode=="platform",onClick={paymentMode="platform"},label={Text("Platform")});FilterChip(selected=paymentMode=="split",onClick={paymentMode="split"},enabled=p.cashfreeVendorStatus=="active",label={Text("Doctor UPI (Easy Split)")})};Text(if(paymentMode=="split")"Consultation fee settles to your verified UPI. Vistraro platform fee remains with Vistraro." else "The full booking payment is collected by Vistraro.",color=MUTED,fontSize=11.sp);Button(onClick={onSaveClinic(clinicName,clinicAddress,clinicCity,clinicPhone,clinicFee,openingTime,closingTime,slotMinutes,bookingEnabled,bookingMode,paymentMode)},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("SAVE CLINIC")};Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={val cm=ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager;cm.setPrimaryClip(android.content.ClipData.newPlainText("Booking link",bookingUrl))}){Text("COPY LINK")};Button(onClick={val send=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,"Book at "+c.name+": "+bookingUrl)};ctx.startActivity(Intent.createChooser(send,"Share booking link"))}){Text("SHARE")}}}}}}
-    "Schedule"->{heading("Clinic timings","Choose queue-based or fixed appointment booking");Text("BOOKING MODE",color=MINT,fontWeight=FontWeight.Bold,fontSize=11.sp);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=bookingMode=="queue",onClick={bookingMode="queue"},label={Text("Live queue")});FilterChip(selected=bookingMode=="fixed",onClick={bookingMode="fixed"},label={Text("Fixed slots")})};Text(if(bookingMode=="queue")"Patients choose Now or a date. You call each patient with NEXT; no appointment-time slots are shown." else "Patients can only select available slots based on your schedule and slot duration.",color=MUTED,fontSize=11.sp);OutlinedTextField(openingTime,{openingTime=it},label={Text("Opening time (HH:MM)")},modifier=Modifier.fillMaxWidth(),singleLine=true);OutlinedTextField(closingTime,{closingTime=it},label={Text("Closing time (HH:MM)")},modifier=Modifier.fillMaxWidth(),singleLine=true);if(bookingMode=="fixed")OutlinedTextField(slotMinutes,{slotMinutes=it.filter{ch->ch.isDigit()}},label={Text("Slot duration in minutes")},modifier=Modifier.fillMaxWidth(),singleLine=true);Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){Text("Accept online bookings",color=WHITE);Switch(checked=bookingEnabled,onCheckedChange={bookingEnabled=it})};Button(onClick={onSaveClinic(clinicName,clinicAddress,clinicCity,clinicPhone,clinicFee,openingTime,closingTime,slotMinutes,bookingEnabled,bookingMode,paymentMode)},enabled=!busy&&clinic!=null,modifier=Modifier.fillMaxWidth()){Text("SAVE SCHEDULE")};OutlinedButton(onClick=onToggle,modifier=Modifier.fillMaxWidth()){Text(if(accepting)"PAUSE NEW TOKENS" else "RESUME NEW TOKENS")}}
-    "More"->{heading("Workspace settings","Payments, clinic profile and account tools");actionCard("Fees & Payments","Consultation fee, platform fee and settlement preference"){page="Fees & Payments"};actionCard("Clinic & QR","Edit clinic details and share your booking QR"){page="Clinic & QR"};actionCard("Clinic schedule","Opening hours, booking mode and availability"){page="Schedule"};actionCard("Earnings","Completed consultation value and payout information"){page="Earnings"};actionCard("Completed appointments","Review completed patient visits"){page="Completed"};actionCard("Professional profile","Update your public doctor profile"){page="Profile"};OutlinedButton(onClick=onLogout,modifier=Modifier.fillMaxWidth()){Text("SIGN OUT")}}
-    "Profile"->{heading("Professional profile","Edit the details patients see on your public profile");Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Text(if(profilePhoto!=null)"New profile photo selected" else if(p.profileImageUrl.isNotBlank())"Profile photo on file" else "Add a professional photo",color=MINT,fontSize=11.sp);OutlinedButton(onClick={profilePicker.launch(arrayOf("image/jpeg","image/png","image/webp"))},modifier=Modifier.fillMaxWidth()){Text("CHOOSE PROFILE PHOTO")};OutlinedTextField(editName,{editName=it},label={Text("Full name")},modifier=Modifier.fillMaxWidth(),singleLine=true);OutlinedTextField(editEmail,{editEmail=it},label={Text("Email")},modifier=Modifier.fillMaxWidth(),singleLine=true);OutlinedTextField(editPhone,{editPhone=it.filter{ch->ch.isDigit()}.take(10)},label={Text("Mobile")},modifier=Modifier.fillMaxWidth(),singleLine=true);OutlinedTextField(editDob,{editDob=it},label={Text("Date of birth")},modifier=Modifier.fillMaxWidth(),singleLine=true);OutlinedTextField(editGender,{editGender=it},label={Text("Gender")},modifier=Modifier.fillMaxWidth(),singleLine=true);OutlinedTextField(editSpecialty,{editSpecialty=it},label={Text("Specialization")},modifier=Modifier.fillMaxWidth(),singleLine=true);OutlinedTextField(editReg,{editReg=it},label={Text("Registration number")},modifier=Modifier.fillMaxWidth(),singleLine=true);OutlinedTextField(editQualification,{editQualification=it},label={Text("Qualification")},modifier=Modifier.fillMaxWidth(),singleLine=true);OutlinedTextField(editExperience,{editExperience=it.filter{ch->ch.isDigit()}},label={Text("Experience (years)")},modifier=Modifier.fillMaxWidth(),singleLine=true);OutlinedTextField(editBio,{editBio=it},label={Text("Professional bio")},modifier=Modifier.fillMaxWidth(),minLines=3);OutlinedTextField(editCity,{editCity=it},label={Text("City")},modifier=Modifier.fillMaxWidth(),singleLine=true);OutlinedTextField(editState,{editState=it},label={Text("State")},modifier=Modifier.fillMaxWidth(),singleLine=true);Button(onClick={onSaveProfile(mapOf("name" to editName,"email" to editEmail,"phone" to editPhone,"dob" to editDob,"gender" to editGender,"specialty" to editSpecialty,"reg" to editReg,"qualification" to editQualification,"experience" to editExperience,"bio" to editBio,"city" to editCity,"state" to editState),profilePhoto)},enabled=!busy&&editName.isNotBlank()&&editPhone.length==10,modifier=Modifier.fillMaxWidth()){Text(if(busy)"SAVING…" else "SAVE PROFILE")};OutlinedButton(onClick=onLogout,modifier=Modifier.fillMaxWidth()){Text("SIGN OUT")}}}}
-   }
-   if(error.isNotBlank())Text(error,color=Color(0xFFB42318),fontSize=11.sp)
-   if(note.isNotBlank())Text(note,color=MINT,fontSize=11.sp)
-  }
-  Row(Modifier.fillMaxWidth().background(PANEL).padding(horizontal=4.dp,vertical=5.dp),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){listOf("Home","Appointments","Queue","More").forEach{label->TextButton(onClick={page=label},modifier=Modifier.weight(1f)){Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp)){Icon(when(label){"Home"->Icons.Default.Home;"Appointments"->Icons.Default.CalendarToday;"Queue"->Icons.Default.ViewList;else->Icons.Default.Person},contentDescription=label,tint=if(page==label)MINT else MUTED);Text(label,color=if(page==label)MINT else MUTED,fontSize=10.sp,fontWeight=if(page==label)FontWeight.Bold else FontWeight.Normal,maxLines=1)}}}}
- }
+}
+
+private object CookieManagerCompat {
+    fun enableThirdPartyCookies(view: WebView) {
+        android.webkit.CookieManager.getInstance().setAcceptCookie(true)
+        android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
+    }
 }
