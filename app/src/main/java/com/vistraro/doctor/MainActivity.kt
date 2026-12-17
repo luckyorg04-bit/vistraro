@@ -49,6 +49,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.gson.JsonObject
+import com.google.gson.JsonArray
 import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -294,7 +295,8 @@ private class Api(private val ctx:Context){
   if(c !in 200..299)throw Exception(msg(raw,"Payout and KYC details could not be saved"))
  }
  suspend fun walletSummary():JsonObject{val(c,raw)=req("rest/v1/rpc/get_doctor_wallet_summary","POST","{}");if(c !in 200..299)throw Exception(msg(raw,"Doctor wallet could not be loaded"));return JsonParser.parseString(raw).asJsonObject}
- suspend fun requestSettlement():JsonObject{val(c,raw)=req("rest/v1/rpc/request_doctor_settlement","POST","{}");if(c !in 200..299)throw Exception(msg(raw,"Settlement request could not be submitted"));return JsonParser.parseString(raw).asJsonObject}\n suspend fun settlementHistory(doctorId:String):JsonArray{val(c,raw)=req("rest/v1/doctor_settlement_requests?select=id,amount_paise,status,payment_reference,admin_note,receipt_path,requested_at,processed_at,updated_at&doctor_id=eq."+doctorId+"&order=requested_at.desc&limit=50");if(c !in 200..299)throw Exception(msg(raw,"Settlement history could not be loaded"));val rows=JsonParser.parseString(raw).asJsonArray;for(row in rows){val o=row.asJsonObject;val path=o.stringValue("receipt_path");if(path.isNotBlank()){val body=JsonObject().apply{addProperty("expiresIn",3600)};val(sc,sr)=req("storage/v1/object/sign/doctor-settlement-receipts/"+Uri.encode(path,"/"),"POST",body.toString());if(sc in 200..299){try{val signed=JsonParser.parseString(sr).asJsonObject.stringValue("signedURL");o.addProperty("receipt_url",base+"/storage/v1"+signed)}catch(_:Throwable){}}}};return rows}
+ suspend fun requestSettlement():JsonObject{val(c,raw)=req("rest/v1/rpc/request_doctor_settlement","POST","{}");if(c !in 200..299)throw Exception(msg(raw,"Settlement request could not be submitted"));return JsonParser.parseString(raw).asJsonObject}
+ suspend fun settlementHistory(doctorId:String):JsonArray{val(c,raw)=req("rest/v1/doctor_settlement_requests?select=id,amount_paise,status,payment_reference,admin_note,receipt_path,requested_at,processed_at,updated_at&doctor_id=eq."+doctorId+"&order=requested_at.desc&limit=50");if(c !in 200..299)throw Exception(msg(raw,"Settlement history could not be loaded"));val rows=JsonParser.parseString(raw).asJsonArray;for(row in rows){val o=row.asJsonObject;val path=o.stringValue("receipt_path");if(path.isNotBlank()){val body=JsonObject().apply{addProperty("expiresIn",3600)};val(sc,sr)=req("storage/v1/object/sign/doctor-settlement-receipts/"+Uri.encode(path,"/"),"POST",body.toString());if(sc in 200..299){try{val signed=JsonParser.parseString(sr).asJsonObject.stringValue("signedURL");o.addProperty("receipt_url",base+"/storage/v1"+signed)}catch(_:Throwable){}}}};return rows}
  suspend fun bookingFeeRupees():Double{
   val(c,raw)=req("rest/v1/rpc/get_public_booking_fee","POST","{}")
   if(c !in 200..299)return 0.0
