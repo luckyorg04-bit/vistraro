@@ -10,7 +10,8 @@ declare global { interface Window { Cashfree?: (options:{mode:"sandbox"|"product
 const url=SUPABASE_URL;
 const key=SUPABASE_PUBLISHABLE_KEY;
 const money=(paise:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:0,maximumFractionDigits:2}).format((paise||0)/100);
-const today=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};\nconst clinicDate=(offset=0,tz="Asia/Kolkata")=>{const parts=new Intl.DateTimeFormat("en-CA",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const y=Number(parts.find(p=>p.type==="year")?.value),m=Number(parts.find(p=>p.type==="month")?.value),d=Number(parts.find(p=>p.type==="day")?.value);return new Date(Date.UTC(y,m-1,d+offset)).toISOString().slice(0,10)};
+const today=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
+const clinicDate=(offset=0,tz="Asia/Kolkata")=>{const parts=new Intl.DateTimeFormat("en-CA",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const y=Number(parts.find(p=>p.type==="year")?.value),m=Number(parts.find(p=>p.type==="month")?.value),d=Number(parts.find(p=>p.type==="day")?.value);return new Date(Date.UTC(y,m-1,d+offset)).toISOString().slice(0,10)};
 
 export default function ClinicBookingPage(){
  const params=useParams<{slug:string}>(); const slug=params.slug;
