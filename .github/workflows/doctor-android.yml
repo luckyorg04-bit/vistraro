@@ -4,6 +4,8 @@ on:
     branches: [doctor-app, feature/cashfree-easy-split]
     paths:
       - 'app/**'
+      - 'src/app/business/**'
+      - 'src/app/b/**'
       - 'settings.gradle.kts'
       - 'build.gradle.kts'
       - 'gradle.properties'
