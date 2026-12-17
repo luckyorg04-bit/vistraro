@@ -45,6 +45,23 @@ Deno.serve(async(req:Request)=>{
   const orderId=String(order?.order_id||""), paymentId=String(payment?.cf_payment_id||"");
   const amount=Number(payment?.payment_amount), currency=String(payment?.payment_currency||order?.order_currency||"");
   if(!orderId||!paymentId||!Number.isFinite(amount)||!currency) return json({error:"Missing payment details"},400);
+  const {data:businessPay}=await supabase.from("business_payments").select("id,booking_id,amount_paise,status,metadata").eq("provider_order_id",orderId).maybeSingle();
+  if(businessPay){
+   if(currency!=="INR"||Math.round(amount*100)!==businessPay.amount_paise)return json({error:"Business payment amount mismatch"},400);
+   const {data:booking}=await supabase.from("business_bookings").select("id,business_account_id,business_location_id,platform_fee_paise,customer_name,booking_code").eq("id",businessPay.booking_id).single();
+   if(!booking)return json({error:"Business booking not found"},404);
+   if(businessPay.status!=="paid"){
+    const {error:updateError}=await supabase.from("business_payments").update({status:"paid",provider_payment_id:paymentId,updated_at:new Date().toISOString()}).eq("id",businessPay.id).neq("status","paid");
+    if(updateError)return json({error:updateError.message},500);
+    await supabase.from("business_bookings").update({status:"confirmed",payment_status:"paid",updated_at:new Date().toISOString()}).eq("id",booking.id);
+    const net=Math.max(0,businessPay.amount_paise-booking.platform_fee_paise);
+    const {error:ledgerError}=await supabase.from("business_wallet_ledger").insert({business_account_id:booking.business_account_id,business_location_id:booking.business_location_id,payment_id:businessPay.id,entry_type:"booking_credit",gross_amount_paise:businessPay.amount_paise,platform_fee_paise:booking.platform_fee_paise,net_amount_paise:net,description:"Paid booking "+booking.booking_code,metadata:{provider:"cashfree",provider_order_id:orderId,provider_payment_id:paymentId}});
+    if(ledgerError&& !String(ledgerError.message).includes("duplicate"))return json({error:ledgerError.message},500);
+    const {data:owner}=await supabase.from("business_accounts").select("owner_auth_user_id,display_name").eq("id",booking.business_account_id).single();
+    if(owner?.owner_auth_user_id)await supabase.from("platform_notifications").insert({recipient_user_id:owner.owner_auth_user_id,recipient_role:"business_user",business_account_id:booking.business_account_id,title:"New paid booking",body:"Payment received for booking "+booking.booking_code+". Your wallet has been updated.",category:"booking_payment",data:{booking_id:booking.id,booking_code:booking.booking_code}});
+   }
+   return json({received:true,business_booking:true,booking_code:booking.booking_code});
+  }
   const {data,error}=await supabase.rpc("confirm_cashfree_payment",{p_order_id:orderId,p_payment_id:paymentId,p_amount:amount,p_currency:currency});
   if(error) return json({error:error.message},500);
   const {data:row,error:readError}=await supabase.from("payments").select("id,status,metadata,split_status").eq("provider_order_id",orderId).maybeSingle();
