@@ -12,7 +12,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   }
   const body: unknown = await request.json().catch(() => null);
   const value = typeof body === "object" && body !== null ? body as Record<string, unknown> : {};
-  const status = value.status;
+  const status = typeof value.status === "string" ? value.status : "";
   const paymentReference = typeof value.paymentReference === "string" ? value.paymentReference.trim().slice(0, 160) : "";
   const adminNote = typeof value.adminNote === "string" ? value.adminNote.trim().slice(0, 1000) : null;
   if (!["processing", "paid", "rejected"].includes(String(status))) {
