@@ -8,7 +8,8 @@ const tables = {
   clinics: "id,name,doctor_id,address,city,booking_mode,payment_collection_mode,slot_minutes,opening_time,closing_time,is_active,created_at",
   payments: "id,appointment_id,doctor_id,purpose,amount_paise,currency,status,split_status,split_vendor_amount_paise,split_platform_amount_paise,split_reference,split_error,split_attempted_at,provider_order_id,provider_payment_id,created_at",
   settlements: "id,settlement_id,vendor_id,status,settlement_amount_paise,vendor_transaction_amount_paise,utr,payment_from,payment_till,settled_on,event_time,created_at",
-  activity: "id,actor_user_id,action,target_table,target_id,metadata,created_at"
+  activity: "id,actor_user_id,action,target_table,target_id,metadata,created_at",
+  business_accounts: "id,display_name,category_id,account_kind,phone,email,verification_status,account_status,created_at"
 } as const;
 
 export async function GET(request: NextRequest) {
