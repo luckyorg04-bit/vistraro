@@ -472,14 +472,14 @@ private class Api(private val ctx:Context){
  var page by remember{mutableStateOf("Home")}
  val ctx=LocalContext.current
  val clinic=clinics.firstOrNull{it.id==clinicId}
- var payoutMethod by remember(p.id){mutableStateOf(settlement.method)}
- var payoutUpi by remember(p.id){mutableStateOf(settlement.upi)}
- var payoutHolder by remember(p.id){mutableStateOf(settlement.accountHolder)}
- var payoutAccount by remember(p.id){mutableStateOf(settlement.bankAccount)}
- var payoutIfsc by remember(p.id){mutableStateOf(settlement.ifsc)}
- var payoutBank by remember(p.id){mutableStateOf(settlement.bankName)}
- var payoutPan by remember(p.id){mutableStateOf(settlement.pan)}
- var payoutTerms by remember(p.id){mutableStateOf(settlement.termsAccepted)}
+ var payoutMethod by remember(p.id,settlement.method){mutableStateOf(settlement.method)}
+ var payoutUpi by remember(p.id,settlement.upi){mutableStateOf(settlement.upi)}
+ var payoutHolder by remember(p.id,settlement.accountHolder){mutableStateOf(settlement.accountHolder)}
+ var payoutAccount by remember(p.id,settlement.bankAccount){mutableStateOf(settlement.bankAccount)}
+ var payoutIfsc by remember(p.id,settlement.ifsc){mutableStateOf(settlement.ifsc)}
+ var payoutBank by remember(p.id,settlement.bankName){mutableStateOf(settlement.bankName)}
+ var payoutPan by remember(p.id,settlement.pan){mutableStateOf(settlement.pan)}
+ var payoutTerms by remember(p.id,settlement.termsAccepted){mutableStateOf(settlement.termsAccepted)}
  var clinicName by remember(clinic?.id){mutableStateOf(clinic?.name.orEmpty())}
  var clinicAddress by remember(clinic?.id){mutableStateOf(clinic?.address.orEmpty())}
  var clinicCity by remember(clinic?.id){mutableStateOf(clinic?.city.orEmpty())}
