@@ -4,6 +4,7 @@ on:
     branches: [doctor-app]
     paths:
       - 'admin/**'
+      - 'src/app/admin/business-accounts/**'
       - 'app/**'
       - 'settings.gradle.kts'
       - 'build.gradle.kts'
