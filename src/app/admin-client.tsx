@@ -1,4 +1,5 @@
 "use client";
+// Shared feature controls are managed through the protected platform_features table.
 
 import { useCallback, useEffect, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
