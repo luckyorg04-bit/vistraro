@@ -143,6 +143,10 @@ private class AdminApi(ctx:Context){
   if(c !in 200..299)throw Exception(message(raw,"Unable to load vendor settlements"))
   return JsonParser.parseString(raw).asJsonArray
  }
+ suspend fun businessAccounts():JsonArray{val(c,raw)=request("rest/v1/business_accounts?select=id,owner_auth_user_id,display_name,email,phone,verification_status,account_status,created_at,business_categories(name)&order=created_at.desc&limit=250");if(c !in 200..299)throw Exception(message(raw,"Unable to load business accounts"));return JsonParser.parseString(raw).asJsonArray}
+ suspend fun businessPayouts():JsonArray{val(c,raw)=request("rest/v1/business_payout_accounts?select=id,business_account_id,payout_method,upi_vpa,account_holder_name,bank_account_last4,ifsc_code,verification_status,review_note&order=created_at.desc&limit=250");if(c !in 200..299)throw Exception(message(raw,"Unable to load payout accounts"));return JsonParser.parseString(raw).asJsonArray}
+ suspend fun reviewBusiness(id:String,status:String){val body=JsonObject().apply{addProperty("verification_status",status);addProperty("account_status",if(status=="verified")"active" else "pending")};val(c,raw)=request("rest/v1/business_accounts?id=eq.$id","PATCH",body.toString());if(c !in 200..299)throw Exception(message(raw,"Business review failed"))}
+ suspend fun reviewPayout(id:String,status:String){val body=JsonObject().apply{addProperty("verification_status",status);addProperty("review_note",if(status=="verified")"Approved by platform admin" else "Please correct payout details");addProperty("reviewed_at",java.time.Instant.now().toString())};val(c,raw)=request("rest/v1/business_payout_accounts?id=eq.$id","PATCH",body.toString());if(c !in 200..299)throw Exception(message(raw,"Payout review failed"))}
  suspend fun bookingFee():Int{
   val(c,raw)=request("rest/v1/rpc/get_admin_booking_fee","POST","{}")
   if(c !in 200..299)throw Exception(message(raw,"Unable to load platform fee"))
@@ -162,9 +166,9 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
  var logged by remember{mutableStateOf(api.isLogged())};var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")}
  var busy by remember{mutableStateOf(false)};var error by remember{mutableStateOf("")};var note by remember{mutableStateOf("")}
  var tab by remember{mutableStateOf("Overview")};var doctors by remember{mutableStateOf(emptyList<Doctor>())};var appointments by remember{mutableStateOf(JsonArray())};var payments by remember{mutableStateOf(JsonArray())};var settlements by remember{mutableStateOf(JsonArray())}
- var fee by remember{mutableIntStateOf(0)};var feeInput by remember{mutableStateOf("0")};var selected by remember{mutableStateOf<Detail?>(null)}
+ var businesses by remember{mutableStateOf(JsonArray())};var payouts by remember{mutableStateOf(JsonArray())};var fee by remember{mutableIntStateOf(0)};var feeInput by remember{mutableStateOf("0")};var selected by remember{mutableStateOf<Detail?>(null)}
  fun run(block:suspend()->Unit){scope.launch{busy=true;error="";note="";try{block()}catch(t:Throwable){error=t.message?: "Request failed"}finally{busy=false}}}
- fun refresh(){run{doctors=api.doctors();appointments=api.appointments();payments=api.payments();settlements=api.settlements();fee=api.bookingFee();feeInput=(fee/100.0).toString()}}
+ fun refresh(){run{doctors=api.doctors();appointments=api.appointments();payments=api.payments();settlements=api.settlements();businesses=api.businessAccounts();payouts=api.businessPayouts();fee=api.bookingFee();feeInput=(fee/100.0).toString()}}
  LaunchedEffect(logged){if(logged)refresh()}
  MaterialTheme(colorScheme=darkColorScheme(primary=TEAL,secondary=NAVY,background=BG,surface=PANEL,onSurface=INK)){
   Surface(Modifier.fillMaxSize(),color=BG){
@@ -206,7 +210,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
        item{ConsoleAction("02","APPOINTMENT MONITOR","Inspect platform bookings and current statuses","OPEN MODULE"){tab="Appointments";selected=null}}
        item{ConsoleAction("03","PAYMENT MONITOR","Inspect Cashfree collections and split status","OPEN MODULE"){tab="Payments";selected=null}}
        item{ConsoleAction("04","VENDOR SETTLEMENTS","Review settlement batches, UTRs and failures","OPEN MODULE"){tab="Settlements";selected=null}}
-       item{ConsoleAction("05","PLATFORM CONFIGURATION","Control booking fee and core settings","OPEN MODULE"){tab="Settings";selected=null}}
+       item{ConsoleAction("05","BUSINESS ACCOUNTS","Review professionals, businesses, groups and payout accounts","OPEN MODULE"){tab="Businesses";selected=null}}\n       item{ConsoleAction("06","PLATFORM CONFIGURATION","Control booking fee and core settings","OPEN MODULE"){tab="Settings";selected=null}}
        item{Text("LIVE DATA ONLY  ·  NO SIMULATED METRICS",color=MUTED,fontSize=9.sp,letterSpacing=1.sp,modifier=Modifier.padding(vertical=8.dp))}
       }
       "Doctors"->LazyColumn(Modifier.weight(1f).padding(horizontal=14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -227,6 +231,13 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
        items(settlements.elements()){a->val o=a.asJsonObject;Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(o.str("settlement_id"),fontWeight=FontWeight.Bold,color=INK);Text("Status: "+label(o.str("status")),color=TEAL,fontSize=11.sp);Text("Vendor: "+o.str("vendor_id"),color=MUTED,fontSize=10.sp);Text("Settlement ₹"+((o.get("settlement_amount_paise")?.asInt?:0)/100.0)+" · Vendor transaction ₹"+((o.get("vendor_transaction_amount_paise")?.asInt?:0)/100.0),color=MUTED,fontSize=11.sp);Text("UTR: "+o.str("utr").ifBlank{"—"},color=MUTED,fontSize=10.sp);Text("Period: "+o.str("payment_from")+" → "+o.str("payment_till"),color=MUTED,fontSize=10.sp)} }}
        if(settlements.size()==0)item{Text("No confirmed vendor settlements yet.",color=MUTED)}
       }
+      "Businesses"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+       item{Text("UNIVERSAL BUSINESS DIRECTORY",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL);Text("Review business profiles and payout account submissions.",fontSize=11.sp,color=MUTED)}
+       item{Text("BUSINESS PROFILES  ·  ${businesses.size()}",color=TEAL,fontWeight=FontWeight.Bold,fontSize=12.sp)}
+       items(businesses.elements()){v->val o=v.asJsonObject;Card(colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(12.dp)){Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(o.str("display_name"),color=INK,fontWeight=FontWeight.Bold);Text(o.str("email")+" · "+o.str("phone"),color=MUTED,fontSize=10.sp);Text("Status: "+label(o.str("verification_status"))+" · "+label(o.str("account_status")),color=TEAL,fontSize=11.sp);if(o.str("verification_status")!="verified")Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={run{api.reviewBusiness(o.str("id"),"verified");businesses=api.businessAccounts();note="Business profile approved."}},enabled=!busy){Text("APPROVE")};OutlinedButton(onClick={run{api.reviewBusiness(o.str("id"),"rejected");businesses=api.businessAccounts();note="Business profile marked for correction."}},enabled=!busy){Text("REJECT")}}}}}
+       item{Text("PAYOUT ACCOUNTS  ·  ${payouts.size()}",color=TEAL,fontWeight=FontWeight.Bold,fontSize=12.sp,modifier=Modifier.padding(top=10.dp))}
+       items(payouts.elements()){v->val o=v.asJsonObject;Card(colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(12.dp)){Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(if(o.str("payout_method")=="upi")"UPI · "+o.str("upi_vpa") else "Bank · ••••"+o.str("bank_account_last4")+" · "+o.str("ifsc_code"),color=INK,fontWeight=FontWeight.Bold);Text("Holder: "+o.str("account_holder_name")+" · "+label(o.str("verification_status")),color=MUTED,fontSize=11.sp);if(o.str("verification_status")=="pending")Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={run{api.reviewPayout(o.str("id"),"verified");payouts=api.businessPayouts();note="Payout account verified."}},enabled=!busy){Text("VERIFY")};OutlinedButton(onClick={run{api.reviewPayout(o.str("id"),"rejected");payouts=api.businessPayouts();note="Payout account rejected."}},enabled=!busy){Text("REJECT")}}}}}
+      }
       "More"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){item{Text("ADMINISTRATION",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL);Text("Additional platform controls and records",fontSize=11.sp,color=MUTED)};item{ConsoleAction("01","APPOINTMENTS","Review bookings and appointment status","OPEN MODULE"){tab="Appointments"}};item{ConsoleAction("02","VENDOR SETTLEMENTS","Review Cashfree settlement batches and UTRs","OPEN MODULE"){tab="Settlements"}};item{ConsoleAction("03","PLATFORM SETTINGS","Manage booking fee and platform configuration","OPEN MODULE"){tab="Settings"}}}
       "Settings"->Column(Modifier.weight(1f).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
        Text("PLATFORM CONFIGURATION",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL)
@@ -237,7 +248,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
        Text("Current saved fee: ₹"+(fee/100.0),color=TEAL,fontWeight=FontWeight.Bold)
       }
      }
-     NavigationBar(containerColor=NAVY,contentColor=TEAL){listOf("Overview","Doctors","Payments","More").forEach{item->NavigationBarItem(selected=tab==item,onClick={tab=item;selected=null},icon={Text(when(item){"Overview"->"⌂";"Doctors"->"⌘";"Payments"->"₹";else->"⋯"},fontSize=19.sp)},label={Text(item,fontSize=10.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=TEAL,selectedTextColor=TEAL,indicatorColor=GRID,unselectedIconColor=MUTED,unselectedTextColor=MUTED))}}
+     NavigationBar(containerColor=NAVY,contentColor=TEAL){listOf("Overview","Doctors","Businesses","Payments","More").forEach{item->NavigationBarItem(selected=tab==item,onClick={tab=item;selected=null},icon={Text(when(item){"Overview"->"⌂";"Doctors"->"⌘";"Businesses"->"▦";"Payments"->"₹";else->"⋯"},fontSize=19.sp)},label={Text(item,fontSize=10.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=TEAL,selectedTextColor=TEAL,indicatorColor=GRID,unselectedIconColor=MUTED,unselectedTextColor=MUTED))}}
     }
     if(selected!=null)DoctorReviewDialog(selected!!,busy,{selected=null},{url->try{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}catch(_:Throwable){}},{id,status->run{api.setDoctorStatus(id,status);doctors=api.doctors();selected=null;note="Doctor status updated."}})
    }
