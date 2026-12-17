@@ -1,0 +1,17 @@
+{
+  "name": "Vistraro Patient Booking",
+  "short_name": "Vistraro",
+  "description": "Clinic booking and live patient queue alerts",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#071018",
+  "theme_color": "#071018",
+  "icons": [
+    {
+      "src": "/vistraro-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
