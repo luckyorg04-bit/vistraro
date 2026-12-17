@@ -1,0 +1,14 @@
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values('business-verification','business-verification',false,10485760,array['application/pdf','image/jpeg','image/png','image/webp']) on conflict(id) do nothing;
+create table if not exists public.business_documents(id uuid primary key default gen_random_uuid(),business_account_id uuid not null references public.business_accounts(id) on delete cascade,document_type text not null,storage_path text not null,original_file_name text not null,review_status text not null default 'pending' check(review_status in('pending','approved','rejected')),review_note text,reviewed_by uuid references auth.users(id),reviewed_at timestamptz,created_at timestamptz not null default now(),unique(business_account_id,document_type,storage_path));
+alter table public.business_documents enable row level security;
+drop policy if exists "business owner reads documents" on public.business_documents;
+create policy "business owner reads documents" on public.business_documents for select to authenticated using(exists(select 1 from public.business_accounts a where a.id=business_account_id and (a.owner_auth_user_id=(select auth.uid()) or (select public.is_vistraro_super_admin()))));
+drop policy if exists "business owner uploads documents" on public.business_documents;
+create policy "business owner uploads documents" on public.business_documents for insert to authenticated with check(exists(select 1 from public.business_accounts a where a.id=business_account_id and a.owner_auth_user_id=(select auth.uid())) and review_status='pending');
+drop policy if exists "admin reviews business documents" on public.business_documents;
+create policy "admin reviews business documents" on public.business_documents for update to authenticated using((select public.is_vistraro_super_admin())) with check((select public.is_vistraro_super_admin()));
+grant select,insert on public.business_documents to authenticated;
+drop policy if exists "business docs upload own folder" on storage.objects;
+create policy "business docs upload own folder" on storage.objects for insert to authenticated with check(bucket_id='business-verification' and split_part(name,'/',1)=(select auth.uid())::text);
+drop policy if exists "business docs read own or admin" on storage.objects;
+create policy "business docs read own or admin" on storage.objects for select to authenticated using(bucket_id='business-verification' and (split_part(name,'/',1)=(select auth.uid())::text or (select public.is_vistraro_super_admin())));
