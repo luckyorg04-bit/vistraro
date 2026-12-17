@@ -135,7 +135,7 @@ private class AdminApi(ctx:Context){
   return JsonParser.parseString(raw).asJsonArray
  }
  suspend fun payments():JsonArray{
-  val(c,raw)=request("rest/v1/payments?select=id,provider_order_id,provider_payment_id,status,amount_paise,split_status,split_vendor_amount_paise,split_platform_amount_paise,split_reference,split_error&order=created_at.desc&limit=200")
+  val(c,raw)=request("rest/v1/payments?select=id,provider_order_id,provider_payment_id,status,amount_paise&order=created_at.desc&limit=200")
   if(c !in 200..299)throw Exception(message(raw,"Unable to load payment records"))
   return JsonParser.parseString(raw).asJsonArray
  }
@@ -233,7 +233,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
       }
       "Payments"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
        item{Text("CASHFREE PAYMENT MONITOR",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL);Text("Patient payments are collected into the Vistraro Cashfree merchant account. Doctor transfers are handled in Doctor Settlements.",fontSize=11.sp,color=MUTED)}
-       items(payments.elements()){a->val o=a.asJsonObject;Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(o.str("provider_order_id").ifBlank{"Payment "+o.str("id").take(8)},fontWeight=FontWeight.Bold,color=INK);Text("Payment: "+label(o.str("status"))+" · Split: "+label(o.str("split_status")),color=TEAL,fontSize=11.sp);Text("Total ₹"+((o.get("amount_paise")?.asInt?:0)/100.0)+" · Doctor ₹"+((o.get("split_vendor_amount_paise")?.asInt?:0)/100.0)+" · Platform ₹"+((o.get("split_platform_amount_paise")?.asInt?:0)/100.0),color=MUTED,fontSize=11.sp);if(o.str("split_reference").isNotBlank())Text("Split ref: "+o.str("split_reference"),color=MUTED,fontSize=10.sp);if(o.str("split_error").isNotBlank())Text("Error: "+o.str("split_error"),color=ALERT,fontSize=10.sp)} }}
+       items(payments.elements()){a->val o=a.asJsonObject;Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(o.str("provider_order_id").ifBlank{"Payment "+o.str("id").take(8)},fontWeight=FontWeight.Bold,color=INK);Text("Payment: "+label(o.str("status"))+" · Collection: Vistraro merchant account",color=TEAL,fontSize=11.sp);Text("Collected amount: ₹"+((o.get("amount_paise")?.asInt?:0)/100.0),color=MUTED,fontSize=11.sp)} }}
        if(payments.size()==0)item{Text("No payment records found.",color=MUTED)}
       }
       "Doctor Settlements"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
