@@ -2,7 +2,7 @@ name: Export Vistraro Web + QR System ZIP
 on:
   workflow_dispatch:
   push:
-    branches: [doctor-app, feature/manual-doctor-settlements, feature/doctor-registration-polish, fix/doctor-consultation-fee-sync]
+    branches: [doctor-app, feature/manual-doctor-settlements, feature/doctor-registration-polish, fix/doctor-consultation-fee-sync, feat/admin-clinic-pricing-dated-queue]
     paths:
       - '.github/workflows/export-source.yml'
       - 'HOSTINGER-DEPLOYMENT.md'
