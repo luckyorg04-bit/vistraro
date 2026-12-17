@@ -38,7 +38,8 @@ export default function AdminClient() {
   const [mobile,setMobile]=useState(false);
   const [feeValue,setFeeValue]=useState("");
   const [savedFee,setSavedFee]=useState(0);
-  const [savingFee,setSavingFee]=useState(false);\n  const [features,setFeatures]=useState<Array<{feature_key:string;title:string;description:string;enabled:boolean;sort_order:number}>>([]);
+  const [savingFee,setSavingFee]=useState(false);
+  const [features,setFeatures]=useState<Array<{feature_key:string;title:string;description:string;enabled:boolean;sort_order:number}>>([]);
   const [doctorDetail,setDoctorDetail]=useState<any>(null);
   const [loadingDoctor,setLoadingDoctor]=useState(false);
 
@@ -68,7 +69,16 @@ export default function AdminClient() {
     setSavedFee(amount);
   },[]);
 
-  const loadFeatures=useCallback(async()=>{\n    const response=await fetch("/api/admin/features",{cache:"no-store"});\n    const body=await response.json();\n    if(response.status===401){window.location.assign("/admin/login?session=expired");return;}\n    if(response.status===403){window.location.assign("/unauthorized");return;}\n    if(!response.ok) throw new Error(body.error??"Feature controls load failed");\n    setFeatures(body.features??[]);\n  },[]);\n\n  const refresh=useCallback(async()=>{
+  const loadFeatures=useCallback(async()=>{
+    const response=await fetch("/api/admin/features",{cache:"no-store"});
+    const body=await response.json();
+    if(response.status===401){window.location.assign("/admin/login?session=expired");return;}
+    if(response.status===403){window.location.assign("/unauthorized");return;}
+    if(!response.ok) throw new Error(body.error??"Feature controls load failed");
+    setFeatures(body.features??[]);
+  },[]);
+
+  const refresh=useCallback(async()=>{
     setBusy(true);setError("");
     try {
       if(active==="dashboard") await loadOverview();
@@ -103,7 +113,18 @@ export default function AdminClient() {
     finally {setLoadingDoctor(false);}
   }
 
-  async function toggleFeature(feature_key:string,enabled:boolean) {\n    setBusy(true);setError("");\n    try {\n      const response=await fetch("/api/admin/features",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({feature_key,enabled})});\n      const body=await response.json();\n      if(!response.ok) throw new Error(body.error??"Feature setting update failed");\n      setFeatures(current=>current.map(item=>item.feature_key===feature_key?body.feature:item));\n    } catch(e) {setError(e instanceof Error?e.message:"Feature setting update failed");}\n    finally {setBusy(false);}\n  }\n\n  async function saveFee() {
+  async function toggleFeature(feature_key:string,enabled:boolean) {
+    setBusy(true);setError("");
+    try {
+      const response=await fetch("/api/admin/features",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({feature_key,enabled})});
+      const body=await response.json();
+      if(!response.ok) throw new Error(body.error??"Feature setting update failed");
+      setFeatures(current=>current.map(item=>item.feature_key===feature_key?body.feature:item));
+    } catch(e) {setError(e instanceof Error?e.message:"Feature setting update failed");}
+    finally {setBusy(false);}
+  }
+
+  async function saveFee() {
     const amount=Number(feeValue);
     if(!Number.isFinite(amount)||amount<0||amount>1000||Math.round(amount*100)!==amount*100){setError("Enter a valid amount from ₹0 to ₹1,000 (maximum 2 decimal places).");return;}
     setSavingFee(true);setError("");
