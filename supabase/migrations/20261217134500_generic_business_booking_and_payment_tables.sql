@@ -41,8 +41,10 @@ begin
  fee:=case when mode='percentage' then ceil(service*coalesce(bp,500)/10000.0)::int else coalesce(fixedfee,l.customer_fee_paise,500) end;
  amount:=case when mode='percentage' then service else fee end;
  d:=(p_starts_at at time zone coalesce(l.timezone,'Asia/Kolkata'))::date;
+ if l.opening_time is not null and (p_starts_at at time zone coalesce(l.timezone,'Asia/Kolkata'))::time<l.opening_time then raise exception 'Selected time is before opening'; end if;
+ if l.closing_time is not null and (p_starts_at at time zone coalesce(l.timezone,'Asia/Kolkata'))::time>=l.closing_time then raise exception 'Selected time is after closing'; end if;
  perform pg_advisory_xact_lock(hashtext(l.id::text||d::text));
- if l.booking_mode='queue' then select coalesce(max(token_number),0)+1 into token from public.business_bookings where business_location_id=l.id and (starts_at at time zone coalesce(l.timezone,'Asia/Kolkata'))::date=d and status<>'cancelled'; else token:=null; end if;
+ if l.booking_mode='queue' then select coalesce(max(token_number),0)+1 into token from public.business_bookings where business_location_id=l.id and (starts_at at time zone coalesce(l.timezone,'Asia/Kolkata'))::date=d and status<>'cancelled'; else token:=null; if exists(select 1 from public.business_bookings x where x.business_location_id=l.id and x.starts_at=p_starts_at and x.status in('pending','confirmed')) then raise exception 'This appointment time is already booked'; end if; end if;
  insert into public.business_bookings(business_account_id,business_location_id,customer_name,customer_phone,starts_at,token_number,service_fee_paise,platform_fee_paise,amount_paise,status,payment_status)
  values(a.id,l.id,trim(p_customer_name),p_customer_phone,p_starts_at,token,service,fee,amount,'pending','pending') returning id,booking_code into b_id,b_code;
  insert into public.business_payments(booking_id,amount_paise,status,metadata) values(b_id,amount,'pending',jsonb_build_object('fee_mode',mode,'platform_fee_paise',fee,'service_fee_paise',service,'business_account_id',a.id)) returning id into p_id;
