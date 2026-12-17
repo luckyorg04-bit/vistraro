@@ -10,6 +10,8 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -59,7 +61,7 @@ private data class Doctor(val id:String,val name:String,val specialty:String,val
 private data class Document(val type:String,val name:String,val url:String?)
 private data class Detail(val doctor:JsonObject,val clinics:JsonArray,val documents:List<Document>,val schedules:JsonArray,val holidays:JsonArray)
 
-private class AdminApi(ctx:Context){
+private class AdminApi(private val ctx:Context){
  private val prefs=ctx.getSharedPreferences("vistraro_admin",Context.MODE_PRIVATE)
  private val http=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).build()
  private val base=BuildConfig.SUPABASE_URL.trimEnd('/')
@@ -151,6 +153,22 @@ private class AdminApi(ctx:Context){
   if(c !in 200..299)throw Exception(message(raw,"Unable to load doctor settlement requests"))
   return JsonParser.parseString(raw).asJsonArray
  }
+ suspend fun uploadSettlementReceipt(id:String,uri:Uri){
+  val mime=ctx.contentResolver.getType(uri)?:throw Exception("Receipt image type unavailable")
+  val ext=when(mime){"image/jpeg"->"jpg";"image/png"->"png";"image/webp"->"webp";else->throw Exception("Choose JPG, PNG or WebP receipt image")}
+  val bytes=withContext(Dispatchers.IO){ctx.contentResolver.openInputStream(uri)?.use{it.readBytes()}?:throw Exception("Could not read receipt image")}
+  if(bytes.isEmpty()||bytes.size>5*1024*1024)throw Exception("Receipt image must be 5 MB or smaller")
+  val path=id+"/receipt-"+System.currentTimeMillis()+"."+ext
+  val(c,raw)=withContext(Dispatchers.IO){
+   val encoded=path.split("/").joinToString("/") { Uri.encode(it) }
+   val b=Request.Builder().url(base+"/storage/v1/object/doctor-settlement-receipts/"+encoded).header("apikey",key).header("Authorization","Bearer "+access).header("Content-Type",mime).header("x-upsert","true").post(bytes.toRequestBody(mime.toMediaType()))
+   http.newCall(b.build()).execute().use{it.code to (it.body?.string()?: "")}
+  }
+  if(c !in 200..299)throw Exception(message(raw,"Receipt upload failed"))
+  val body=JsonObject().apply{addProperty("p_request_id",id);addProperty("p_receipt_path",path)}
+  val(rc,rr)=request("rest/v1/rpc/admin_set_settlement_receipt_path","POST",body.toString())
+  if(rc !in 200..299)throw Exception(message(rr,"Receipt record could not be saved"))
+ }
  suspend fun processDoctorSettlement(id:String,status:String,reference:String="",note:String=""){
   val body=JsonObject().apply{addProperty("p_request_id",id);addProperty("p_status",status);addProperty("p_payment_reference",reference.takeIf{it.isNotBlank()});addProperty("p_admin_note",note.takeIf{it.isNotBlank()})}
   val(c,raw)=request("rest/v1/rpc/admin_process_doctor_settlement","POST",body.toString())
@@ -178,7 +196,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
  val api=remember{AdminApi(ctx)};val scope=rememberCoroutineScope()
  var logged by remember{mutableStateOf(api.isLogged())};var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")}
  var busy by remember{mutableStateOf(false)};var error by remember{mutableStateOf("")};var note by remember{mutableStateOf("")}
- var tab by remember{mutableStateOf("Overview")};var doctors by remember{mutableStateOf(emptyList<Doctor>())};var appointments by remember{mutableStateOf(JsonArray())};var payments by remember{mutableStateOf(JsonArray())};var settlements by remember{mutableStateOf(JsonArray())};var doctorSettlements by remember{mutableStateOf(JsonArray())};var settlementRef by remember{mutableStateOf("")}
+ var tab by remember{mutableStateOf("Overview")};var doctors by remember{mutableStateOf(emptyList<Doctor>())};var appointments by remember{mutableStateOf(JsonArray())};var payments by remember{mutableStateOf(JsonArray())};var settlements by remember{mutableStateOf(JsonArray())};var doctorSettlements by remember{mutableStateOf(JsonArray())};var settlementRef by remember{mutableStateOf("")};var receiptForSettlement by remember{mutableStateOf("")};val receiptPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null&&receiptForSettlement.isNotBlank()){run{api.uploadSettlementReceipt(receiptForSettlement,uri);doctorSettlements=api.doctorSettlements();note="Settlement receipt uploaded.";receiptForSettlement=""}}}
  var fee by remember{mutableIntStateOf(0)};var feeInput by remember{mutableStateOf("0")};var selected by remember{mutableStateOf<Detail?>(null)}
  fun run(block:suspend()->Unit){scope.launch{busy=true;error="";note="";try{block()}catch(t:Throwable){error=t.message?: "Request failed"}finally{busy=false}}}
  fun refresh(){run{doctors=api.doctors();appointments=api.appointments();payments=api.payments();settlements=api.settlements();doctorSettlements=api.doctorSettlements();fee=api.bookingFee();feeInput=(fee/100.0).toString()}}
@@ -259,7 +277,8 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){OutlinedButton(onClick={val cm=ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager;cm.setPrimaryClip(ClipData.newPlainText("Bank account",details.str("bank_account_number")));note="Bank account number copied."}){Text("COPY ACCOUNT")};OutlinedButton(onClick={val cm=ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager;cm.setPrimaryClip(ClipData.newPlainText("IFSC",details.str("ifsc_code")));note="IFSC copied."}){Text("COPY IFSC")}}
           }else{Text("UPI ID: "+details.str("upi_vpa"),color=INK,fontSize=12.sp);OutlinedButton(onClick={val cm=ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager;cm.setPrimaryClip(ClipData.newPlainText("UPI ID",details.str("upi_vpa")));note="UPI ID copied."}){Text("COPY UPI ID")}}
           Text("PAN: "+details.str("pan_number"),color=MUTED,fontSize=11.sp)
-          if(o.str("payment_reference").isNotBlank())Text("Transfer ref: "+o.str("payment_reference"),color=TEAL,fontSize=11.sp)
+          if(o.str("payment_reference").isNotBlank())Text("Transfer ref: "+o.str("payment_reference"),color=TEAL,fontSize=11.sp);if(o.str("receipt_path").isNotBlank())Text("✓ Transfer receipt uploaded",color=TEAL,fontSize=11.sp);if(o.str("status")=="paid")Text("✓ SUCCESSFULLY TRANSFERRED",color=TEAL,fontWeight=FontWeight.Bold,fontSize=12.sp)
+          OutlinedButton(onClick={receiptForSettlement=o.str("id");receiptPicker.launch(arrayOf("image/jpeg","image/png","image/webp"))},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(if(o.str("receipt_path").isNotBlank())"REPLACE RECEIPT IMAGE" else "UPLOAD RECEIPT IMAGE")}
           if(o.str("status")!="paid"&&o.str("status")!="rejected"){
            OutlinedTextField(settlementRef,{settlementRef=it},label={Text("Bank / UPI transfer UTR")},singleLine=true,modifier=Modifier.fillMaxWidth())
            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
