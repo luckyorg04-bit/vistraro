@@ -29,10 +29,14 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_build_placeholder
         run: npm run build
-      - name: Package web app, QR booking routes and Supabase migrations
+      - name: Package complete deployable Next.js project at ZIP root
         run: |
           mkdir -p package
-          git archive HEAD src middleware.ts next.config.ts package.json tsconfig.json next-env.d.ts .env.example README.md HOSTINGER-DEPLOYMENT.md supabase | tar -x -C package
+          git archive HEAD src public supabase middleware.ts next.config.ts package.json tsconfig.json next-env.d.ts .env.example README.md HOSTINGER-DEPLOYMENT.md .gitignore | tar -x -C package
+          test -f package/package.json
+          test -d package/src/app
+          test -f package/next.config.ts
+          test -d package/public
           cp package-lock.json package/package-lock.json
           cd package
           zip -qr ../vistraro-web-qr-system.zip .
