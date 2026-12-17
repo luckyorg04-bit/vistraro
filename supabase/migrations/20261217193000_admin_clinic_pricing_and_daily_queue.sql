@@ -13,7 +13,7 @@ begin
   if not found then raise exception 'Clinic not found'; end if;
   return coalesce(p_fee_paise,-1);
 end $$;
-revoke all on function public.admin_set_clinic_platform_fee(uuid,integer) from public;
+revoke all on function public.admin_set_clinic_platform_fee(uuid,integer) from public, anon;
 grant execute on function public.admin_set_clinic_platform_fee(uuid,integer) to authenticated;
 
 create or replace function public.get_public_clinic(p_slug text)
