@@ -1,6 +1,6 @@
 package com.vistraro.admin
 
-// Release rebuild checkpoint: keep the Super Admin APK aligned with the shared Vistraro release.
+// Release rebuild checkpoint: Super Admin APK with manual doctor settlement review.
 
 import android.content.Context
 import android.content.Intent
