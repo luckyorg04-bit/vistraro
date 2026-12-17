@@ -163,6 +163,10 @@ private class AdminApi(ctx:Context){
   val(c,raw)=request("rest/v1/rpc/admin_set_booking_fee","POST",JsonObject().apply{addProperty("p_fee_paise",paise)}.toString())
   if(c !in 200..299)throw Exception(message(raw,"Unable to update platform fee"))
  }
+ suspend fun setClinicPlatformFee(clinicId:String,paise:Int){
+  val(c,raw)=request("rest/v1/rpc/admin_set_clinic_platform_fee","POST",JsonObject().apply{addProperty("p_clinic_id",clinicId);addProperty("p_fee_paise",paise)}.toString())
+  if(c !in 200..299)throw Exception(message(raw,"Unable to update clinic platform fee"))
+ }
 }
 private fun JsonObject.str(k:String)=get(k)?.takeUnless{it.isJsonNull}?.asString.orEmpty()
 private fun JsonArray.elements()=(0 until size()).map{get(it)}
@@ -282,7 +286,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
      }
      NavigationBar(containerColor=NAVY,contentColor=TEAL){listOf("Overview","Doctors","Payments","More").forEach{item->NavigationBarItem(selected=tab==item,onClick={tab=item;selected=null},icon={Text(when(item){"Overview"->"⌂";"Doctors"->"⌘";"Payments"->"₹";else->"⋯"},fontSize=19.sp)},label={Text(item,fontSize=10.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=TEAL,selectedTextColor=TEAL,indicatorColor=GRID,unselectedIconColor=MUTED,unselectedTextColor=MUTED))}}
     }
-    if(selected!=null)DoctorReviewDialog(selected!!,busy,{selected=null},{url->try{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}catch(_:Throwable){}},{id,status->run{api.setDoctorStatus(id,status);doctors=api.doctors();selected=null;note="Doctor status updated."}})
+    if(selected!=null)DoctorReviewDialog(selected!!,busy,{selected=null},{url->try{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}catch(_:Throwable){}},{id,status->run{api.setDoctorStatus(id,status);doctors=api.doctors();selected=null;note="Doctor status updated."}},{clinicId,feePaise->run{api.setClinicPlatformFee(clinicId,feePaise);selected=api.detail(selected?.doctor?.str("id")?:throw Exception("Doctor selection expired"));note="Clinic platform fee updated for new bookings."}})
    }
   }
  }
@@ -302,7 +306,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
  Card(modifier,colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(12.dp),border=androidx.compose.foundation.BorderStroke(1.dp,GRID)){Column(Modifier.padding(14.dp)){Text(title,color=MUTED,fontSize=9.sp,letterSpacing=1.sp);Text(value,color=TEAL,fontSize=25.sp,fontWeight=FontWeight.Black)}}
 }
 
-@Composable private fun DoctorReviewDialog(detail:Detail,busy:Boolean,onClose:()->Unit,onOpen:(String)->Unit,onStatus:(String,String)->Unit){
+@Composable private fun DoctorReviewDialog(detail:Detail,busy:Boolean,onClose:()->Unit,onOpen:(String)->Unit,onStatus:(String,String)->Unit,onSetClinicFee:(String,Int)->Unit){
  val d=detail.doctor
  AlertDialog(onDismissRequest=onClose,title={Text("Doctor application review",fontWeight=FontWeight.Bold)},text={
   Column(Modifier.heightIn(max=520.dp)){
@@ -310,7 +314,17 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
     item{Text(d.str("full_name")+" · "+d.str("status"),color=TEAL,fontWeight=FontWeight.Bold)}
     listOf("phone","email","date_of_birth","gender","specialty","registration_number","qualification","experience_years","bio","clinic_address","city","state","consultation_fee_paise","rejection_reason").forEach{k->item{val v=d.get(k);if(v!=null&&!v.isJsonNull)Text(label(k)+": "+if(k=="consultation_fee_paise")"₹"+(v.asInt/100.0) else v.asString,color=INK,fontSize=12.sp)}} 
     item{Text("CLINICS",color=TEAL,fontWeight=FontWeight.Bold)}
-    items(detail.clinics.elements()){c->val o=c.asJsonObject;Column{Text(o.str("name")+" · "+o.str("address")+" · "+o.str("city"),color=INK,fontSize=12.sp);Text("Consultation fee: ₹"+((o.get("consultation_fee_paise")?.asInt?:0)/100.0),color=TEAL,fontSize=12.sp,fontWeight=FontWeight.Bold)}}
+    items(detail.clinics.elements()){c->
+     val o=c.asJsonObject
+     var clinicFeeText by remember(o.str("id")){mutableStateOf(if(o.get("platform_fee_override_paise")==null||o.get("platform_fee_override_paise").isJsonNull)"" else (o.get("platform_fee_override_paise").asInt/100.0).toString())}
+     Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+      Text(o.str("name")+" · "+o.str("address")+" · "+o.str("city"),color=INK,fontSize=12.sp)
+      Text("Consultation fee: ₹"+((o.get("consultation_fee_paise")?.asInt?:0)/100.0),color=TEAL,fontSize=12.sp,fontWeight=FontWeight.Bold)
+      Text("Clinic-specific Vistraro platform fee (blank = global default)",color=MUTED,fontSize=10.sp)
+      OutlinedTextField(clinicFeeText,{clinicFeeText=it},label={Text("Fixed fee in INR")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),modifier=Modifier.fillMaxWidth())
+      Button(enabled=!busy&&clinicFeeText.toDoubleOrNull()!=null&&clinicFeeText.toDoubleOrNull()!!>=0&&clinicFeeText.toDoubleOrNull()!!<=1000,onClick={val amount=clinicFeeText.toDoubleOrNull()?:return@Button;if(amount*100%1.0!=0.0)return@Button;onSetClinicFee(o.str("id"),(amount*100).toInt())},modifier=Modifier.fillMaxWidth()){Text("SAVE CLINIC PLATFORM FEE")}
+     }
+    }
     item{Text("VERIFICATION DOCUMENTS",color=TEAL,fontWeight=FontWeight.Bold)}
     items(detail.documents){doc->Column{Text(label(doc.type)+": "+doc.name,color=INK,fontSize=12.sp);doc.url?.let{url->TextButton(onClick={onOpen(url)}){Text("OPEN DOCUMENT")}}?:Text("Document link unavailable",color=MUTED,fontSize=10.sp)}}
     item{Text("CLINIC HOLIDAYS",color=TEAL,fontWeight=FontWeight.Bold)}
