@@ -53,7 +53,7 @@ class MainActivity:ComponentActivity(){
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{AdminApp(this)}}
 }
 
-private data class Doctor(val id:String,val name:String,val specialty:String,val status:String,val phone:String,val city:String)
+private data class Doctor(val id:String,val name:String,val specialty:String,val status:String,val phone:String,val city:String,val consultationFeePaise:Int)
 private data class Document(val type:String,val name:String,val url:String?)
 private data class Detail(val doctor:JsonObject,val clinics:JsonArray,val documents:List<Document>,val schedules:JsonArray,val holidays:JsonArray)
 
@@ -100,9 +100,9 @@ private class AdminApi(ctx:Context){
   if(rc !in 200..299||rr.trim()!="true"){logout();throw Exception("This account is not authorized as Vistraro Super Admin.")}
  }
  suspend fun doctors():List<Doctor>{
-  val(c,raw)=request("rest/v1/doctors?select=id,full_name,specialty,status,phone,city&order=created_at.desc&limit=200")
+  val(c,raw)=request("rest/v1/doctors?select=id,full_name,specialty,status,phone,city,consultation_fee_paise&order=created_at.desc&limit=200")
   if(c !in 200..299)throw Exception(message(raw,"Unable to load doctors"))
-  return JsonParser.parseString(raw).asJsonArray.map{val o=it.asJsonObject;Doctor(o.str("id"),o.str("full_name"),o.str("specialty"),o.str("status"),o.str("phone"),o.str("city"))}
+  return JsonParser.parseString(raw).asJsonArray.map{val o=it.asJsonObject;Doctor(o.str("id"),o.str("full_name"),o.str("specialty"),o.str("status"),o.str("phone"),o.str("city"),o.get("consultation_fee_paise")?.asInt?:0)}
  }
  suspend fun detail(id:String):Detail{
   val(c,raw)=request("rest/v1/doctors?select=*&id=eq.$id&limit=1")
@@ -225,7 +225,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
       }
       "Doctors"->LazyColumn(Modifier.weight(1f).padding(horizontal=14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
        item{Text("DOCTOR ACCESS CONTROL",fontSize=21.sp,fontWeight=FontWeight.Black,color=TEAL);Text("Select an application to inspect profile, credentials and uploaded proof.",fontSize=11.sp,color=MUTED)}
-       items(doctors){d->Card(Modifier.fillMaxWidth().clickable{run{selected=api.detail(d.id)}},colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(12.dp)){Column(Modifier.padding(14.dp)){Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){Text(d.name,fontWeight=FontWeight.Bold,color=INK);Text(label(d.status),color=if(d.status=="pending")Color(0xFFB7791F) else TEAL,fontSize=10.sp)};Text(d.specialty+" · "+d.city,color=MUTED,fontSize=11.sp);Text(d.phone,color=MUTED,fontSize=11.sp);Text("VIEW APPLICATION  →",color=TEAL,fontSize=10.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=8.dp))}}}
+       items(doctors){d->Card(Modifier.fillMaxWidth().clickable{run{selected=api.detail(d.id)}},colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(12.dp)){Column(Modifier.padding(14.dp)){Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){Text(d.name,fontWeight=FontWeight.Bold,color=INK);Text(label(d.status),color=if(d.status=="pending")Color(0xFFB7791F) else TEAL,fontSize=10.sp)};Text(d.specialty+" · "+d.city,color=MUTED,fontSize=11.sp);Text(d.phone,color=MUTED,fontSize=11.sp);Text("Consultation fee: ₹"+(d.consultationFeePaise/100.0),color=TEAL,fontSize=12.sp,fontWeight=FontWeight.Bold);Text("VIEW APPLICATION  →",color=TEAL,fontSize=10.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=8.dp))}}}
       }
       "Appointments"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
        item{Text("GLOBAL APPOINTMENT MONITOR",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL)}
@@ -310,7 +310,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
     item{Text(d.str("full_name")+" · "+d.str("status"),color=TEAL,fontWeight=FontWeight.Bold)}
     listOf("phone","email","date_of_birth","gender","specialty","registration_number","qualification","experience_years","bio","clinic_address","city","state","consultation_fee_paise","rejection_reason").forEach{k->item{val v=d.get(k);if(v!=null&&!v.isJsonNull)Text(label(k)+": "+if(k=="consultation_fee_paise")"₹"+(v.asInt/100.0) else v.asString,color=INK,fontSize=12.sp)}} 
     item{Text("CLINICS",color=TEAL,fontWeight=FontWeight.Bold)}
-    items(detail.clinics.elements()){c->val o=c.asJsonObject;Text(o.str("name")+" · "+o.str("address")+" · "+o.str("city"),color=INK,fontSize=12.sp)}
+    items(detail.clinics.elements()){c->val o=c.asJsonObject;Column{Text(o.str("name")+" · "+o.str("address")+" · "+o.str("city"),color=INK,fontSize=12.sp);Text("Consultation fee: ₹"+((o.get("consultation_fee_paise")?.asInt?:0)/100.0),color=TEAL,fontSize=12.sp,fontWeight=FontWeight.Bold)}}
     item{Text("VERIFICATION DOCUMENTS",color=TEAL,fontWeight=FontWeight.Bold)}
     items(detail.documents){doc->Column{Text(label(doc.type)+": "+doc.name,color=INK,fontSize=12.sp);doc.url?.let{url->TextButton(onClick={onOpen(url)}){Text("OPEN DOCUMENT")}}?:Text("Document link unavailable",color=MUTED,fontSize=10.sp)}}
     item{Text("CLINIC HOLIDAYS",color=TEAL,fontWeight=FontWeight.Bold)}
