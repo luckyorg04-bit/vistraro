@@ -185,8 +185,8 @@ private class Api(private val ctx:Context){
   val userId=uid?:throw Exception("Session expired. Please sign in again.")
   val d=JsonObject().apply{
    addProperty("auth_user_id",userId);addProperty("full_name",v["name"]);addProperty("email",v["email"]);addProperty("phone",v["phone"])
-   addProperty("specialty",v["specialty"]);addProperty("registration_number",v["reg"]);addProperty("qualification",v["qualification"]);addProperty("experience_years",v["experience"]?.takeWhile{it.isDigit()}?.toIntOrNull()?:0)
-   addProperty("bio",v["bio"]);addProperty("date_of_birth",v["dob"]?.takeIf{it.isNotBlank()});addProperty("gender",v["gender"])
+   addProperty("specialty",if(v["specialty"]=="Other")v["specialty_other"] else v["specialty"]);addProperty("registration_number",v["reg"]);addProperty("qualification",if(v["qualification"]=="Other")v["qualification_other"] else v["qualification"]);addProperty("experience_years",v["experience"]?.takeWhile{it.isDigit()}?.toIntOrNull()?:0)
+   addProperty("bio",v["bio"]);addProperty("date_of_birth",v["dob"]?.takeIf{it.matches(Regex("^\\d{2}/\\d{2}/\\d{4}$"))}?.let{val parts=it.split("/");parts[2]+"-"+parts[1]+"-"+parts[0]});addProperty("gender",if(v["gender"]=="Other")v["gender_other"] else v["gender"])
    addProperty("clinic_address",v["address"]);addProperty("city",v["city"]);addProperty("state",v["state"])
    addProperty("consultation_fee_paise",((v["fee"]?.toDoubleOrNull()?:0.0)*100).toInt());addProperty("booking_fee_paise",((v["booking"]?.toDoubleOrNull()?:0.0)*100).toInt())
    addProperty("profile_completed",true)
@@ -390,11 +390,15 @@ private class Api(private val ctx:Context){
   LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top=10.dp),contentPadding=PaddingValues(bottom=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
    if(step==1){
     item{Head("1. PERSONAL & PROFESSIONAL DETAILS")}
-    listOf("name" to "Full name","email" to "Email address","phone" to "Mobile number","dob" to "Date of birth (YYYY-MM-DD)").forEach{(k,l)->item{Field(l,state[k].orEmpty()){state[k]=it}}}
-    item{ChoiceField("Gender",state["gender"].orEmpty(),listOf("Male","Female","Other")){state["gender"]=it}}
-    item{ChoiceField("Specialization",state["specialty"].orEmpty(),listOf("General Physician","Cardiologist","Dermatologist","Dentist","Pediatrician","Gynecologist","Orthopedic","Neurologist","Psychiatrist","ENT","Ophthalmologist","Other")){state["specialty"]=it}}
+    listOf("name" to "Full name","email" to "Email address","phone" to "Mobile number").forEach{(k,l)->item{Field(l,state[k].orEmpty()){state[k]=it}}}
+    item{DateOfBirthField(state["dob"].orEmpty()){state["dob"]=it}}
+    item{ChoiceField("Gender",state["gender"].orEmpty(),listOf("Male","Female","Other")){state["gender"]=it;state["gender_other"]=""}}
+    if(state["gender"]=="Other")item{Field("Specify gender",state["gender_other"].orEmpty()){state["gender_other"]=it}}
+    item{ChoiceField("Specialization",state["specialty"].orEmpty(),listOf("General Physician","Cardiologist","Dermatologist","Dentist","Pediatrician","Gynecologist","Orthopedic","Neurologist","Psychiatrist","ENT","Ophthalmologist","Other")){state["specialty"]=it;state["specialty_other"]=""}}
+    if(state["specialty"]=="Other")item{Field("Specify specialization",state["specialty_other"].orEmpty()){state["specialty_other"]=it}}
     item{Field("Medical registration number",state["reg"].orEmpty()){state["reg"]=it}}
-    item{ChoiceField("Qualification",state["qualification"].orEmpty(),listOf("MBBS","BDS","BAMS","BHMS","BUMS","MD","MS","DNB","MDS","DM","MCh","Other")){state["qualification"]=it}}
+    item{ChoiceField("Qualification",state["qualification"].orEmpty(),listOf("MBBS","BDS","BAMS","BHMS","BUMS","MD","MS","DNB","MDS","DM","MCh","Other")){state["qualification"]=it;state["qualification_other"]=""}}
+    if(state["qualification"]=="Other")item{Field("Specify qualification",state["qualification_other"].orEmpty()){state["qualification_other"]=it}}
     item{ChoiceField("Experience (years)",state["experience"].orEmpty(),listOf("0","1","2","3","4","5","6-10","11-15","16-20","20+","Other")){state["experience"]=it}}
     item{Field("Professional bio (optional)",state["bio"].orEmpty()){state["bio"]=it}}
    }else if(step==2){
@@ -420,7 +424,7 @@ private class Api(private val ctx:Context){
     items(docs){Text("✓ "+it.type.replace("_"," ")+": "+it.name,color=MINT,fontSize=11.sp)}
     item{Head("APPLICATION SUMMARY")}
     listOf("Doctor" to state["name"],"Specialty" to state["specialty"],"Qualification" to state["qualification"],"Experience" to state["experience"],"Clinic" to state["clinic"],"City" to state["city"],"Consultation fee" to state["fee"]).forEach{(k,v)->item{Text(k+": "+v.orEmpty(),color=WHITE,fontSize=12.sp)}}
-    item{Text("Medical registration and degree certificates are mandatory. Admin approval is required before dashboard access.",color=MUTED,fontSize=11.sp)}
+    item{Text("Any 3 of these 4 verification documents are compulsory. Admin approval is required before dashboard access.",color=MUTED,fontSize=11.sp)}
    }else{
     item{Head("4. PAYOUT DETAILS, KYC & CONSENT")}
     item{Text("All patient payments are collected by Vistraro. Your consultation earnings are paid manually after you request settlement.",color=MUTED,fontSize=11.sp)}
@@ -439,7 +443,7 @@ private class Api(private val ctx:Context){
   }
   Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(16.dp)){Row(Modifier.fillMaxWidth().padding(10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){
    if(step>1)OutlinedButton(onClick={step--},modifier=Modifier.weight(0.85f).heightIn(min=48.dp),shape=RoundedCornerShape(12.dp)){Text("BACK")}
-   Button(onClick={if(step<4)step++ else onSubmit()},enabled=!busy&&when(step){1->listOf("name","email","phone","specialty","reg","qualification","experience").all{!state[it].isNullOrBlank()};2->listOf("clinic","postal","address","city","state","fee","opening","closing","slot").all{!state[it].isNullOrBlank()}&&state["postal"]?.length==6;3->docs.any{it.type=="medical_registration"}&&docs.any{it.type=="degree_certificate"};else->state["terms_accepted"]=="true"&&Regex("^[A-Z]{5}[0-9]{4}[A-Z]$").matches(state["pan"].orEmpty())&&(if(state["payout_method"]=="bank")state["account_holder"].orEmpty().isNotBlank()&&Regex("^[0-9]{8,24}$").matches(state["bank_account"].orEmpty())&&state["bank_name"].orEmpty().isNotBlank()&&Regex("^[A-Z]{4}0[A-Z0-9]{6}$").matches(state["ifsc"].orEmpty()) else Regex("^[A-Za-z0-9._-]{1,50}@[A-Za-z0-9.-]{2,50}$").matches(state["payout_upi"].orEmpty()))},modifier=Modifier.weight(1.5f).heightIn(min=48.dp),shape=RoundedCornerShape(12.dp)){Text(if(step<4)"CONTINUE" else if(busy)"SUBMITTING..." else "SUBMIT APPLICATION",maxLines=1,overflow=TextOverflow.Ellipsis)}
+   Button(onClick={if(step<4)step++ else onSubmit()},enabled=!busy&&when(step){1->listOf("name","email","phone","specialty","reg","qualification","experience").all{!state[it].isNullOrBlank()};2->listOf("clinic","postal","address","city","state","fee","opening","closing","slot").all{!state[it].isNullOrBlank()}&&state["postal"]?.length==6;3->docs.size>=3;else->state["terms_accepted"]=="true"&&Regex("^[A-Z]{5}[0-9]{4}[A-Z]$").matches(state["pan"].orEmpty())&&(if(state["payout_method"]=="bank")state["account_holder"].orEmpty().isNotBlank()&&Regex("^[0-9]{8,24}$").matches(state["bank_account"].orEmpty())&&state["bank_name"].orEmpty().isNotBlank()&&Regex("^[A-Z]{4}0[A-Z0-9]{6}$").matches(state["ifsc"].orEmpty()) else Regex("^[A-Za-z0-9._-]{1,50}@[A-Za-z0-9.-]{2,50}$").matches(state["payout_upi"].orEmpty()))},modifier=Modifier.weight(1.5f).heightIn(min=48.dp),shape=RoundedCornerShape(12.dp)){Text(if(step<4)"CONTINUE" else if(busy)"SUBMITTING..." else "SUBMIT APPLICATION",maxLines=1,overflow=TextOverflow.Ellipsis)}
   }}
  }
 }
@@ -448,12 +452,13 @@ private class Api(private val ctx:Context){
  Column(verticalArrangement=Arrangement.spacedBy(3.dp)){
   Text(label,color=MUTED,fontSize=12.sp)
   Box{
-   OutlinedTextField(value=value,onValueChange={onSelect(it)},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Select or type")},trailingIcon={TextButton(onClick={expanded=!expanded}){Text("▼")}})
-   DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){
-    options.forEach{option->DropdownMenuItem(text={Text(option)},onClick={onSelect(option);expanded=false})}
-   }
+   OutlinedTextField(value=value,onValueChange={},readOnly=true,modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Select an option")},trailingIcon={TextButton(onClick={expanded=!expanded}){Text("▼")}})
+   DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){options.forEach{option->DropdownMenuItem(text={Text(option)},onClick={onSelect(option);expanded=false})}}
   }
  }
+}
+@Composable private fun DateOfBirthField(value:String,onChange:(String)->Unit){
+ OutlinedTextField(value=value,onValueChange={raw->val d=raw.filter{it.isDigit()}.take(8);onChange(buildString{d.forEachIndexed{index,ch->if(index==2||index==4)append('/');append(ch)}})},label={Text("Date of birth (DD/MM/YYYY)")},placeholder={Text("DD/MM/YYYY")},modifier=Modifier.fillMaxWidth(),singleLine=true,keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Number))
 }
 @Composable private fun Field(label:String,value:String,onChange:(String)->Unit){OutlinedTextField(value,onChange,label={Text(label)},modifier=Modifier.fillMaxWidth(),singleLine=true)}
 @Composable private fun Head(s:String){Text(s,color=BLUE,fontWeight=FontWeight.Bold,fontSize=12.sp,letterSpacing=1.sp,modifier=Modifier.padding(top=8.dp))}
