@@ -61,7 +61,7 @@ export default function DoctorPortal(){
  }
  async function requestSettlement(){
   setBusy(true);setError("");setNotice("");
-  try{const {data,error}=await supabase.rpc("request_doctor_settlement");if(error)throw error;setNotice("Settlement request submitted. Vistraro Super Admin has been notified.");await load();}
+  try{const {data,error}=await supabase.rpc("request_doctor_settlement");if(error)throw error;setNotice("Settlement request received. Please allow up to 10 minutes for review and processing.");await load();}
   catch(e:any){setError(e?.message??"Settlement request could not be submitted.");}
   finally{setBusy(false);}
  }
