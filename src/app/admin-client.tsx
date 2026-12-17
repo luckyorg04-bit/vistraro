@@ -79,6 +79,11 @@ export default function AdminClient() {
   },[active,query,loadOverview,loadRecords,loadSettings]);
 
   useEffect(()=>{void refresh();},[refresh]);
+  useEffect(()=>{
+    if(active!=="doctor_settlements")return;
+    const timer=window.setInterval(()=>{void loadRecords("doctor_settlements",query);},10000);
+    return()=>window.clearInterval(timer);
+  },[active,query,loadRecords]);
 
   async function changeStatus(row:RecordRow,status:string) {
     const id=String(row.id??"");
