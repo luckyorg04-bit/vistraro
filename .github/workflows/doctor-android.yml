@@ -6,6 +6,7 @@ on:
       - 'app/**'
       - 'src/app/business/**'
       - 'src/app/b/**'
+      - '.github/workflows/doctor-android.yml'
       - 'settings.gradle.kts'
       - 'build.gradle.kts'
       - 'gradle.properties'
