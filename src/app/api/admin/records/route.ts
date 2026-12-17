@@ -8,6 +8,7 @@ const tables = {
   clinics: "id,name,doctor_id,address,city,booking_mode,payment_collection_mode,slot_minutes,opening_time,closing_time,is_active,created_at",
   payments: "id,appointment_id,doctor_id,purpose,amount_paise,currency,status,split_status,split_vendor_amount_paise,split_platform_amount_paise,split_reference,split_error,split_attempted_at,provider_order_id,provider_payment_id,created_at",
   settlements: "id,settlement_id,vendor_id,status,settlement_amount_paise,vendor_transaction_amount_paise,utr,payment_from,payment_till,settled_on,event_time,created_at",
+  doctor_settlements: "id,doctor_id,amount_paise,status,payout_details_snapshot,payment_reference,admin_note,requested_at,doctors(full_name,phone,email)",
   activity: "id,actor_user_id,action,target_table,target_id,metadata,created_at"
 } as const;
 
@@ -18,7 +19,7 @@ export async function GET(request: NextRequest) {
   if (!type || !(type in tables)) return NextResponse.json({ error: "Unknown record type." }, { status: 400 });
   const limit = Math.min(Math.max(Number(request.nextUrl.searchParams.get("limit") ?? 100), 1), 200);
   const query = request.nextUrl.searchParams.get("q")?.trim() ?? "";
-  const table = type === "activity" ? "admin_audit_logs" : type === "settlements" ? "cashfree_vendor_settlements" : type;
+  const table = type === "activity" ? "admin_audit_logs" : type === "settlements" ? "cashfree_vendor_settlements" : type === "doctor_settlements" ? "doctor_settlement_requests" : type;
   // The selected columns and table are validated against the allowlist above.
   // Supabase generated union types become excessively complex for this dynamic query.
   const db = context.supabase as any;
@@ -27,7 +28,7 @@ export async function GET(request: NextRequest) {
   if (query) {
     const searchable: Partial<Record<keyof typeof tables, string>> = {
       doctors: "full_name", patients: "full_name", appointments: "booking_code",
-      clinics: "name", payments: "purpose", settlements: "settlement_id", activity: "action"
+      clinics: "name", payments: "purpose", settlements: "settlement_id", doctor_settlements: "status", activity: "action"
     };
     const column = searchable[type];
     if (column) builder = builder.ilike(column, `%${query.replace(/[%_,]/g, " ")}%`);
