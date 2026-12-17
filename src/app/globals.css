@@ -130,3 +130,5 @@ th{background:#f4f9fd;color:#647d91;border-color:#e1ebf2}td{color:#405a70;border
 .workspace-shortcuts button{border:1px solid #dfe8ef;background:#fff;color:#164b5b;border-radius:13px;padding:14px 16px;text-align:left;font-weight:750;display:flex;justify-content:space-between;cursor:pointer}
 .workspace-shortcuts button span{font-size:18px}
 @media(max-width:700px){.workspace-shell{padding:12px!important}.workspace-shell>header{padding:15px;align-items:flex-start!important}.workspace-welcome{padding:20px;display:block}.workspace-status{display:inline-block;margin-top:14px}.workspace-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.workspace-metrics>div{padding:13px}.workspace-metrics strong{font-size:21px}.workspace-shortcuts{grid-template-columns:1fr}.workspace-nav{margin-right:-4px}.workspace-shell section[style*="background"]{padding:17px!important}}
+
+.workspace-shell [hidden]{display:none!important}
