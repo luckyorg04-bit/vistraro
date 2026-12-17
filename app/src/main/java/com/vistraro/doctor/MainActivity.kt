@@ -68,7 +68,7 @@ private const val BOOKING_BASE_URL = "https://pleasant-forestgreen-toad-77.hosti
 private val BG=Color(0xFFF5F8FC); private val PANEL=Color(0xFFFFFFFF); private val MINT=Color(0xFF087F8C); private val BLUE=Color(0xFF2463A6); private val WHITE=Color(0xFF172B3A); private val MUTED=Color(0xFF637587)
 class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);WindowCompat.setDecorFitsSystemWindows(window,true);setContent{DoctorApp(this)}}}
 private data class Profile(val id:String,val name:String,val status:String,val specialty:String,val email:String="",val phone:String="",val registrationNumber:String="",val qualification:String="",val experience:Int=0,val city:String="",val state:String="",val profileImageUrl:String="",val bio:String="",val dob:String="",val gender:String="",val cashfreeVendorStatus:String="not_started",val cashfreeVendorMasked:String="")
-private data class SettlementPreference(val mode:String="not_configured",val upi:String="")
+private data class SettlementPreference(val mode:String="platform_managed",val upi:String="",val method:String="upi",val accountHolder:String="",val bankAccount:String="",val ifsc:String="",val bankName:String="",val pan:String="",val termsAccepted:Boolean=false)
 private data class Clinic(val id:String,val name:String,val qr:String,val address:String="",val city:String="",val phone:String="",val feePaise:Int=0,val opening:String="09:00:00",val closing:String="18:00:00",val slot:Int=15,val bookingEnabled:Boolean=true,val bookingMode:String="queue",val timezone:String="Asia/Kolkata",val paymentCollectionMode:String="platform")
 private data class Doc(val type:String,val uri:Uri,val name:String,val mime:String)
 private fun JsonObject.stringValue(key:String, default:String=""):String { val e=get(key) ?: return default; return if(e.isJsonNull || !e.isJsonPrimitive) default else e.asString }
@@ -216,8 +216,7 @@ private class Api(private val ctx:Context){
    req("rest/v1/clinics","POST",clinic.toString())
   }
   if(cc !in 200..299)throw Exception("Doctor profile saved, but clinic setup failed: "+msg(cr,"Clinic error"))
-  val settlementMode=v["settlement_mode"].orEmpty();val settlementUpi=v["payout_upi"].orEmpty()
-  if(settlementMode in listOf("platform_managed","cashfree_easy_split")&&settlementUpi.isNotBlank())saveSettlementPreference(doctorId,settlementMode,settlementUpi)
+  saveSettlementPreference(doctorId,v["payout_method"].orEmpty(),v["payout_upi"].orEmpty(),v["account_holder"].orEmpty(),v["bank_account"].orEmpty(),v["ifsc"].orEmpty(),v["bank_name"].orEmpty(),v["pan"].orEmpty())
   for(doc in docs){
    val bytes=withContext(Dispatchers.IO){ctx.contentResolver.openInputStream(doc.uri)?.use{it.readBytes()}?:throw Exception("Cannot read "+doc.name)}
    if(bytes.size>10*1024*1024)throw Exception("File exceeds 10 MB: "+doc.name)
@@ -268,25 +267,30 @@ private class Api(private val ctx:Context){
   return JsonParser.parseString(raw).asJsonArray.map{val o=it.asJsonObject;Clinic(o.stringValue("id"),o.stringValue("name"),o.stringValue("qr_slug"),o.stringValue("address"),o.stringValue("city"),o.stringValue("phone"),o.intValue("consultation_fee_paise"),o.stringValue("opening_time","09:00:00"),o.stringValue("closing_time","18:00:00"),o.intValue("slot_minutes",15),o.boolValue("booking_enabled",true),o.stringValue("booking_mode","queue"),o.stringValue("timezone","Asia/Kolkata"),o.stringValue("payment_collection_mode","platform"))}
  }
  suspend fun updateClinic(id:String,name:String,address:String,city:String,phone:String,feePaise:Int,opening:String,closing:String,slot:Int,enabled:Boolean,mode:String,paymentMode:String){
-  val body=JsonObject().apply{addProperty("name",name);addProperty("address",address);addProperty("city",city);addProperty("phone",phone);addProperty("consultation_fee_paise",feePaise);addProperty("opening_time",opening);addProperty("closing_time",closing);addProperty("slot_minutes",slot);addProperty("booking_enabled",enabled);addProperty("booking_mode",mode);addProperty("payment_collection_mode",paymentMode)}
+  val body=JsonObject().apply{addProperty("name",name);addProperty("address",address);addProperty("city",city);addProperty("phone",phone);addProperty("consultation_fee_paise",feePaise);addProperty("opening_time",opening);addProperty("closing_time",closing);addProperty("slot_minutes",slot);addProperty("booking_enabled",enabled);addProperty("booking_mode",mode);addProperty("payment_collection_mode","platform")}
   val(c,raw)=req("rest/v1/clinics?id=eq."+id,"PATCH",body.toString(),mapOf("Prefer" to "return=representation"))
   if(c !in 200..299)throw Exception(msg(raw,"Clinic settings could not be saved"))
  }
  suspend fun settlementPreference(doctorId:String):SettlementPreference{
-  val(c,raw)=req("rest/v1/doctor_settlement_preferences?select=settlement_mode,payout_upi_vpa&doctor_id=eq."+doctorId+"&limit=1")
+  val(c,raw)=req("rest/v1/doctor_settlement_preferences?select=settlement_mode,payout_upi_vpa,payout_method,account_holder_name,bank_account_number,ifsc_code,bank_name,pan_number,terms_accepted&doctor_id=eq."+doctorId+"&limit=1")
   if(c !in 200..299)throw Exception(msg(raw,"Settlement settings could not be loaded"))
   val a=JsonParser.parseString(raw).asJsonArray
   if(a.size()==0)return SettlementPreference()
   val o=a[0].asJsonObject
-  return SettlementPreference(o.stringValue("settlement_mode","not_configured"),o.stringValue("payout_upi_vpa"))
+  return SettlementPreference(o.stringValue("settlement_mode","platform_managed"),o.stringValue("payout_upi_vpa"),o.stringValue("payout_method","upi"),o.stringValue("account_holder_name"),o.stringValue("bank_account_number"),o.stringValue("ifsc_code"),o.stringValue("bank_name"),o.stringValue("pan_number"),o.boolValue("terms_accepted"))
  }
- suspend fun saveSettlementPreference(doctorId:String,mode:String,upi:String){
-  if(mode !in listOf("platform_managed","cashfree_easy_split"))throw Exception("Choose a valid settlement method.")
-  if(!Regex("^[A-Za-z0-9._-]{1,50}@[A-Za-z0-9.-]{2,50}$").matches(upi.trim()))throw Exception("Enter a valid UPI ID.")
-  val body=JsonObject().apply{addProperty("doctor_id",doctorId);addProperty("settlement_mode",mode);addProperty("payout_upi_vpa",upi.trim());addProperty("consent_at",java.time.Instant.now().toString())}
+ suspend fun saveSettlementPreference(doctorId:String,method:String,upi:String,holder:String,account:String,ifsc:String,bank:String,pan:String){
+  if(method !in listOf("upi","bank"))throw Exception("Choose UPI or bank account details.")
+  if(method=="upi"&&!Regex("^[A-Za-z0-9._-]{1,50}@[A-Za-z0-9.-]{2,50}$").matches(upi.trim()))throw Exception("Enter a valid UPI ID.")
+  if(method=="bank"&&(holder.isBlank()||account.length<8||!Regex("^[A-Z]{4}0[A-Z0-9]{6}$").matches(ifsc.trim().uppercase())))throw Exception("Enter account holder name, valid account number and IFSC.")
+  if(!Regex("^[A-Z]{5}[0-9]{4}[A-Z]$").matches(pan.trim().uppercase()))throw Exception("Enter a valid PAN for payout KYC.")
+  val now=java.time.Instant.now().toString()
+  val body=JsonObject().apply{addProperty("doctor_id",doctorId);addProperty("settlement_mode","platform_managed");addProperty("payout_method",method);addProperty("payout_upi_vpa",if(method=="upi")upi.trim() else null);addProperty("account_holder_name",holder.trim().ifBlank{null});addProperty("bank_account_number",account.trim().ifBlank{null});addProperty("ifsc_code",ifsc.trim().uppercase().ifBlank{null});addProperty("bank_name",bank.trim().ifBlank{null});addProperty("pan_number",pan.trim().uppercase());addProperty("terms_accepted",true);addProperty("terms_version","2026-12-17");addProperty("terms_accepted_at",now);addProperty("consent_at",now)}
   val(c,raw)=req("rest/v1/doctor_settlement_preferences?on_conflict=doctor_id","POST",body.toString(),mapOf("Prefer" to "resolution=merge-duplicates,return=minimal"))
-  if(c !in 200..299)throw Exception(msg(raw,"Settlement preference could not be saved"))
+  if(c !in 200..299)throw Exception(msg(raw,"Payout and KYC details could not be saved"))
  }
+ suspend fun walletSummary():JsonObject{val(c,raw)=req("rest/v1/rpc/get_doctor_wallet_summary","POST","{}");if(c !in 200..299)throw Exception(msg(raw,"Doctor wallet could not be loaded"));return JsonParser.parseString(raw).asJsonObject}
+ suspend fun requestSettlement():JsonObject{val(c,raw)=req("rest/v1/rpc/request_doctor_settlement","POST","{}");if(c !in 200..299)throw Exception(msg(raw,"Settlement request could not be submitted"));return JsonParser.parseString(raw).asJsonObject}
  suspend fun clearSettlementPreference(doctorId:String){
   val(c,raw)=req("rest/v1/doctor_settlement_preferences?doctor_id=eq."+doctorId,"DELETE")
   if(c !in 200..299)throw Exception(msg(raw,"Settlement preference could not be cleared"))
@@ -327,12 +331,12 @@ private class Api(private val ctx:Context){
  val api=remember{Api(ctx)};val scope=rememberCoroutineScope()
  var logged by remember{mutableStateOf(api.restore())};var busy by remember{mutableStateOf(false)};var error by remember{mutableStateOf("")};var note by remember{mutableStateOf("")}
  var phone by remember{mutableStateOf("")};var otp by remember{mutableStateOf("")};var otpSent by remember{mutableStateOf(false)}
- var profile by remember{mutableStateOf<Profile?>(null)};var clinics by remember{mutableStateOf(listOf<Clinic>())};var appointments by remember{mutableStateOf(listOf<JsonObject>())};var settlement by remember{mutableStateOf(SettlementPreference())}
+ var profile by remember{mutableStateOf<Profile?>(null)};var clinics by remember{mutableStateOf(listOf<Clinic>())};var appointments by remember{mutableStateOf(listOf<JsonObject>())};var settlement by remember{mutableStateOf(SettlementPreference())};var walletSummary by remember{mutableStateOf(JsonObject())}
  var clinicId by remember{mutableStateOf("")};var current by remember{mutableIntStateOf(0)};var last by remember{mutableIntStateOf(0)};var accepting by remember{mutableStateOf(true)};var platformFee by remember{mutableStateOf(0.0)}
- val fields=remember{mutableStateMapOf<String,String>().apply{putAll(mapOf("name" to "","email" to "","phone" to "","dob" to "","gender" to "","specialty" to "","reg" to "","qualification" to "","experience" to "","bio" to "","clinic" to "","address" to "","city" to "","state" to "","postal" to "","fee" to "0","booking" to "0","opening" to "09:00:00","closing" to "18:00:00","slot" to "15","settlement_mode" to "not_configured","payout_upi" to ""))}}
+ val fields=remember{mutableStateMapOf<String,String>().apply{putAll(mapOf("name" to "","email" to "","phone" to "","dob" to "","gender" to "","specialty" to "","reg" to "","qualification" to "","experience" to "","bio" to "","clinic" to "","address" to "","city" to "","state" to "","postal" to "","fee" to "0","booking" to "0","opening" to "09:00:00","closing" to "18:00:00","slot" to "15","payout_method" to "upi","payout_upi" to "","account_holder" to "","bank_account" to "","ifsc" to "","bank_name" to "","pan" to "","terms_accepted" to "false"))}}
  var docs by remember{mutableStateOf(listOf<Doc>())};var docType by remember{mutableStateOf("medical_registration")}
  fun task(block:suspend()->Unit){scope.launch{busy=true;error="";note="";try{block()}catch(t:Throwable){error=t.message?:"Request failed"}finally{busy=false}}}
- fun refresh(){task{api.syncCashfreeVendorStatus();profile=api.profile();platformFee=api.bookingFeeRupees();if(profile!=null){settlement=api.settlementPreference(profile!!.id);clinics=api.clinics(profile!!.id);appointments=api.appointments(profile!!.id);if(clinicId.isBlank())clinicId=clinics.firstOrNull()?.id?:"";if(clinicId.isNotBlank()){val q=api.syncQueue(clinicId,profile!!.id);current=q.first;last=q.second;accepting=q.third}}}}
+ fun refresh(){task{profile=api.profile();platformFee=api.bookingFeeRupees();if(profile!=null){settlement=api.settlementPreference(profile!!.id);walletSummary=api.walletSummary();clinics=api.clinics(profile!!.id);appointments=api.appointments(profile!!.id);if(clinicId.isBlank())clinicId=clinics.firstOrNull()?.id?:"";if(clinicId.isNotBlank()){val q=api.syncQueue(clinicId,profile!!.id);current=q.first;last=q.second;accepting=q.third}}}}
  LaunchedEffect(logged){if(logged)refresh()}
  LaunchedEffect(logged,clinicId,profile?.id){if(logged&&profile!=null&&clinicId.isNotBlank()){while(true){try{val q=api.syncQueue(clinicId,profile!!.id);current=q.first;last=q.second;accepting=q.third;appointments=api.appointments(profile!!.id)}catch(_:Throwable){};delay(5000)}}}
  MaterialTheme(colorScheme=lightColorScheme(primary=MINT,secondary=BLUE,background=BG,surface=PANEL,onSurface=WHITE,error=Color(0xFFB42318))){
@@ -392,8 +396,8 @@ private class Api(private val ctx:Context){
  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal=16.dp, vertical=12.dp)){
   Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(18.dp)){Column(Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
    Text("DOCTOR REGISTRATION",color=MINT,fontSize=20.sp,fontWeight=FontWeight.Black)
-   Text("Three-step guided registration",color=MUTED,fontSize=12.sp)
-   Row(Modifier.fillMaxWidth().padding(top=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){(1..3).forEach{n->Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(when(n){1->"PERSONAL";2->"CLINIC";else->"DOCUMENTS"},color=if(step==n)MINT else MUTED,fontSize=9.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis);Box(Modifier.fillMaxWidth().height(5.dp).background(if(step>=n)MINT else Color(0xFFE2E8F0),RoundedCornerShape(8.dp)))}}}
+   Text("Four-step guided registration",color=MUTED,fontSize=12.sp)
+   Row(Modifier.fillMaxWidth().padding(top=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){(1..4).forEach{n->Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(when(n){1->"PERSONAL";2->"CLINIC";3->"DOCUMENTS";else->"PAYOUT & KYC"},color=if(step==n)MINT else MUTED,fontSize=8.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis);Box(Modifier.fillMaxWidth().height(5.dp).background(if(step>=n)MINT else Color(0xFFE2E8F0),RoundedCornerShape(8.dp)))}}}
   }}
   LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top=10.dp),contentPadding=PaddingValues(bottom=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
    if(step==1){
@@ -416,10 +420,7 @@ private class Api(private val ctx:Context){
     item{Field("Clinic contact number",state["clinic_phone"].orEmpty()){state["clinic_phone"]=it}}
     item{ChoiceField("Consultation fee (₹)",state["fee"].orEmpty(),listOf("0","100","200","300","400","500","700","1000","1500","Other")){state["fee"]=it}}
     item{Text("Vistraro platform booking fee is controlled by the platform, not by the doctor.",color=BLUE,fontSize=11.sp)}
-    item{Head("OPTIONAL SETTLEMENT PREFERENCE")}
-    item{Text("Settlement preference (optional)",color=MUTED,fontSize=12.sp)}
-    item{Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){FilterChip(selected=state["settlement_mode"]=="platform_managed",onClick={state["settlement_mode"]="platform_managed"},label={Text("Vistraro manages")});FilterChip(selected=state["settlement_mode"]=="cashfree_easy_split",onClick={state["settlement_mode"]="cashfree_easy_split"},label={Text("Cashfree direct")});FilterChip(selected=state["settlement_mode"]=="not_configured",onClick={state["settlement_mode"]="not_configured"},label={Text("Later")})}}
-    item{if(state["settlement_mode"]!="not_configured")Field("UPI ID (required for selected settlement method)",state["payout_upi"].orEmpty()){state["payout_upi"]=it}}
+    item{Text("Patient payments are collected by Vistraro. Doctor payouts are requested manually after registration and KYC verification.",color=BLUE,fontSize=11.sp)}
     item{Field("Opening time (HH:MM)",state["opening"].orEmpty()){state["opening"]=it}}
     item{Field("Closing time (HH:MM)",state["closing"].orEmpty()){state["closing"]=it}}
     item{ChoiceField("Slot duration (minutes)",state["slot"].orEmpty(),listOf("10","15","20","30","45","60","Other")){state["slot"]=it}}
