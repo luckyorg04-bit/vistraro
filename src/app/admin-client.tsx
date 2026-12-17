@@ -84,6 +84,7 @@ export default function AdminClient() {
     try {
       if(active==="dashboard") await loadOverview();
       else if(active==="settings") await loadSettings();
+      else if(active==="features") await loadFeatures();
       else await loadRecords(active,query);
     } catch(e) {setError(e instanceof Error?e.message:"Unable to load data");}
     finally {setBusy(false);}
