@@ -2,7 +2,7 @@ name: Vistraro Admin Build
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, professional-ui-rebuild]
   pull_request:
     branches: [main]
 jobs:
