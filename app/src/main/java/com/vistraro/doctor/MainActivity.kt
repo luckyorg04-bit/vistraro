@@ -4,6 +4,10 @@ package com.vistraro.doctor
 
 // Platform booking fee is fetched from the shared Super Admin setting. Manual settlements only.
 // CI rebuild checkpoint: doctor email/password authentication.
+import android.Manifest
+import android.content.pm.PackageManager
+import android.location.Geocoder
+import android.location.LocationManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -21,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.view.WindowCompat
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -368,6 +373,8 @@ private class Api(private val ctx:Context){
  val state=f as androidx.compose.runtime.snapshots.SnapshotStateMap<String,String>
  var step by remember{mutableIntStateOf(1)}
  var pinStatus by remember{mutableStateOf("")}
+ val scope=rememberCoroutineScope()
+ val locationPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){grants->if(grants.values.any{it})scope.launch{try{val loc=withContext(Dispatchers.IO){val lm=ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager;lm.getProviders(true).filter{ContextCompat.checkSelfPermission(ctx,if(it==LocationManager.GPS_PROVIDER)Manifest.permission.ACCESS_FINE_LOCATION else Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED}.mapNotNull{provider->try{lm.getLastKnownLocation(provider)}catch(_:Throwable){null}}.maxByOrNull{it.time}};if(loc!=null){val addr=withContext(Dispatchers.IO){Geocoder(ctx,Locale.getDefault()).getFromLocation(loc.latitude,loc.longitude,1)?.firstOrNull()};if(addr!=null){state["address"]=listOfNotNull(addr.subLocality,addr.thoroughfare,addr.featureName).distinct().joinToString(", ");state["city"]=addr.locality?:addr.subAdminArea.orEmpty();state["state"]=addr.adminArea.orEmpty();state["postal"]=addr.postalCode.orEmpty();pinStatus="Current location filled. Verify the address and PIN code."}else pinStatus="Location found; address lookup unavailable."}else pinStatus="Current location unavailable. Enter PIN code manually."}catch(_:Throwable){pinStatus="Could not fetch current location. Enter address manually."}}}
  val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){val name=uri.lastPathSegment?.substringAfterLast('/')?:"document";val mime=ctx.contentResolver.getType(uri)?:"application/pdf";onDocs(docs.filterNot{it.type==type}+Doc(type,uri,name,mime))}}
  LaunchedEffect(state["postal"]){
   val pin=state["postal"].orEmpty()
@@ -404,6 +411,7 @@ private class Api(private val ctx:Context){
    }else if(step==2){
     item{Head("2. CLINIC & CONSULTATION SETUP")}
     item{Field("Clinic / Hospital name",state["clinic"].orEmpty()){state["clinic"]=it}}
+    item{OutlinedButton(onClick={if(ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED||ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED){scope.launch{try{val loc=withContext(Dispatchers.IO){val lm=ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager;lm.getProviders(true).mapNotNull{provider->try{lm.getLastKnownLocation(provider)}catch(_:Throwable){null}}.maxByOrNull{it.time}};val addr=loc?.let{withContext(Dispatchers.IO){Geocoder(ctx,Locale.getDefault()).getFromLocation(it.latitude,it.longitude,1)?.firstOrNull()}};if(addr!=null){state["address"]=listOfNotNull(addr.subLocality,addr.thoroughfare).distinct().joinToString(", ");state["city"]=addr.locality?:addr.subAdminArea.orEmpty();state["state"]=addr.adminArea.orEmpty();state["postal"]=addr.postalCode.orEmpty();pinStatus="Current location filled. Verify details."}else pinStatus="Location unavailable; enter PIN manually."}catch(_:Throwable){pinStatus="Location lookup failed."}}}else locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION))},modifier=Modifier.fillMaxWidth()){Text("USE CURRENT LOCATION")}}
     item{Field("6-digit PIN code",state["postal"].orEmpty()){state["postal"]=it.filter{c->c.isDigit()}.take(6)}}
     if(pinStatus.isNotBlank())item{Text(pinStatus,color=MINT,fontSize=11.sp)}
     item{Field("Street / locality",state["address"].orEmpty()){state["address"]=it}}
