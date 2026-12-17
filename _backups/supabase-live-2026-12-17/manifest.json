@@ -1,0 +1,3208 @@
+{
+  "snapshot_date": "2026-12-17",
+  "project": {
+    "ref": "eqyqzeddluswugacvuhj",
+    "name": "vistraro",
+    "region": "ap-south-1",
+    "status": "ACTIVE_HEALTHY",
+    "postgres_version": "17.12.0.002"
+  },
+  "github": {
+    "repository": "luckyorg04-bit/vistraro",
+    "source_branch": "doctor-app",
+    "source_commit": "55b5b0f79df7c1a52ab5247082a0a4bad33bc054",
+    "backup_branch": "backup/pre-implementation-2026-12-17"
+  },
+  "applied_migrations": [
+    {
+      "version": "20261215095519",
+      "name": "vistraro_core_schema"
+    },
+    {
+      "version": "20261215095529",
+      "name": "vistraro_super_admin_security"
+    },
+    {
+      "version": "20261215095547",
+      "name": "vistraro_first_admin_bootstrap"
+    },
+    {
+      "version": "20261215095733",
+      "name": "lock_admin_allowlist_to_bootstrap_only"
+    },
+    {
+      "version": "20261215120833",
+      "name": "doctor_app_registration_and_live_queue"
+    },
+    {
+      "version": "20261215120847",
+      "name": "protect_doctor_approval_and_documents"
+    },
+    {
+      "version": "20261215131751",
+      "name": "patient_booking_doctor_workspace"
+    },
+    {
+      "version": "20261215131802",
+      "name": "cashfree_payment_confirmation"
+    },
+    {
+      "version": "20261215131846",
+      "name": "public_live_queue_snapshot"
+    },
+    {
+      "version": "20261215131932",
+      "name": "booking_slot_and_fee_validation"
+    },
+    {
+      "version": "20261215132103",
+      "name": "lock_booking_rpc_and_validate_payment_amount"
+    },
+    {
+      "version": "20261215132337",
+      "name": "date_scoped_clinic_queues_and_secure_payment"
+    },
+    {
+      "version": "20261215160631",
+      "name": "add_global_five_rupee_platform_booking_fee"
+    },
+    {
+      "version": "20261215163122",
+      "name": "super_admin_read_doctor_schedules_and_holidays"
+    },
+    {
+      "version": "20261215185623",
+      "name": "fix_create_public_booking_booking_code_ambiguity"
+    },
+    {
+      "version": "20261216034548",
+      "name": "doctor_profile_branding_and_public_photo"
+    },
+    {
+      "version": "20261216085215",
+      "name": "dual_booking_modes_queue_and_fixed_slots"
+    },
+    {
+      "version": "20261216085807",
+      "name": "fix_public_slot_generation_timestamp_series"
+    },
+    {
+      "version": "20261216085909",
+      "name": "align_fixed_slot_validation_with_weekly_schedule"
+    },
+    {
+      "version": "20261216090019",
+      "name": "queue_mode_default_unless_fixed_schedule_exists"
+    },
+    {
+      "version": "20261216090125",
+      "name": "guard_invalid_schedule_slot_intervals"
+    },
+    {
+      "version": "20261216090539",
+      "name": "preserve_explicit_fixed_slot_clinics"
+    },
+    {
+      "version": "20261216140630",
+      "name": "cashfree_easy_split"
+    },
+    {
+      "version": "20261216163611",
+      "name": "doctor_settlement_preferences"
+    },
+    {
+      "version": "20261216182700",
+      "name": "atomic_queue_call_events"
+    },
+    {
+      "version": "20261216182740",
+      "name": "patient_web_push_subscriptions"
+    }
+  ],
+  "deployed_edge_functions": [
+    {
+      "slug": "booking-status",
+      "status": "ACTIVE",
+      "version": 13,
+      "verify_jwt": false,
+      "sha256": "57224edfc5df808ba940d0a9623899b3c6aa35112afb96434230fc933750d201"
+    },
+    {
+      "slug": "cashfree-create-order",
+      "status": "ACTIVE",
+      "version": 18,
+      "verify_jwt": false,
+      "sha256": "3bee0563d1601e7c826ba7ee95186e3b5b519203c8c87246e9b44fa7506d7f7b"
+    },
+    {
+      "slug": "cashfree-webhook",
+      "status": "ACTIVE",
+      "version": 11,
+      "verify_jwt": false,
+      "sha256": "d6283b1a89588096fb7ef39ee06e9e21f141677236ebfdbcf2be4d7ffd9f8b13"
+    },
+    {
+      "slug": "cashfree-vendor-onboard",
+      "status": "ACTIVE",
+      "version": 3,
+      "verify_jwt": false,
+      "sha256": "a036e06eec38705bd67cd65f3c58f1caaa8fce6868b4fa60e8904162337370b0"
+    },
+    {
+      "slug": "cashfree-vendor-status",
+      "status": "ACTIVE",
+      "version": 2,
+      "verify_jwt": true,
+      "sha256": "b187761fe0a9580cbb18dbe7dbf9a4a84f0e34c74ca9a29fcbbd253f7dedc76f"
+    },
+    {
+      "slug": "notify-patient-turn",
+      "status": "ACTIVE",
+      "version": 2,
+      "verify_jwt": true,
+      "sha256": "dc13be64c27b9b2976f21c3dcd6570bc0ad21d9fdff68d3f6a6dbbb69cef512b"
+    },
+    {
+      "slug": "register-patient-push",
+      "status": "ACTIVE",
+      "version": 1,
+      "verify_jwt": false,
+      "sha256": "542c7220327803a8d2035c4bd5a4621b6e2e9cf163f88152d27cd861fb14f24b"
+    }
+  ],
+  "public_schema": [
+    {
+      "name": "public.admin_users",
+      "rls_enabled": true,
+      "rows": 1,
+      "columns": [
+        {
+          "name": "id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "gen_random_uuid()"
+        },
+        {
+          "name": "user_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable",
+            "unique"
+          ]
+        },
+        {
+          "name": "role",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "'super_admin'::text",
+          "check": "role = 'super_admin'::text"
+        },
+        {
+          "name": "created_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        }
+      ],
+      "primary_keys": [
+        "id"
+      ],
+      "foreign_key_constraints": [
+        {
+          "name": "admin_users_user_id_fkey",
+          "source_table": "public.admin_users",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_table": "auth.users",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.doctors",
+      "rls_enabled": true,
+      "rows": 18,
+      "columns": [
+        {
+          "name": "id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "gen_random_uuid()"
+        },
+        {
+          "name": "auth_user_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "nullable",
+            "updatable",
+            "unique"
+          ]
+        },
+        {
+          "name": "full_name",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "email",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "phone",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "specialty",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "registration_number",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "qualification",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "experience_years",
+          "data_type": "integer",
+          "format": "int4",
+          "options": [
+            "nullable",
+            "updatable"
+          ],
+          "check": "experience_years IS NULL OR experience_years >= 0"
+        },
+        {
+          "name": "bio",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "profile_image_url",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "status",
+          "data_type": "USER-DEFINED",
+          "format": "account_status",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "'pending'::account_status",
+          "enums": [
+            "pending",
+            "verified",
+            "rejected",
+            "active",
+            "suspended",
+            "blocked"
+          ]
+        },
+        {
+          "name": "created_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        },
+        {
+          "name": "updated_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        },
+        {
+          "name": "date_of_birth",
+          "data_type": "date",
+          "format": "date",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "gender",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "clinic_address",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "city",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "state",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "consultation_fee_paise",
+          "data_type": "integer",
+          "format": "int4",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "0",
+          "check": "consultation_fee_paise >= 0"
+        },
+        {
+          "name": "booking_fee_paise",
+          "data_type": "integer",
+          "format": "int4",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "500",
+          "check": "booking_fee_paise >= 0"
+        },
+        {
+          "name": "profile_completed",
+          "data_type": "boolean",
+          "format": "bool",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "false"
+        },
+        {
+          "name": "rejection_reason",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "cashfree_vendor_id",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable",
+            "unique"
+          ]
+        },
+        {
+          "name": "cashfree_vendor_status",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "'not_started'::text",
+          "check": "cashfree_vendor_status = ANY (ARRAY['not_started'::text, 'pending'::text, 'active'::text, 'blocked'::text, 'failed'::text])"
+        },
+        {
+          "name": "cashfree_vendor_upi_masked",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ],
+          "comment": "Masked UPI hint only. Full payout details are held by Cashfree, not stored in Vistraro."
+        },
+        {
+          "name": "cashfree_vendor_schedule_id",
+          "data_type": "integer",
+          "format": "int4",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "1"
+        },
+        {
+          "name": "cashfree_vendor_updated_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        }
+      ],
+      "primary_keys": [
+        "id"
+      ],
+      "foreign_key_constraints": [
+        {
+          "name": "doctor_holidays_doctor_id_fkey",
+          "source_table": "public.doctor_holidays",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "doctors_auth_user_id_fkey",
+          "source_table": "public.doctors",
+          "source_columns": [
+            "auth_user_id"
+          ],
+          "target_table": "auth.users",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "clinics_doctor_id_fkey",
+          "source_table": "public.clinics",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "appointments_doctor_id_fkey",
+          "source_table": "public.appointments",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "payments_doctor_id_fkey",
+          "source_table": "public.payments",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "doctor_documents_doctor_id_fkey",
+          "source_table": "public.doctor_documents",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "clinic_token_state_doctor_id_fkey",
+          "source_table": "public.clinic_token_state",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "doctor_schedules_doctor_id_fkey",
+          "source_table": "public.doctor_schedules",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "patient_records_doctor_id_fkey",
+          "source_table": "public.patient_records",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "prescriptions_doctor_id_fkey",
+          "source_table": "public.prescriptions",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "doctor_notifications_doctor_id_fkey",
+          "source_table": "public.doctor_notifications",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "settlement_batches_doctor_id_fkey",
+          "source_table": "public.settlement_batches",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "clinic_daily_token_state_doctor_id_fkey",
+          "source_table": "public.clinic_daily_token_state",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "doctor_settlement_preferences_doctor_id_fkey",
+          "source_table": "public.doctor_settlement_preferences",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "queue_call_events_doctor_id_fkey",
+          "source_table": "public.queue_call_events",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.patients",
+      "rls_enabled": true,
+      "rows": 11,
+      "columns": [
+        {
+          "name": "id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "gen_random_uuid()"
+        },
+        {
+          "name": "auth_user_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "nullable",
+            "updatable",
+            "unique"
+          ]
+        },
+        {
+          "name": "full_name",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "email",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "phone",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "city",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "date_of_birth",
+          "data_type": "date",
+          "format": "date",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "status",
+          "data_type": "USER-DEFINED",
+          "format": "account_status",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "'active'::account_status",
+          "enums": [
+            "pending",
+            "verified",
+            "rejected",
+            "active",
+            "suspended",
+            "blocked"
+          ]
+        },
+        {
+          "name": "created_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        },
+        {
+          "name": "updated_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        }
+      ],
+      "primary_keys": [
+        "id"
+      ],
+      "foreign_key_constraints": [
+        {
+          "name": "patients_auth_user_id_fkey",
+          "source_table": "public.patients",
+          "source_columns": [
+            "auth_user_id"
+          ],
+          "target_table": "auth.users",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "appointments_patient_id_fkey",
+          "source_table": "public.appointments",
+          "source_columns": [
+            "patient_id"
+          ],
+          "target_table": "public.patients",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "payments_patient_id_fkey",
+          "source_table": "public.payments",
+          "source_columns": [
+            "patient_id"
+          ],
+          "target_table": "public.patients",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "patient_records_patient_id_fkey",
+          "source_table": "public.patient_records",
+          "source_columns": [
+            "patient_id"
+          ],
+          "target_table": "public.patients",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "prescriptions_patient_id_fkey",
+          "source_table": "public.prescriptions",
+          "source_columns": [
+            "patient_id"
+          ],
+          "target_table": "public.patients",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.clinics",
+      "rls_enabled": true,
+      "rows": 18,
+      "columns": [
+        {
+          "name": "id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "gen_random_uuid()"
+        },
+        {
+          "name": "doctor_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "name",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "address",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "city",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "state",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "postal_code",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "phone",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "is_active",
+          "data_type": "boolean",
+          "format": "bool",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "true"
+        },
+        {
+          "name": "created_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        },
+        {
+          "name": "updated_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        },
+        {
+          "name": "consultation_fee_paise",
+          "data_type": "integer",
+          "format": "int4",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "0",
+          "check": "consultation_fee_paise >= 0"
+        },
+        {
+          "name": "booking_fee_paise",
+          "data_type": "integer",
+          "format": "int4",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "500",
+          "check": "booking_fee_paise >= 0"
+        },
+        {
+          "name": "opening_time",
+          "data_type": "time without time zone",
+          "format": "time",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "closing_time",
+          "data_type": "time without time zone",
+          "format": "time",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "slot_minutes",
+          "data_type": "integer",
+          "format": "int4",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "15",
+          "check": "slot_minutes >= 5 AND slot_minutes <= 120"
+        },
+        {
+          "name": "qr_slug",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable",
+            "unique"
+          ]
+        },
+        {
+          "name": "description",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "consultation_mode",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "'in_person'::text",
+          "check": "consultation_mode = ANY (ARRAY['in_person'::text, 'online'::text, 'both'::text])"
+        },
+        {
+          "name": "booking_enabled",
+          "data_type": "boolean",
+          "format": "bool",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "true"
+        },
+        {
+          "name": "timezone",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "'Asia/Kolkata'::text"
+        },
+        {
+          "name": "booking_mode",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "'queue'::text",
+          "check": "booking_mode = ANY (ARRAY['queue'::text, 'fixed'::text])",
+          "comment": "queue means token queue with no fixed appointment times; fixed means only generated available time slots can be booked."
+        },
+        {
+          "name": "payment_collection_mode",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "'platform'::text",
+          "check": "payment_collection_mode = ANY (ARRAY['platform'::text, 'split'::text])",
+          "comment": "platform: keep full booking collection with Vistraro. split: split consultation share to Cashfree vendor after captured payment; platform fee remains with Vistraro."
+        }
+      ],
+      "primary_keys": [
+        "id"
+      ],
+      "foreign_key_constraints": [
+        {
+          "name": "clinic_daily_token_state_clinic_id_fkey",
+          "source_table": "public.clinic_daily_token_state",
+          "source_columns": [
+            "clinic_id"
+          ],
+          "target_table": "public.clinics",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "queue_call_events_clinic_id_fkey",
+          "source_table": "public.queue_call_events",
+          "source_columns": [
+            "clinic_id"
+          ],
+          "target_table": "public.clinics",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "clinics_doctor_id_fkey",
+          "source_table": "public.clinics",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "appointments_clinic_id_fkey",
+          "source_table": "public.appointments",
+          "source_columns": [
+            "clinic_id"
+          ],
+          "target_table": "public.clinics",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "clinic_token_state_clinic_id_fkey",
+          "source_table": "public.clinic_token_state",
+          "source_columns": [
+            "clinic_id"
+          ],
+          "target_table": "public.clinics",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "doctor_schedules_clinic_id_fkey",
+          "source_table": "public.doctor_schedules",
+          "source_columns": [
+            "clinic_id"
+          ],
+          "target_table": "public.clinics",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "doctor_holidays_clinic_id_fkey",
+          "source_table": "public.doctor_holidays",
+          "source_columns": [
+            "clinic_id"
+          ],
+          "target_table": "public.clinics",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "settlement_batches_clinic_id_fkey",
+          "source_table": "public.settlement_batches",
+          "source_columns": [
+            "clinic_id"
+          ],
+          "target_table": "public.clinics",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.appointments",
+      "rls_enabled": true,
+      "rows": 15,
+      "columns": [
+        {
+          "name": "id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "gen_random_uuid()"
+        },
+        {
+          "name": "booking_code",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable",
+            "unique"
+          ],
+          "default_value": "('VIS-'::text || upper(substr(encode(extensions.gen_random_bytes(6), 'hex'::text), 1, 8)))"
+        },
+        {
+          "name": "patient_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "doctor_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "clinic_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "starts_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "token_number",
+          "data_type": "integer",
+          "format": "int4",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "status",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "'pending'::text",
+          "check": "status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'completed'::text, 'cancelled'::text, 'no_show'::text])"
+        },
+        {
+          "name": "consultation_fee_paise",
+          "data_type": "integer",
+          "format": "int4",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "0",
+          "check": "consultation_fee_paise >= 0"
+        },
+        {
+          "name": "booking_fee_paise",
+          "data_type": "integer",
+          "format": "int4",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "500",
+          "check": "booking_fee_paise >= 0"
+        },
+        {
+          "name": "patient_note",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "created_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        },
+        {
+          "name": "updated_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        },
+        {
+          "name": "patient_phone_snapshot",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "patient_name_snapshot",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "payment_required",
+          "data_type": "boolean",
+          "format": "bool",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "true"
+        },
+        {
+          "name": "cancellation_reason",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "cancelled_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "source",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "'qr'::text"
+        },
+        {
+          "name": "service_date",
+          "data_type": "date",
+          "format": "date",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        }
+      ],
+      "primary_keys": [
+        "id"
+      ],
+      "foreign_key_constraints": [
+        {
+          "name": "patient_records_appointment_id_fkey",
+          "source_table": "public.patient_records",
+          "source_columns": [
+            "appointment_id"
+          ],
+          "target_table": "public.appointments",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "prescriptions_appointment_id_fkey",
+          "source_table": "public.prescriptions",
+          "source_columns": [
+            "appointment_id"
+          ],
+          "target_table": "public.appointments",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "queue_call_events_appointment_id_fkey",
+          "source_table": "public.queue_call_events",
+          "source_columns": [
+            "appointment_id"
+          ],
+          "target_table": "public.appointments",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "patient_push_subscriptions_appointment_id_fkey",
+          "source_table": "public.patient_push_subscriptions",
+          "source_columns": [
+            "appointment_id"
+          ],
+          "target_table": "public.appointments",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "appointments_patient_id_fkey",
+          "source_table": "public.appointments",
+          "source_columns": [
+            "patient_id"
+          ],
+          "target_table": "public.patients",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "appointments_doctor_id_fkey",
+          "source_table": "public.appointments",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "appointments_clinic_id_fkey",
+          "source_table": "public.appointments",
+          "source_columns": [
+            "clinic_id"
+          ],
+          "target_table": "public.clinics",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "payments_appointment_id_fkey",
+          "source_table": "public.payments",
+          "source_columns": [
+            "appointment_id"
+          ],
+          "target_table": "public.appointments",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.payments",
+      "rls_enabled": true,
+      "rows": 15,
+      "columns": [
+        {
+          "name": "id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "gen_random_uuid()"
+        },
+        {
+          "name": "appointment_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "doctor_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "patient_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "purpose",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ],
+          "check": "purpose = ANY (ARRAY['booking_fee'::text, 'doctor_registration'::text, 'consultation'::text, 'refund'::text, 'other'::text])"
+        },
+        {
+          "name": "amount_paise",
+          "data_type": "integer",
+          "format": "int4",
+          "options": [
+            "updatable"
+          ],
+          "check": "amount_paise >= 0"
+        },
+        {
+          "name": "currency",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "'INR'::text"
+        },
+        {
+          "name": "status",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "'pending'::text",
+          "check": "status = ANY (ARRAY['pending'::text, 'paid'::text, 'failed'::text, 'refunded'::text])"
+        },
+        {
+          "name": "provider",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "provider_payment_id",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "metadata",
+          "data_type": "jsonb",
+          "format": "jsonb",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "'{}'::jsonb"
+        },
+        {
+          "name": "created_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        },
+        {
+          "name": "updated_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        },
+        {
+          "name": "provider_order_id",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "provider_order_status",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "paid_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "refund_reference",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "split_status",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "'not_required'::text",
+          "check": "split_status = ANY (ARRAY['not_required'::text, 'pending'::text, 'processing'::text, 'requested'::text, 'settled'::text, 'failed'::text, 'reversed'::text])"
+        },
+        {
+          "name": "split_vendor_amount_paise",
+          "data_type": "integer",
+          "format": "int4",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "0",
+          "check": "split_vendor_amount_paise >= 0"
+        },
+        {
+          "name": "split_platform_amount_paise",
+          "data_type": "integer",
+          "format": "int4",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "0",
+          "check": "split_platform_amount_paise >= 0"
+        },
+        {
+          "name": "split_reference",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "split_error",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "split_attempted_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        }
+      ],
+      "primary_keys": [
+        "id"
+      ],
+      "foreign_key_constraints": [
+        {
+          "name": "payments_doctor_id_fkey",
+          "source_table": "public.payments",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "payments_appointment_id_fkey",
+          "source_table": "public.payments",
+          "source_columns": [
+            "appointment_id"
+          ],
+          "target_table": "public.appointments",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "payments_patient_id_fkey",
+          "source_table": "public.payments",
+          "source_columns": [
+            "patient_id"
+          ],
+          "target_table": "public.patients",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.admin_audit_logs",
+      "rls_enabled": true,
+      "rows": 182,
+      "columns": [
+        {
+          "name": "id",
+          "data_type": "bigint",
+          "format": "int8",
+          "options": [
+            "identity",
+            "updatable"
+          ],
+          "identity_generation": "ALWAYS"
+        },
+        {
+          "name": "actor_user_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "action",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "target_table",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "target_id",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "metadata",
+          "data_type": "jsonb",
+          "format": "jsonb",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "'{}'::jsonb"
+        },
+        {
+          "name": "created_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        }
+      ],
+      "primary_keys": [
+        "id"
+      ],
+      "foreign_key_constraints": [
+        {
+          "name": "admin_audit_logs_actor_user_id_fkey",
+          "source_table": "public.admin_audit_logs",
+          "source_columns": [
+            "actor_user_id"
+          ],
+          "target_table": "auth.users",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.doctor_documents",
+      "rls_enabled": true,
+      "rows": 41,
+      "columns": [
+        {
+          "name": "id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "gen_random_uuid()"
+        },
+        {
+          "name": "doctor_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "document_type",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ],
+          "check": "document_type = ANY (ARRAY['medical_registration'::text, 'degree_certificate'::text, 'identity_proof'::text, 'clinic_proof'::text, 'other'::text])"
+        },
+        {
+          "name": "storage_path",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "original_file_name",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "review_status",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "'pending'::text",
+          "check": "review_status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text])"
+        },
+        {
+          "name": "created_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        }
+      ],
+      "primary_keys": [
+        "id"
+      ],
+      "foreign_key_constraints": [
+        {
+          "name": "doctor_documents_doctor_id_fkey",
+          "source_table": "public.doctor_documents",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.clinic_token_state",
+      "rls_enabled": true,
+      "rows": 2,
+      "columns": [
+        {
+          "name": "clinic_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "doctor_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "current_token",
+          "data_type": "integer",
+          "format": "int4",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "0",
+          "check": "current_token >= 0"
+        },
+        {
+          "name": "last_token",
+          "data_type": "integer",
+          "format": "int4",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "0",
+          "check": "last_token >= 0"
+        },
+        {
+          "name": "is_accepting",
+          "data_type": "boolean",
+          "format": "bool",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "true"
+        },
+        {
+          "name": "updated_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        }
+      ],
+      "primary_keys": [
+        "clinic_id"
+      ],
+      "foreign_key_constraints": [
+        {
+          "name": "clinic_token_state_doctor_id_fkey",
+          "source_table": "public.clinic_token_state",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "clinic_token_state_clinic_id_fkey",
+          "source_table": "public.clinic_token_state",
+          "source_columns": [
+            "clinic_id"
+          ],
+          "target_table": "public.clinics",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.doctor_schedules",
+      "rls_enabled": true,
+      "rows": 0,
+      "columns": [
+        {
+          "name": "id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "gen_random_uuid()"
+        },
+        {
+          "name": "doctor_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "clinic_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "weekday",
+          "data_type": "smallint",
+          "format": "int2",
+          "options": [
+            "updatable"
+          ],
+          "check": "weekday >= 0 AND weekday <= 6"
+        },
+        {
+          "name": "start_time",
+          "data_type": "time without time zone",
+          "format": "time",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "end_time",
+          "data_type": "time without time zone",
+          "format": "time",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "slot_minutes",
+          "data_type": "integer",
+          "format": "int4",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "15",
+          "check": "slot_minutes >= 5 AND slot_minutes <= 120"
+        },
+        {
+          "name": "is_available",
+          "data_type": "boolean",
+          "format": "bool",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "true"
+        },
+        {
+          "name": "created_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        },
+        {
+          "name": "updated_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        }
+      ],
+      "primary_keys": [
+        "id"
+      ],
+      "foreign_key_constraints": [
+        {
+          "name": "doctor_schedules_doctor_id_fkey",
+          "source_table": "public.doctor_schedules",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "doctor_schedules_clinic_id_fkey",
+          "source_table": "public.doctor_schedules",
+          "source_columns": [
+            "clinic_id"
+          ],
+          "target_table": "public.clinics",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.doctor_holidays",
+      "rls_enabled": true,
+      "rows": 0,
+      "columns": [
+        {
+          "name": "id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "gen_random_uuid()"
+        },
+        {
+          "name": "doctor_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "clinic_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "holiday_date",
+          "data_type": "date",
+          "format": "date",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "reason",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "created_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        }
+      ],
+      "primary_keys": [
+        "id"
+      ],
+      "foreign_key_constraints": [
+        {
+          "name": "doctor_holidays_clinic_id_fkey",
+          "source_table": "public.doctor_holidays",
+          "source_columns": [
+            "clinic_id"
+          ],
+          "target_table": "public.clinics",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "doctor_holidays_doctor_id_fkey",
+          "source_table": "public.doctor_holidays",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.patient_records",
+      "rls_enabled": true,
+      "rows": 0,
+      "columns": [
+        {
+          "name": "id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "gen_random_uuid()"
+        },
+        {
+          "name": "doctor_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "patient_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "appointment_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "title",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "notes",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "diagnosis",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "created_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        },
+        {
+          "name": "updated_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        }
+      ],
+      "primary_keys": [
+        "id"
+      ],
+      "foreign_key_constraints": [
+        {
+          "name": "patient_records_appointment_id_fkey",
+          "source_table": "public.patient_records",
+          "source_columns": [
+            "appointment_id"
+          ],
+          "target_table": "public.appointments",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "patient_records_doctor_id_fkey",
+          "source_table": "public.patient_records",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "patient_records_patient_id_fkey",
+          "source_table": "public.patient_records",
+          "source_columns": [
+            "patient_id"
+          ],
+          "target_table": "public.patients",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.prescriptions",
+      "rls_enabled": true,
+      "rows": 0,
+      "columns": [
+        {
+          "name": "id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "gen_random_uuid()"
+        },
+        {
+          "name": "doctor_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "patient_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "appointment_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "prescription_number",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable",
+            "unique"
+          ],
+          "default_value": "('RX-'::text || upper(substr(encode(extensions.gen_random_bytes(6), 'hex'::text), 1, 8)))"
+        },
+        {
+          "name": "diagnosis",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "advice",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "medicines",
+          "data_type": "jsonb",
+          "format": "jsonb",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "'[]'::jsonb"
+        },
+        {
+          "name": "created_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        }
+      ],
+      "primary_keys": [
+        "id"
+      ],
+      "foreign_key_constraints": [
+        {
+          "name": "prescriptions_patient_id_fkey",
+          "source_table": "public.prescriptions",
+          "source_columns": [
+            "patient_id"
+          ],
+          "target_table": "public.patients",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "prescriptions_appointment_id_fkey",
+          "source_table": "public.prescriptions",
+          "source_columns": [
+            "appointment_id"
+          ],
+          "target_table": "public.appointments",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "prescriptions_doctor_id_fkey",
+          "source_table": "public.prescriptions",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.doctor_notifications",
+      "rls_enabled": true,
+      "rows": 3,
+      "columns": [
+        {
+          "name": "id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "gen_random_uuid()"
+        },
+        {
+          "name": "doctor_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "title",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "body",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "category",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "'general'::text"
+        },
+        {
+          "name": "data",
+          "data_type": "jsonb",
+          "format": "jsonb",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "'{}'::jsonb"
+        },
+        {
+          "name": "read_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "created_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        }
+      ],
+      "primary_keys": [
+        "id"
+      ],
+      "foreign_key_constraints": [
+        {
+          "name": "doctor_notifications_doctor_id_fkey",
+          "source_table": "public.doctor_notifications",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.settlement_batches",
+      "rls_enabled": true,
+      "rows": 0,
+      "columns": [
+        {
+          "name": "id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "gen_random_uuid()"
+        },
+        {
+          "name": "doctor_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "clinic_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "settlement_date",
+          "data_type": "date",
+          "format": "date",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "gross_amount_paise",
+          "data_type": "bigint",
+          "format": "int8",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "0",
+          "check": "gross_amount_paise >= 0"
+        },
+        {
+          "name": "fees_amount_paise",
+          "data_type": "bigint",
+          "format": "int8",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "0",
+          "check": "fees_amount_paise >= 0"
+        },
+        {
+          "name": "net_amount_paise",
+          "data_type": "bigint",
+          "format": "int8",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "0",
+          "check": "net_amount_paise >= 0"
+        },
+        {
+          "name": "status",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "'pending'::text",
+          "check": "status = ANY (ARRAY['pending'::text, 'processing'::text, 'paid'::text, 'failed'::text, 'on_hold'::text])"
+        },
+        {
+          "name": "provider_reference",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "failure_reason",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "created_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        },
+        {
+          "name": "settled_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        }
+      ],
+      "primary_keys": [
+        "id"
+      ],
+      "foreign_key_constraints": [
+        {
+          "name": "settlement_batches_clinic_id_fkey",
+          "source_table": "public.settlement_batches",
+          "source_columns": [
+            "clinic_id"
+          ],
+          "target_table": "public.clinics",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "settlement_batches_doctor_id_fkey",
+          "source_table": "public.settlement_batches",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.clinic_daily_token_state",
+      "rls_enabled": true,
+      "rows": 14,
+      "columns": [
+        {
+          "name": "clinic_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "doctor_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "service_date",
+          "data_type": "date",
+          "format": "date",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "current_token",
+          "data_type": "integer",
+          "format": "int4",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "0",
+          "check": "current_token >= 0"
+        },
+        {
+          "name": "last_token",
+          "data_type": "integer",
+          "format": "int4",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "0"
+        },
+        {
+          "name": "is_accepting",
+          "data_type": "boolean",
+          "format": "bool",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "true"
+        },
+        {
+          "name": "updated_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        }
+      ],
+      "primary_keys": [
+        "clinic_id",
+        "service_date"
+      ],
+      "foreign_key_constraints": [
+        {
+          "name": "clinic_daily_token_state_doctor_id_fkey",
+          "source_table": "public.clinic_daily_token_state",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "clinic_daily_token_state_clinic_id_fkey",
+          "source_table": "public.clinic_daily_token_state",
+          "source_columns": [
+            "clinic_id"
+          ],
+          "target_table": "public.clinics",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.platform_settings",
+      "rls_enabled": true,
+      "rows": 2,
+      "columns": [
+        {
+          "name": "setting_key",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "setting_value",
+          "data_type": "jsonb",
+          "format": "jsonb",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "updated_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        }
+      ],
+      "primary_keys": [
+        "setting_key"
+      ]
+    },
+    {
+      "name": "public.cashfree_vendor_settlements",
+      "rls_enabled": true,
+      "rows": 0,
+      "columns": [
+        {
+          "name": "id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "gen_random_uuid()"
+        },
+        {
+          "name": "settlement_id",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable",
+            "unique"
+          ]
+        },
+        {
+          "name": "vendor_id",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "status",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ],
+          "check": "status = ANY (ARRAY['initiated'::text, 'success'::text, 'failed'::text, 'reversed'::text])"
+        },
+        {
+          "name": "settlement_amount_paise",
+          "data_type": "integer",
+          "format": "int4",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "0"
+        },
+        {
+          "name": "vendor_transaction_amount_paise",
+          "data_type": "integer",
+          "format": "int4",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "0"
+        },
+        {
+          "name": "utr",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "payment_from",
+          "data_type": "date",
+          "format": "date",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "payment_till",
+          "data_type": "date",
+          "format": "date",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "settled_on",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "event_time",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "raw_event",
+          "data_type": "jsonb",
+          "format": "jsonb",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "'{}'::jsonb"
+        },
+        {
+          "name": "created_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        },
+        {
+          "name": "updated_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        }
+      ],
+      "primary_keys": [
+        "id"
+      ]
+    },
+    {
+      "name": "public.doctor_settlement_preferences",
+      "rls_enabled": true,
+      "rows": 3,
+      "columns": [
+        {
+          "name": "doctor_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "settlement_mode",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ],
+          "check": "settlement_mode = ANY (ARRAY['platform_managed'::text, 'cashfree_easy_split'::text])"
+        },
+        {
+          "name": "payout_upi_vpa",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "consent_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "created_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        },
+        {
+          "name": "updated_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        }
+      ],
+      "primary_keys": [
+        "doctor_id"
+      ],
+      "foreign_key_constraints": [
+        {
+          "name": "doctor_settlement_preferences_doctor_id_fkey",
+          "source_table": "public.doctor_settlement_preferences",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.queue_call_events",
+      "rls_enabled": true,
+      "rows": 0,
+      "columns": [
+        {
+          "name": "id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "gen_random_uuid()"
+        },
+        {
+          "name": "clinic_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "doctor_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "appointment_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "token_number",
+          "data_type": "integer",
+          "format": "int4",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "event_type",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "'patient_called'::text",
+          "check": "event_type = ANY (ARRAY['patient_called'::text, 'patient_skipped'::text, 'queue_paused'::text, 'queue_resumed'::text])"
+        },
+        {
+          "name": "created_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        },
+        {
+          "name": "notification_status",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "'pending'::text"
+        },
+        {
+          "name": "notified_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        }
+      ],
+      "primary_keys": [
+        "id"
+      ],
+      "foreign_key_constraints": [
+        {
+          "name": "queue_call_events_clinic_id_fkey",
+          "source_table": "public.queue_call_events",
+          "source_columns": [
+            "clinic_id"
+          ],
+          "target_table": "public.clinics",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "queue_call_events_doctor_id_fkey",
+          "source_table": "public.queue_call_events",
+          "source_columns": [
+            "doctor_id"
+          ],
+          "target_table": "public.doctors",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "queue_call_events_appointment_id_fkey",
+          "source_table": "public.queue_call_events",
+          "source_columns": [
+            "appointment_id"
+          ],
+          "target_table": "public.appointments",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.patient_push_subscriptions",
+      "rls_enabled": true,
+      "rows": 0,
+      "columns": [
+        {
+          "name": "id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "gen_random_uuid()"
+        },
+        {
+          "name": "appointment_id",
+          "data_type": "uuid",
+          "format": "uuid",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "endpoint",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable",
+            "unique"
+          ]
+        },
+        {
+          "name": "p256dh",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "auth_secret",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "updatable"
+          ]
+        },
+        {
+          "name": "user_agent",
+          "data_type": "text",
+          "format": "text",
+          "options": [
+            "nullable",
+            "updatable"
+          ]
+        },
+        {
+          "name": "active",
+          "data_type": "boolean",
+          "format": "bool",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "true"
+        },
+        {
+          "name": "created_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        },
+        {
+          "name": "updated_at",
+          "data_type": "timestamp with time zone",
+          "format": "timestamptz",
+          "options": [
+            "updatable"
+          ],
+          "default_value": "now()"
+        }
+      ],
+      "primary_keys": [
+        "id"
+      ],
+      "foreign_key_constraints": [
+        {
+          "name": "patient_push_subscriptions_appointment_id_fkey",
+          "source_table": "public.patient_push_subscriptions",
+          "source_columns": [
+            "appointment_id"
+          ],
+          "target_table": "public.appointments",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ]
+    }
+  ]
+}
