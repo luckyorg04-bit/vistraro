@@ -150,7 +150,7 @@ private class AdminApi(ctx:Context){
   return JsonParser.parseString(raw).asJsonArray
  }
  suspend fun processDoctorSettlement(id:String,status:String,reference:String="",note:String=""){
-  val body=JsonObject().apply{addProperty("p_request_id",id);addProperty("p_status",status);addProperty("p_payment_reference",reference.ifBlank{null});addProperty("p_admin_note",note.ifBlank{null})}
+  val body=JsonObject().apply{addProperty("p_request_id",id);addProperty("p_status",status);addProperty("p_payment_reference",reference.takeIf{it.isNotBlank()});addProperty("p_admin_note",note.takeIf{it.isNotBlank()})}
   val(c,raw)=request("rest/v1/rpc/admin_process_doctor_settlement","POST",body.toString())
   if(c !in 200..299)throw Exception(message(raw,"Doctor settlement update failed"))
  }
