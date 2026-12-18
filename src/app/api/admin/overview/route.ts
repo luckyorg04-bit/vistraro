@@ -20,8 +20,20 @@ export async function GET() {
     supabase.from("admin_audit_logs").select("id,actor_user_id,action,target_table,target_id,metadata,created_at").order("created_at", { ascending: false }).limit(10)
   ]);
 
-  const failures = [doctors, businesses, patients, appointments, paidBookings, registrations, pendingDoctors, pendingBusinesses, recentLogs].filter((r) => r.error);
-  if (failures.length) return NextResponse.json({ error: "Unable to load one or more dashboard datasets." }, { status: 500 });
+  const datasets = [
+    ["doctors", doctors], ["business_accounts", businesses], ["patients", patients],
+    ["appointments", appointments], ["paid_booking_payments", paidBookings],
+    ["doctor_registration_payments", registrations], ["pending_doctors", pendingDoctors],
+    ["pending_business_accounts", pendingBusinesses], ["admin_audit_logs", recentLogs]
+  ] as const;
+  const failedDatasets = datasets.filter(([, result]) => result.error).map(([name]) => name);
+  if (failedDatasets.length) {
+    console.error("[admin/overview] Dataset query failures:", failedDatasets);
+    return NextResponse.json({
+      error: `Dashboard data unavailable: ${failedDatasets.join(", ")}.`,
+      failedDatasets
+    }, { status: 500 });
+  }
 
   const bookingRevenuePaise = (paidBookings.data ?? []).reduce((sum, row) => sum + Number((row.metadata as Record<string, unknown> | null)?.platform_fee_paise ?? 0), 0);
   const registrationRevenuePaise = (registrations.data ?? []).reduce((sum, row) => sum + row.amount_paise, 0);
