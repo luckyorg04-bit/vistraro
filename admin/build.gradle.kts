@@ -10,8 +10,8 @@ android {
         applicationId = "com.vistraro.admin"
         minSdk = 23
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
         buildConfigField("String", "SUPABASE_URL", "\"https://eqyqzeddluswugacvuhj.supabase.co\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_eC7-gldmv4Onr1KhRzLYnA_3P73h8T4\"")
     }

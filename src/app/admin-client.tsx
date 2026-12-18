@@ -37,6 +37,9 @@ export default function AdminClient() {
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [mobile,setMobile]=useState(false);
+  const [lightTheme,setLightTheme]=useState(false);
+  useEffect(()=>{setLightTheme(localStorage.getItem("vistraro_admin_theme")==="light");},[]);
+  function toggleTheme(){setLightTheme(value=>{const next=!value;localStorage.setItem("vistraro_admin_theme",next?"light":"hacker");return next;});}
   const [feeValue,setFeeValue]=useState("");
   const [savedFee,setSavedFee]=useState(0);
   const [savingFee,setSavingFee]=useState(false);
@@ -182,7 +185,7 @@ export default function AdminClient() {
 
   const title=sections.find(s=>s.key===active)?.label??"Overview";
   const headers=records.length?Object.keys(records[0]):[];
-  return <div className="shell">
+  return <div className={"shell "+(lightTheme?"light":"hacker")}>
     <aside className={"sidebar "+(mobile?"open":"")}>
       <div className="brand"><span className="brandmark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 8h10l7 18 7-18h8L24 34h-5z" fill="currentColor"/><path d="M17 13h6v5h5v6h-5v5h-6v-5h-5v-6h5z" fill="#fff"/></svg></span><span>VISTRARO<small>ROOT CONTROL // ADMIN</small></span></div>
       <div className="workspace"><ShieldCheck size={16}/> SECURE WORKSPACE <ChevronDown size={14}/></div>
@@ -196,7 +199,7 @@ export default function AdminClient() {
       <div className="sidebottom"><div className="secure"><ShieldCheck size={17}/><span><b>Owner-only access</b><small>Server verified</small></span></div><button className="navlink" onClick={signOut}><LogOut size={17}/>Sign out</button></div>
     </aside>
     <main>
-      <header className="topbar"><button className="menubtn" onClick={()=>setMobile(!mobile)}><Menu/></button><div className="crumb">Vistraro <span>/</span> <b>{title}</b></div><div className="topright"><div className="search"><Search size={15}/><input placeholder="Search professionals, bookings…" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&active!=="dashboard"&&active!=="features")void loadRecords(active,query);}}/></div><button className="bell" title="Owner verified"><ShieldCheck size={18}/></button></div></header>
+      <header className="topbar"><button className="menubtn" onClick={()=>setMobile(!mobile)}><Menu/></button><div className="crumb">Vistraro <span>/</span> <b>{title}</b></div><div className="topright"><div className="search"><Search size={15}/><input placeholder="Search professionals, bookings…" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&active!=="dashboard"&&active!=="features")void loadRecords(active,query);}}/></div><button className="theme-toggle" onClick={toggleTheme} aria-label="Switch admin theme">{lightTheme?"HACKER THEME":"LIGHT THEME"}</button><button className="bell" title="Owner verified"><ShieldCheck size={18}/></button></div></header>
       <div className="content"><div className="system-strip"><span><i className="pulse-dot"/> SYSTEM ONLINE</span><span>VIStraro // SECURE CONTROL NODE</span><span>ENCRYPTED SESSION</span></div>
         <div className="heading"><div><label>◈ PLATFORM CONTROL CENTER / ROOT ACCESS</label><h1>{title}</h1><p>{active==="dashboard"?"Live platform data from the Vistraro database.":active==="payments"?"Track Cashfree collections, professional settlements and platform share.":active==="settlements"?"Track Cashfree vendor settlement batches, UTR references, settlement amounts and final success/failure events.":"Manage real platform records. Changes are recorded in the admin audit log."}</p></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><a className="date" href="/admin/categories" style={{textDecoration:"none"}}>Categories</a><a className="date" href="/admin/business-accounts" style={{textDecoration:"none"}}>Business accounts</a><a className="date" href="/admin/fees" style={{textDecoration:"none"}}>Commission & fees</a><a className="date" href="/admin/notifications" style={{textDecoration:"none"}}>Notifications</a><button className="date" onClick={()=>void refresh()}>{busy?"Refreshing…":"↻ Refresh data"}</button></div></div>
         {error&&<div className="notice"><b>Request error</b><p>{error}</p></div>}
