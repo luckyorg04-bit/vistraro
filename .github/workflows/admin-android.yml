@@ -1,7 +1,7 @@
 name: Vistraro Super Admin Android APK
 on:
   push:
-    branches: [doctor-app, professional-ui-rebuild, feature/admin-urgent-settlement-alerts, feature/admin-app-full-module-parity]
+    branches: [doctor-app, professional-ui-rebuild, feature/admin-urgent-settlement-alerts, feature/admin-app-full-module-parity, release/vistraro-v1-final]
     paths:
       - 'admin/**'
       - 'src/app/admin/business-accounts/**'
