@@ -132,3 +132,54 @@ th{background:#f4f9fd;color:#647d91;border-color:#e1ebf2}td{color:#405a70;border
 @media(max-width:700px){.workspace-shell{padding:12px!important}.workspace-shell>header{padding:15px;align-items:flex-start!important}.workspace-welcome{padding:20px;display:block}.workspace-status{display:inline-block;margin-top:14px}.workspace-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.workspace-metrics>div{padding:13px}.workspace-metrics strong{font-size:21px}.workspace-shortcuts{grid-template-columns:1fr}.workspace-nav{margin-right:-4px}.workspace-shell section[style*="background"]{padding:17px!important}}
 
 .workspace-shell [hidden]{display:none!important}
+
+
+/* Vistraro final responsive polish — keyboard, touch, and narrow Android screens */
+:root{color-scheme:light}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{min-width:320px;-webkit-tap-highlight-color:transparent}
+button,a,input,select,textarea{touch-action:manipulation}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid rgba(8,127,140,.28);outline-offset:2px}
+button:disabled{cursor:not-allowed;opacity:.58}
+img,svg,video{max-width:100%}
+table{font-variant-numeric:tabular-nums}
+.table-wrap,.tablepanel,.workspace-shell{min-width:0}
+.table-wrap{-webkit-overflow-scrolling:touch}
+.workspace-shell input:not([type=checkbox]):not([type=file]),.workspace-shell select,.workspace-shell textarea{width:100%;max-width:100%;border-radius:10px;padding:12px 13px;border:1px solid #d6e1e9;background:#fff;color:#142536}
+.workspace-shell input:focus,.workspace-shell select:focus,.workspace-shell textarea:focus{border-color:#0b8792;box-shadow:0 0 0 3px rgba(11,135,146,.12);outline:none}
+.workspace-shell button,.workspace-nav button{min-height:42px}
+.workspace-shell section{min-width:0}
+.workspace-shell [style*="display: grid"]{min-width:0}
+@media(max-width:760px){
+  .shell{overflow-x:hidden}
+  .shell .content{padding:18px 12px calc(24px + env(safe-area-inset-bottom))}
+  .shell .heading{gap:10px;flex-wrap:wrap;margin-bottom:17px}
+  .shell .heading h1{font-size:clamp(21px,6vw,25px)}
+  .shell .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .shell .stat{min-width:0;padding:13px;border-radius:12px}
+  .shell .stat>strong{font-size:clamp(19px,5vw,23px);overflow-wrap:anywhere}
+  .shell .panel{padding:14px;border-radius:12px}
+  .shell .tablepanel{padding:14px 0 0}
+  .shell .tablepanel>.panelhead{padding:0 14px}
+  .shell table{min-width:680px}
+  .shell .topbar{padding-left:12px;padding-right:12px}
+  .shell .topright{gap:8px}
+  .workspace-shell{padding:12px 10px calc(22px + env(safe-area-inset-bottom))!important}
+  .workspace-shell>header{border-radius:14px}
+  .workspace-nav{position:sticky;top:0;z-index:5;background:#f3f7fb;padding:10px 2px 12px}
+  .workspace-nav button{min-height:44px;padding:10px 13px}
+  .workspace-shell section[style*="background"]{border-radius:14px!important}
+  .workspace-shell label{line-height:1.45}
+  .workspace-shell button{min-height:44px}
+  .workspace-shell input:not([type=checkbox]):not([type=file]),.workspace-shell select,.workspace-shell textarea{font-size:16px;min-height:46px}
+}
+@media(max-width:380px){
+  .shell .content{padding-left:10px;padding-right:10px}
+  .shell .stats{gap:7px}
+  .shell .stat{padding:11px}
+  .workspace-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .workspace-metrics strong{font-size:19px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
