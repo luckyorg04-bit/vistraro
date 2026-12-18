@@ -56,3 +56,7 @@ Node.js 20; build command `npm run build`; output `.next`. Set the two Supabase 
 - A patient pays once through the existing Cashfree checkout. In Easy Split mode, the consultation amount is requested for the doctor vendor after Cashfree's required post-payment delay; the platform booking fee remains with Vistraro.
 - The admin Payments page shows split request state; Vendor settlements shows Cashfree settlement batches and UTRs. A split request is not considered settled until a Cashfree settlement webhook confirms it.
 - Keep each clinic in Platform collection mode until its doctor vendor status is ACTIVE. Only then enable Easy Split for that clinic.
+
+
+## Restored release baseline
+The active main branch is restored from the 2026-12-17 pre-implementation backup. Archived Supabase snapshot files are excluded from the Next.js TypeScript build.
