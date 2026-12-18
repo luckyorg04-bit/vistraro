@@ -113,6 +113,7 @@ export default function AdminClient() {
   }
 
   async function signOut() {
+    sessionStorage.removeItem("vistraro_admin_tab_auth");
     const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY??process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if(url&&key) await createBrowserClient(url,key).auth.signOut();
