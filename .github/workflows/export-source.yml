@@ -8,6 +8,7 @@ on:
       - 'supabase/functions/**'
       - 'tsconfig.json'
       - 'src/**'
+      - 'public/**'
       - 'app/**'
       - 'supabase/migrations/**'
       - 'middleware.ts'
