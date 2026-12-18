@@ -14,6 +14,7 @@ export default function LoginPage() {
   const supabase=createBrowserClient(url,key);
   const {error:authError}=await supabase.auth.signInWithPassword({email,password});
   if(authError){setError(authError.message);setBusy(false);return;}
+  sessionStorage.setItem("vistraro_admin_tab_auth", "1");
   window.location.href="/";
  }
  return <main className="login-screen"><form className="login-card" onSubmit={submit}><div className="login-brand"><span className="brandmark">V</span><span>vistraro<small>SUPER ADMIN</small></span></div><div className="login-icon"><ShieldCheck/></div><h1>Admin sign in</h1><p>Sign in with your authorized platform administrator account.</p><label>Email address<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="admin@example.com"/></label><label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password"/></label>{error&&<div className="login-error">{error}</div>}<button disabled={busy}>{busy?"Signing in…":"Sign in securely"}</button><small className="login-foot">Access is restricted to the Vistraro Super Admin account.</small></form></main>;
