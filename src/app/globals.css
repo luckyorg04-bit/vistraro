@@ -183,3 +183,54 @@ table{font-variant-numeric:tabular-nums}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* Web Admin theme switch */
+.theme-toggle{min-height:36px;padding:0 12px;border:1px solid #27563d;border-radius:9px;background:#0b2117;color:#a9f5cb;font-size:10px;font-weight:800;letter-spacing:.04em;cursor:pointer}
+.shell.light main{background:#f3f6fa}
+.shell.light .sidebar{background:#172b3d;color:#f7fbff}
+.shell.light .workspace{border-color:#3b5267;background:#20384d;color:#d9e6ef}
+.shell.light .sidebar nav label{color:#a6b8c8}
+.shell.light .navlink{color:#d0dce6}
+.shell.light .navlink:hover,.shell.light .navlink.selected{background:#2b4358;color:#fff;box-shadow:inset 3px 0 #36b6a5}
+.shell.light .secure{background:#20384d;border-color:#3b5267}
+.shell.light .secure b{color:#f4fbff}
+.shell.light .topbar{background:#fff;border-color:#e4eaf0}
+.shell.light .crumb{color:#7d8997}
+.shell.light .crumb b{color:#172b3d}
+.shell.light .search{background:#f7f9fb;border-color:#dce4ec}
+.shell.light .search input{color:#172b3d}
+.shell.light .bell{color:#31516a}
+.shell.light .theme-toggle{background:#eaf5f2;color:#126b5e;border-color:#b9ded4}
+.shell.light .system-strip{background:#eaf4f2;border-color:#cfe5df;color:#53776f}
+.shell.light .system-strip span:first-child,.shell.light .heading label{color:#087f70}
+.shell.light .heading h1{color:#172b3d}
+.shell.light .heading p{color:#6d7d8d}
+.shell.light .date{background:#fff;border-color:#dce4ec;color:#465b6e}
+.shell.light .stat,.shell.light .panel{background:#fff;border:1px solid #e1e8ef;box-shadow:0 8px 24px rgba(21,45,68,.055)}
+.shell.light .stathead{color:#65778a}
+.shell.light .stathead span{background:#eef7f5;color:#087f70;border-color:#d5ebe5}
+.shell.light .stat>strong{color:#172b3d}
+.shell.light .growth{color:#16845b}
+.shell.light .panelhead h2{color:#172b3d}
+.shell.light .revenueitem{border-color:#edf1f5;color:#718092}
+.shell.light .revenueitem b{color:#243c50}
+.shell.light .hint,.shell.light .muted{color:#758395}
+.shell.light .doctorrow{border-color:#e7edf2}
+.shell.light .doctorrow b{color:#243c50}
+.shell.light .doctorrow small{color:#758395}
+.shell.light th{background:#f7f9fb;color:#718092;border-color:#e8edf2}
+.shell.light td{color:#526477;border-color:#edf1f5}
+.shell.light td:first-child{color:#20384d}
+.shell.light .quick button{background:#f4faf8;border-color:#d6e9e3;color:#22695e}
+.shell.light .quick button:hover{border-color:#087f70;color:#135a51;background:#eaf6f2}
+.shell.light .notice{background:#fff8e8;border-color:#f1dfb8;color:#825a16}
+.shell.light .notice p{color:#896d3a}
+.shell.light footer{color:#8b98a5}
+.shell.light .review-modal{background:#fff;border-color:#dce6ed}
+.shell.light .review-modal h3{color:#087f70}
+.shell.light .review-field{background:#f8fafc;border-color:#e1e8ef;color:#20384d}
+.shell.light .review-field small{color:#718092}
+.shell.light .review-field a{color:#087f70}
+.shell.light .review-actions button{background:#edf7f4;border-color:#cfe7df;color:#245e55}
+.shell.light .navlink.selected svg{color:#8de0d1}
+@media(max-width:760px){.shell.light .sidebar{background:#172b3d}.shell.light .topbar{background:#fff}.shell.light .system-strip{background:#eaf4f2}}
