@@ -49,7 +49,7 @@ private val GRID=Color(0xFF17372B)
 private val ALERT=Color(0xFFFFB454)
 
 class MainActivity:ComponentActivity(){
- override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{AdminApp(this)}}
+ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window,true);window.statusBarColor=android.graphics.Color.rgb(7,17,15);window.navigationBarColor=android.graphics.Color.rgb(7,17,15);setContent{AdminApp(this)}}
 }
 
 private data class Doctor(val id:String,val name:String,val specialty:String,val status:String,val phone:String,val city:String)
