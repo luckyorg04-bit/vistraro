@@ -56,6 +56,44 @@ export default function AdminClient() {
     finally {setBusy(false);}
   },[active,query,loadOverview,loadRecords]);
 
+  useEffect(() => {
+    const marker = "vistraro_admin_tab_auth";
+    if (sessionStorage.getItem(marker) !== "1") {
+      const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      if (url && key) void createBrowserClient(url, key).auth.signOut().finally(() => {
+        window.location.replace("/login?session=new-tab");
+      });
+      else window.location.replace("/login?session=new-tab");
+      return;
+    }
+    const idleLimit = 15 * 60 * 1000;
+    let last = Date.now();
+    let locked = false;
+    const lock = async () => {
+      if (locked) return;
+      locked = true;
+      sessionStorage.removeItem(marker);
+      const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      if (url && key) await createBrowserClient(url, key).auth.signOut();
+      window.location.replace("/login?session=locked");
+    };
+    const activity = () => {
+      if (Date.now() - last > idleLimit) void lock();
+      else last = Date.now();
+    };
+    const events = ["pointerdown", "keydown", "touchstart", "click"];
+    events.forEach(event => window.addEventListener(event, activity, { passive: true }));
+    const timer = window.setInterval(() => {
+      if (Date.now() - last >= idleLimit) void lock();
+    }, 5000);
+    return () => {
+      events.forEach(event => window.removeEventListener(event, activity));
+      window.clearInterval(timer);
+    };
+  }, []);
+
   useEffect(()=>{void refresh();},[refresh]);
 
   async function changeStatus(row:RecordRow,status:string) {
@@ -87,7 +125,12 @@ export default function AdminClient() {
     <aside className={"sidebar "+(mobile?"open":"")}>
       <div className="brand"><span className="brandmark">V</span><span>VISTRARO<small>ROOT CONTROL // ADMIN</small></span></div>
       <div className="workspace"><ShieldCheck size={16}/> SECURE WORKSPACE <ChevronDown size={14}/></div>
-      <nav>{sections.map(s=><button key={s.key} className={"navlink "+(active===s.key?"selected":"")} onClick={()=>{setActive(s.key);setMobile(false);setQuery("");}}><s.icon size={17}/><span>{s.label}</span></button>)}</nav>
+      <nav>{[
+        { label: "Workspace", keys: ["dashboard"] },
+        { label: "People & Approvals", keys: ["doctors", "patients"] },
+        { label: "Clinic Operations", keys: ["appointments", "clinics"] },
+        { label: "Finance & Security", keys: ["payments", "activity"] }
+      ].map(group => <section key={group.label}><label>{group.label}</label>{sections.filter(s => group.keys.includes(s.key)).map(s=><button key={s.key} className={"navlink "+(active===s.key?"selected":"")} onClick={()=>{setActive(s.key);setMobile(false);setQuery("");}}><s.icon size={17}/><span>{s.label}</span></button>)}</section>)}</nav>
       <div className="sidebottom"><div className="secure"><ShieldCheck size={17}/><span><b>Owner-only access</b><small>Server verified</small></span></div><button className="navlink" onClick={signOut}><LogOut size={17}/>Sign out</button></div>
     </aside>
     <main>
