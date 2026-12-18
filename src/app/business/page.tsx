@@ -4,7 +4,8 @@ import {createBrowserClient} from "@supabase/ssr";
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from "@/lib/supabase-config";
 type Category={id:string;slug:string;name:string;profile_fields:string[];required_documents:string[]};
 type Account=any;
-const db=createBrowserClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+let db: ReturnType<typeof createBrowserClient> | null = null;
+function getDb(){if(!SUPABASE_URL||!SUPABASE_PUBLISHABLE_KEY)return null;if(!db)db=createBrowserClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);return db;}
 const socialKeys=["instagram","facebook","website","email","whatsapp"];
 export default function BusinessWorkspace(){
  const [session,setSession]=useState<any>(null),[categories,setCategories]=useState<Category[]>([]),[account,setAccount]=useState<Account>(null),[location,setLocation]=useState<any>(null);
@@ -13,35 +14,37 @@ export default function BusinessWorkspace(){
  const [loginEmail,setLoginEmail]=useState(""),[password,setPassword]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
  const selected=useMemo(()=>categories.find(c=>c.id===categoryId),[categories,categoryId]);
  async function load(){
+  const client=getDb();if(!client){setError("Supabase is not configured. Add the project URL and publishable key.");return;}
   setBusy(true);setError("");
   try{
-   const [{data:{session:s},error:se},{data:cats,error:ce}]=await Promise.all([db.auth.getSession(),db.from("business_categories").select("id,slug,name,profile_fields,required_documents").eq("is_active",true).order("sort_order")]);
+   const [{data:{session:s},error:se},{data:cats,error:ce}]=await Promise.all([client.auth.getSession(),client.from("business_categories").select("id,slug,name,profile_fields,required_documents").eq("is_active",true).order("sort_order")]);
    if(se)throw se;if(ce)throw ce;setSession(s);setCategories(cats??[]);
    if(!s)return;
-   const {data:a,error:ae}=await db.from("business_accounts").select("*").eq("owner_auth_user_id",s.user.id).order("created_at",{ascending:false}).limit(1).maybeSingle();
+   const {data:a,error:ae}=await client.from("business_accounts").select("*").eq("owner_auth_user_id",s.user.id).order("created_at",{ascending:false}).limit(1).maybeSingle();
    if(ae)throw ae;
    if(a){setAccount(a);setCategoryId(a.category_id);setDisplayName(a.display_name);setPhone(a.phone??"");setEmail(a.email??"");setProfileData(Object.fromEntries(Object.entries(a.profile_data??{}).map(([k,v])=>[k,String(v??"")])));setSocial(a.social_links??{});
-    const {data:l,error:le}=await db.from("business_locations").select("*").eq("business_account_id",a.id).order("created_at").limit(1).maybeSingle();if(le)throw le;
+    const {data:l,error:le}=await client.from("business_locations").select("*").eq("business_account_id",a.id).order("created_at").limit(1).maybeSingle();if(le)throw le;
     if(l){setLocation(l);setLocationName(l.name);setSlug(l.slug);setAddress(l.address??"");setCity(l.city??"");setState(l.state??"");setCollects(l.collects_customer_fee);setFee(String((l.customer_fee_paise??0)/100));setMode(l.booking_mode);}
    }
   }catch(e:any){setError(e?.message??"Workspace load failed")}finally{setBusy(false)}
  }
  useEffect(()=>{void load()},[]);
- async function signIn(e:React.FormEvent){e.preventDefault();setBusy(true);setError("");try{const {error}=await db.auth.signInWithPassword({email:loginEmail,password});if(error)throw error;await load()}catch(e:any){setError(e.message??"Sign in failed")}finally{setBusy(false)}}
- async function signOut(){await db.auth.signOut();setSession(null);setAccount(null);setLocation(null)}
+ async function signIn(e:React.FormEvent){e.preventDefault();const client=getDb();if(!client){setError("Supabase is not configured.");return;}setBusy(true);setError("");try{const {error}=await client.auth.signInWithPassword({email:loginEmail,password});if(error)throw error;await load()}catch(e:any){setError(e.message??"Sign in failed")}finally{setBusy(false)}}
+ async function signOut(){const client=getDb();if(client)await client.auth.signOut();setSession(null);setAccount(null);setLocation(null)}
  async function save(){
+  const client=getDb();if(!client){setError("Supabase is not configured.");return;}
   if(!session)return;if(!categoryId||displayName.trim().length<2||phone.replace(/\D/g,"").length<10){setError("Select a category and enter a valid business name and phone.");return}
   setBusy(true);setError("");setNotice("");
   try{
    let accountId=account?.id;
    const payload={category_id:categoryId,account_kind:kind,display_name:displayName.trim(),phone:phone.trim(),email:email.trim()||null,profile_data:profileData,social_links:social,updated_at:new Date().toISOString()};
-   if(accountId){const {error}=await db.from("business_accounts").update(payload).eq("id",accountId);if(error)throw error}
-   else{const {data,error}=await db.from("business_accounts").insert({...payload,owner_auth_user_id:session.user.id}).select("id").single();if(error)throw error;accountId=data.id}
+   if(accountId){const {error}=await client.from("business_accounts").update(payload).eq("id",accountId);if(error)throw error}
+   else{const {data,error}=await client.from("business_accounts").insert({...payload,owner_auth_user_id:session.user.id}).select("id").single();if(error)throw error;accountId=data.id}
    const locationPayload={business_account_id:accountId,name:(locationName||displayName).trim(),slug:(slug||displayName).toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""),address,address_city:city,city,state,collects_customer_fee:collects,customer_fee_paise:collects?Math.max(0,Math.round(Number(fee)*100)):0,booking_mode:mode,social_links:social,updated_at:new Date().toISOString()};
    const normalized={...locationPayload,city};
    delete (normalized as any).address_city;
-   if(location?.id){const {error}=await db.from("business_locations").update(normalized).eq("id",location.id);if(error)throw error}
-   else{const {error}=await db.from("business_locations").insert(normalized);if(error)throw error}
+   if(location?.id){const {error}=await client.from("business_locations").update(normalized).eq("id",location.id);if(error)throw error}
+   else{const {error}=await client.from("business_locations").insert(normalized);if(error)throw error}
    setNotice("Business profile saved. Verification is pending Admin review.");await load();
   }catch(e:any){setError(e?.message??"Could not save business profile")}finally{setBusy(false)}
  }
