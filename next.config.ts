@@ -8,7 +8,8 @@ const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
 ];
 
-// Admin security headers and private cache policy.\nconst nextConfig: NextConfig = {
+// Admin security headers and private cache policy.
+const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
