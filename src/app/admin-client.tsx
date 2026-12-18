@@ -79,15 +79,28 @@ export default function AdminClient() {
     finally {setBusy(false);}
   },[active,query,loadOverview,loadRecords,loadSettings]);
 
-  // A fresh browser tab must authenticate again. The marker is tab-scoped and never stored in localStorage.
+  // Tab-scoped authentication plus a 15-minute inactivity lock.
   useEffect(()=>{
-    const marker = window.sessionStorage.getItem("vistraro_admin_tab_auth");
-    if (marker !== "verified") {
+    const key = "vistraro_admin_tab_auth";
+    const lastKey = "vistraro_admin_last_activity";
+    const marker = window.sessionStorage.getItem(key);
+    const last = Number(window.sessionStorage.getItem(lastKey) || 0);
+    const expire = () => {
+      window.sessionStorage.removeItem(key);
+      window.sessionStorage.removeItem(lastKey);
       const supabase = createBrowserClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-      void supabase.auth.signOut().finally(()=>window.location.replace("/admin/login?reason=new-session"));
-      return;
-    }
+      void supabase.auth.signOut().finally(()=>window.location.replace("/admin/login?reason=session-locked"));
+    };
+    if (marker !== "verified" || !last || Date.now() - last > 15 * 60 * 1000) { expire(); return; }
+    const touch = () => window.sessionStorage.setItem(lastKey, String(Date.now()));
+    const events = ["pointerdown","keydown","touchstart","click"];
+    events.forEach(event=>window.addEventListener(event,touch,{passive:true}));
+    const timer = window.setInterval(()=>{
+      const current = Number(window.sessionStorage.getItem(lastKey) || 0);
+      if (!current || Date.now() - current > 15 * 60 * 1000) expire();
+    },15000);
     void refresh();
+    return ()=>{events.forEach(event=>window.removeEventListener(event,touch));window.clearInterval(timer);};
   },[refresh]);
   useEffect(()=>{
     const loadPending=async()=>{
