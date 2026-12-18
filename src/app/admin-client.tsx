@@ -79,7 +79,16 @@ export default function AdminClient() {
     finally {setBusy(false);}
   },[active,query,loadOverview,loadRecords,loadSettings]);
 
-  useEffect(()=>{void refresh();},[refresh]);
+  // A fresh browser tab must authenticate again. The marker is tab-scoped and never stored in localStorage.
+  useEffect(()=>{
+    const marker = window.sessionStorage.getItem("vistraro_admin_tab_auth");
+    if (marker !== "verified") {
+      const supabase = createBrowserClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+      void supabase.auth.signOut().finally(()=>window.location.replace("/admin/login?reason=new-session"));
+      return;
+    }
+    void refresh();
+  },[refresh]);
   useEffect(()=>{
     const loadPending=async()=>{
       try{
@@ -171,7 +180,7 @@ export default function AdminClient() {
     <aside className={"sidebar "+(mobile?"open":"")}>
       <div className="brand"><span className="brandmark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 8h10l7 18 7-18h8L24 34h-5z" fill="currentColor"/><path d="M17 13h6v5h5v6h-5v5h-6v-5h-5v-6h5z" fill="#fff"/></svg></span><span>VISTRARO<small>ROOT CONTROL // ADMIN</small></span></div>
       <div className="workspace"><ShieldCheck size={16}/> SECURE WORKSPACE <ChevronDown size={14}/></div>
-      <nav>{sections.map(s=><button key={s.key} className={"navlink "+(active===s.key?"selected":"")} onClick={()=>{setActive(s.key);setMobile(false);setQuery("");}}><s.icon size={17}/><span>{s.label}</span></button>)}</nav>
+      <nav>{sections.map((s,i)=><div key={s.key}>{([0,1,4,5,8].includes(i))&&<div className="nav-group-label">{({0:"WORKSPACE",1:"PEOPLE & APPROVALS",4:"CLINIC OPERATIONS",5:"FINANCE",8:"SECURITY & SETTINGS"} as Record<number,string>)[i]}</div>}<button key={s.key} className={"navlink "+(active===s.key?"selected":"")} onClick={()=>{setActive(s.key);setMobile(false);setQuery("");}}><s.icon size={17}/><span>{s.label}</span></button></div>)}</nav>
       <div className="sidebottom"><div className="secure"><ShieldCheck size={17}/><span><b>Owner-only access</b><small>Server verified</small></span></div><button className="navlink" onClick={signOut}><LogOut size={17}/>Sign out</button></div>
     </aside>
     <main>
