@@ -2,9 +2,9 @@ name: Vistraro Admin Build
 on:
   workflow_dispatch:
   push:
-    branches: [main, doctor-app, professional-ui-rebuild]
+    branches: [main, doctor-app, professional-ui-rebuild, security/admin-session-lock-doctor-app]
   pull_request:
-    branches: [main]
+    branches: [main, doctor-app]
 jobs:
   build:
     runs-on: ubuntu-latest
