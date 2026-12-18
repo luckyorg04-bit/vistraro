@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceError
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
@@ -15,6 +16,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
@@ -52,6 +55,7 @@ class MainActivity : ComponentActivity() {
     private fun UniversalProfessionalApp() {
         var webView by remember { mutableStateOf<WebView?>(null) }
         var loading by remember { mutableStateOf(true) }
+        var loadError by remember { mutableStateOf(false) }
         BackHandler(enabled = webView?.canGoBack() == true) {
             webView?.goBack()
         }
@@ -69,14 +73,22 @@ class MainActivity : ComponentActivity() {
                         settings.allowFileAccess = false
                         settings.allowContentAccess = true
                         settings.setSupportMultipleWindows(false)
-                        settings.userAgentString = settings.userAgentString + " VistraroApp/1.0"
+                        settings.safeBrowsingEnabled = true
+                        settings.builtInZoomControls = false
+                        settings.displayZoomControls = false
+                        settings.userAgentString = settings.userAgentString + " VistraroDoctor/1.0.1"
                         CookieManagerCompat.enableThirdPartyCookies(this)
                         webViewClient = object : WebViewClient() {
                             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                                 loading = true
+                                loadError = false
                             }
                             override fun onPageFinished(view: WebView?, url: String?) {
                                 loading = false
+                                loadError = false
+                            }
+                            override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                                if (request?.isForMainFrame == true) { loading = false; loadError = true }
                             }
                             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                                 val url = request?.url ?: return false
@@ -106,6 +118,17 @@ class MainActivity : ComponentActivity() {
             )
             if (loading) {
                 CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color(0xFF087F8C))
+            }
+            if (loadError) {
+                androidx.compose.foundation.layout.Column(
+                    Modifier.align(Alignment.Center).fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+                ) {
+                    Text("Unable to connect to Vistraro", color = Color(0xFF102B4D), style = MaterialTheme.typography.titleMedium)
+                    Text("Check your internet connection and try again.", color = Color(0xFF61788A))
+                    Button(onClick = { loadError = false; loading = true; webView?.reload() }) { Text("Retry") }
+                }
             }
         }
     }
