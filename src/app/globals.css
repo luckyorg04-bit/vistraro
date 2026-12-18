@@ -88,3 +88,5 @@ th{background:#f4f9fd;color:#647d91;border-color:#e1ebf2}td{color:#405a70;border
 .shell .review-modal{background:#08140e;border:1px solid #20543a}.shell .review-modal h3{color:#3be99e}.shell .review-field{background:#091a12;border-color:#1a3e2b;color:#e2fff0}.shell .review-field small{color:#8eae9b}.shell .review-field a{color:#4df2aa}.shell .review-actions button{background:#0b2619;border-color:#1e5c3b;color:#bfffe0}
 @media(max-width:760px){.shell .sidebar{background:#050e09}.shell .topbar{background:#07110f}.shell .system-strip{background:#081a11}}
 .doctor-form-grid select{width:100%;border:1px solid #d5e1ea;border-radius:9px;padding:11px 12px;color:#172b3a;background:#fff;font:13px 'DM Sans',sans-serif}
+
+.nav-group-label{padding:16px 12px 7px;color:#7e899b;font-size:9px;font-weight:800;letter-spacing:1.25px}.sidebar nav>div:first-child .nav-group-label{padding-top:4px}
