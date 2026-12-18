@@ -26,3 +26,7 @@ footer{color:#58727b}footer span{color:#65858b}
 .menubtn{color:#c7e8e2}
 .login-screen{background:radial-gradient(ellipse at 50% 10%,#103a35 0,transparent 42%),#050a10}.login-card{background:linear-gradient(145deg,#101d28,#0a111a);border:1px solid #1d4547;box-shadow:0 25px 90px #0008}.login-brand{color:#eafff9}.login-icon{background:#0b302b;color:#00e5b0}.login-card h1{color:#effffb}.login-card p{color:#89a1a7}.login-card label{color:#a9c5c4}.login-card input{background:#07121a;border:1px solid #1b3b43;color:#eafff9}.login-card input:focus{border-color:#00d6a3;box-shadow:0 0 0 3px #00d6a31a}.login-card>button{background:linear-gradient(90deg,#00a982,#00d6a3);color:#03130f;box-shadow:0 8px 25px #00d6a322}.login-foot{color:#6d8a90}
 @media(max-width:760px){.system-strip{font-size:8px;letter-spacing:.6px;flex-wrap:wrap}.system-strip span:nth-child(2){display:none}.sidebar{background:#060d14}.topbar{background:#080f17}}
+
+/* Admin navigation grouping */
+.sidebar nav section{margin:10px 0 22px}
+.sidebar nav section>label{display:block;font-size:9px;font-weight:700;letter-spacing:1.3px;color:#6f8b94;padding:0 12px 9px;text-transform:uppercase}
