@@ -91,6 +91,39 @@ export default function AdminClient() {
   },[active,query,loadOverview,loadRecords,loadSettings,loadFeatures]);
 
   useEffect(()=>{void refresh();},[refresh]);
+  useEffect(() => {
+    const marker = "vistraro_admin_tab_auth";
+    if (sessionStorage.getItem(marker) !== "1") {
+      createBrowserClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY).auth.signOut().finally(() => {
+        window.location.replace("/admin/login?session=new-tab");
+      });
+      return;
+    }
+    const idleLimit = 15 * 60 * 1000;
+    let lastActivity = Date.now();
+    let locked = false;
+    const lockSession = async () => {
+      if (locked) return;
+      locked = true;
+      sessionStorage.removeItem(marker);
+      await createBrowserClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY).auth.signOut();
+      window.location.replace("/admin/login?session=locked");
+    };
+    const recordActivity = () => {
+      if (Date.now() - lastActivity >= idleLimit) void lockSession();
+      else lastActivity = Date.now();
+    };
+    const events = ["pointerdown", "keydown", "touchstart", "click"];
+    events.forEach(event => window.addEventListener(event, recordActivity, { passive: true }));
+    const timer = window.setInterval(() => {
+      if (Date.now() - lastActivity >= idleLimit) void lockSession();
+    }, 5000);
+    return () => {
+      events.forEach(event => window.removeEventListener(event, recordActivity));
+      window.clearInterval(timer);
+    };
+  }, []);
+
 
   async function changeStatus(row:RecordRow,status:string) {
     const id=String(row.id??"");
@@ -140,6 +173,7 @@ export default function AdminClient() {
   }
 
   async function signOut() {
+    sessionStorage.removeItem("vistraro_admin_tab_auth");
     const url=SUPABASE_URL;
     const key=SUPABASE_PUBLISHABLE_KEY;
     if(url&&key) await createBrowserClient(url,key).auth.signOut();
@@ -152,7 +186,13 @@ export default function AdminClient() {
     <aside className={"sidebar "+(mobile?"open":"")}>
       <div className="brand"><span className="brandmark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 8h10l7 18 7-18h8L24 34h-5z" fill="currentColor"/><path d="M17 13h6v5h5v6h-5v5h-6v-5h-5v-6h5z" fill="#fff"/></svg></span><span>VISTRARO<small>ROOT CONTROL // ADMIN</small></span></div>
       <div className="workspace"><ShieldCheck size={16}/> SECURE WORKSPACE <ChevronDown size={14}/></div>
-      <nav>{sections.map(s=><button key={s.key} className={"navlink "+(active===s.key?"selected":"")} onClick={()=>{setActive(s.key);setMobile(false);setQuery("");}}><s.icon size={17}/><span>{s.label}</span></button>)}</nav>
+      <nav>{[
+        { label: "Workspace", keys: ["dashboard"] },
+        { label: "People & Approvals", keys: ["professionals", "patients"] },
+        { label: "Clinic Operations", keys: ["appointments", "clinics"] },
+        { label: "Finance", keys: ["payments", "settlements"] },
+        { label: "Platform Controls", keys: ["features", "settings"] }
+      ].map(group => <section key={group.label}><label>{group.label}</label>{sections.filter(s => group.keys.includes(s.key)).map(s=><button key={s.key} className={"navlink "+(active===s.key?"selected":"")} onClick={()=>{setActive(s.key);setMobile(false);setQuery("");}}><s.icon size={17}/><span>{s.label}</span></button>)}</section>)}</nav>
       <div className="sidebottom"><div className="secure"><ShieldCheck size={17}/><span><b>Owner-only access</b><small>Server verified</small></span></div><button className="navlink" onClick={signOut}><LogOut size={17}/>Sign out</button></div>
     </aside>
     <main>
