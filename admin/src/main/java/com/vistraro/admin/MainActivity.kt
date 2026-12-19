@@ -230,7 +230,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
 
  BackHandler(enabled=logged){if(selected!=null){selected=null}else if(tab!="Overview"){tab="Overview"}else{val now=SystemClock.elapsedRealtime();if(now-lastBackAt<2000L){(ctx as? Activity)?.finish()}else{lastBackAt=now;Toast.makeText(ctx,"Press back again to exit Vistraro Admin",Toast.LENGTH_SHORT).show()}}}
  LaunchedEffect(logged){if(logged){refresh(true);while(true){delay(5000);refresh(true)}}}
- MaterialTheme(colorScheme=darkColorScheme(primary=TEAL,secondary=NAVY,background=BG,surface=PANEL,onSurface=INK)){
+ MaterialTheme(colorScheme=lightColorScheme(primary=TEAL,secondary=NAVY,background=BG,surface=PANEL,onSurface=INK)){
   Surface(Modifier.fillMaxSize(),color=BG){
    if(!logged){
     Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center){
