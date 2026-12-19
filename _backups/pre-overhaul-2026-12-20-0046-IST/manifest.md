@@ -6,7 +6,7 @@
 - Supabase project: eqyqzeddluswugacvuhj (ap-south-1)
 - Supabase snapshot: vistraro_private_backup.snapshots
 - Snapshot ID: pre-overhaul-2026-12-20-0046-ist
-- Snapshot contents: 36 public tables, 615 rows; includes application records and operational settings.
+- Snapshot contents: 36 public tables (615 rows) plus 2 storage metadata tables (95 rows); includes application records, operational settings, bucket inventory and object paths.
 - Storage object inventory is in the live storage schema; this JSON snapshot does not copy binary files.
 - Existing database migration history retained in Supabase; 84 migrations recorded at snapshot time.
 - No production records or storage objects were deleted.
