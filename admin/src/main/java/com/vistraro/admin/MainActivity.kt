@@ -207,7 +207,19 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
  var fee by remember{mutableIntStateOf(0)};var feeInput by remember{mutableStateOf("0")};var selected by remember{mutableStateOf<Detail?>(null)}
  fun run(block:suspend()->Unit){scope.launch{busy=true;error="";note="";try{block()}catch(t:Throwable){error=t.message?: "Request failed"}finally{busy=false}}}
  val receiptPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null&&receiptForSettlement.isNotBlank()){scope.launch{busy=true;error="";try{api.uploadSettlementReceipt(receiptForSettlement,uri);doctorSettlements=api.doctorSettlements();note="Settlement receipt uploaded.";receiptForSettlement=""}catch(t:Throwable){error=t.message?:"Receipt upload failed"}finally{busy=false}}}}
- fun refresh(silent:Boolean=false){scope.launch{if(!silent){busy=true;error="";note=""};try{doctors=api.doctors();appointments=api.appointments();payments=api.payments();doctorSettlements=api.doctorSettlements();val oldFee=fee;val latestFee=api.bookingFee();fee=latestFee;val oldDraft=oldFee/100.0; if(!silent||feeInput.toDoubleOrNull()==oldDraft)feeInput=(latestFee/100.0).toString()}catch(t:Throwable){if(!silent)error=t.message?: "Refresh failed"}finally{if(!silent)busy=false}}}
+ fun refresh(silent:Boolean=false){scope.launch{
+  if(!silent){busy=true;error="";note=""}
+  val failures=mutableListOf<String>()
+  try{doctors=api.doctors()}catch(t:Throwable){failures.add("Doctors: "+(t.message?: "load failed"))}
+  try{appointments=api.appointments()}catch(t:Throwable){failures.add("Appointments: "+(t.message?: "load failed"))}
+  try{payments=api.payments()}catch(t:Throwable){failures.add("Payments: "+(t.message?: "load failed"))}
+  try{doctorSettlements=api.doctorSettlements()}catch(t:Throwable){failures.add("Doctor settlements: "+(t.message?: "load failed"))}
+  try{val latestFee=api.bookingFee();val oldFee=fee;fee=latestFee;val oldDraft=oldFee/100.0;if(!silent||feeInput.toDoubleOrNull()==oldDraft)feeInput=(latestFee/100.0).toString()}catch(t:Throwable){failures.add("Platform fee: "+(t.message?: "load failed"))}
+  error=if(failures.isEmpty())"" else failures.joinToString("\\n")
+  if(!silent&&failures.isEmpty())note="All admin datasets are up to date."
+  if(!silent)busy=false
+ }}
+
  BackHandler(enabled=logged){if(selected!=null){selected=null}else if(tab!="Overview"){tab="Overview"}else{val now=SystemClock.elapsedRealtime();if(now-lastBackAt<2000L){(ctx as? Activity)?.finish()}else{lastBackAt=now;Toast.makeText(ctx,"Press back again to exit Vistraro Admin",Toast.LENGTH_SHORT).show()}}}
  LaunchedEffect(logged){if(logged){refresh(true);while(true){delay(5000);refresh(true)}}}
  MaterialTheme(colorScheme=darkColorScheme(primary=TEAL,secondary=NAVY,background=BG,surface=PANEL,onSurface=INK)){
