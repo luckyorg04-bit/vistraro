@@ -127,7 +127,7 @@ private class AdminApi(private val ctx:Context){
    val signed=if(sc2 in 200..299)try{val v=JsonParser.parseString(sr2).asJsonObject.get("signedURL").asString;base+"/storage/v1"+v.removePrefix("/storage/v1")}catch(_:Throwable){null}else null
    Document(o.str("document_type"),o.str("original_file_name"),signed)
   }
-  val(frc,frr)=request("rest/v1/platform_fee_rules?select=fee_mode,percentage_basis_points,fixed_fee_paise&doctor_id=eq.$id&is_active=eq.true&order=effective_from.desc&limit=1")
+  val(frc,frr)=request("rest/v1/platform_fee_rules?select=fee_mode,percentage_basis_points,fixed_fee_paise&doctor_id=eq.$id&fee_mode=eq.$feeMode&is_active=eq.true&order=effective_from.desc&limit=1")
   if(frc !in 200..299)throw Exception(message(frr,"Doctor platform fee could not be loaded"))
   val feeRule=JsonParser.parseString(frr).asJsonArray.firstOrNull()?.asJsonObject
   val feeMode=if((d.get("consultation_fee_paise")?.asInt?:0)>0)"percentage" else "fixed"
