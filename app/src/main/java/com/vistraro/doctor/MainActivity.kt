@@ -325,7 +325,7 @@ private fun msg(raw:String,fallback:String):String=try{
   if(c !in 200..299)throw Exception(msg(raw,"Payout and KYC details could not be saved"))
  }
  suspend fun saveSettlementConsentOnly(doctorId:String){
-  val now=java.time.Instant.now().toString()
+  val now=utcIsoNow()
   val body=JsonObject().apply{addProperty("doctor_id",doctorId);addProperty("settlement_mode","platform_managed");addProperty("terms_accepted",true);addProperty("terms_version","2026-12-17");addProperty("terms_accepted_at",now);addProperty("consent_at",now)}
   val(c,raw)=req("rest/v1/doctor_settlement_preferences?on_conflict=doctor_id","POST",body.toString(),mapOf("Prefer" to "resolution=ignore-duplicates,return=minimal"))
   if(c !in 200..299)throw Exception(msg(raw,"Terms and conditions could not be saved"))
