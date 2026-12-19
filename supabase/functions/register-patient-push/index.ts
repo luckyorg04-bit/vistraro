@@ -10,12 +10,15 @@ Deno.serve(async(req:Request)=>{
   if(typeof booking_code!=="string"||!/^VIS-[A-F0-9]{8}$/.test(booking_code)||!subscription?.endpoint||!subscription?.keys?.p256dh||!subscription?.keys?.auth)return json({error:"Invalid booking or push subscription"},400);
   const url=Deno.env.get("SUPABASE_URL")!,service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const db=createClient(url,service,{auth:{persistSession:false}});
-  const {data:appointment,error:ae}=await db.from("appointments").select("id,booking_code").eq("booking_code",booking_code).maybeSingle();
+  const {data:appointment,error:ae}=await db.from("appointments").select("id,booking_code,status,token_number").eq("booking_code",booking_code).maybeSingle();
   if(ae||!appointment)return json({error:"Booking not found"},404);
-  const {data:payment,error:pe}=await db.from("payments").select("id").eq("appointment_id",appointment.id).eq("status","paid").limit(1).maybeSingle();
-  if(pe||!payment)return json({error:"Only paid bookings can enable turn alerts"},403);
+  if(appointment.status!=="confirmed"||!appointment.token_number)return json({error:"Turn alerts are available only after the clinic confirms your appointment and assigns a token."},409);
+  const {data:payments,error:pe}=await db.from("payments").select("status,metadata").eq("appointment_id",appointment.id);
+  if(pe)throw pe;
+  const eligible=(payments||[]).some((p:any)=>p.status==="paid"||p.metadata?.free_booking===true);
+  if(!eligible)return json({error:"Only verified paid or confirmed free bookings can enable turn alerts."},403);
   const {error}=await db.from("patient_push_subscriptions").upsert({appointment_id:appointment.id,endpoint:subscription.endpoint,p256dh:subscription.keys.p256dh,auth_secret:subscription.keys.auth,user_agent:req.headers.get("user-agent"),active:true},{onConflict:"endpoint"});
   if(error)throw error;
-  return json({success:true,message:"Turn alerts enabled for this booking."});
+  return json({success:true,token_number:appointment.token_number,message:"Turn alerts enabled for token #"+appointment.token_number+" on this device."});
  }catch(e){return json({error:e instanceof Error?e.message:"Could not register turn alerts"},500)}
 });
