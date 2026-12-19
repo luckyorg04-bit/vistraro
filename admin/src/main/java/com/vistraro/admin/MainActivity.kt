@@ -190,10 +190,6 @@ private class AdminApi(private val ctx:Context){
   val(c,raw)=request("rest/v1/rpc/admin_set_doctor_fee","POST",body.toString())
   if(c !in 200..299)throw Exception(message(raw,"Unable to update doctor platform fee"))
  }
- suspend fun setClinicPlatformFee(clinicId:String,paise:Int){
-  val(c,raw)=request("rest/v1/rpc/admin_set_clinic_platform_fee","POST",JsonObject().apply{addProperty("p_clinic_id",clinicId);addProperty("p_fee_paise",paise)}.toString())
-  if(c !in 200..299)throw Exception(message(raw,"Unable to update clinic platform fee"))
- }
 }
 private fun JsonObject.str(k:String)=get(k)?.takeUnless{it.isJsonNull}?.asString.orEmpty()
 private fun JsonArray.elements()=(0 until size()).map{get(it)}
