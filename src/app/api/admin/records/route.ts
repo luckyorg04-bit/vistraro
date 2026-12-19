@@ -24,7 +24,8 @@ export async function GET(request: NextRequest) {
   // The selected columns and table are validated against the allowlist above.
   // Supabase generated union types become excessively complex for this dynamic query.
   const db = context.supabase as any;
-  let builder: any = db.from(table).select(tables[type]).order(type === "doctor-settlements" ? "requested_at" : "created_at", { ascending: false }).limit(limit);\n  if (type === "notifications") builder = builder.eq("category", "doctor_settlement");
+  let builder: any = db.from(table).select(tables[type]).order(type === "doctor-settlements" ? "requested_at" : "created_at", { ascending: false }).limit(limit);
+  if (type === "notifications") builder = builder.eq("category", "doctor_settlement");
 
   if (query) {
     const searchable: Partial<Record<keyof typeof tables, string>> = {
