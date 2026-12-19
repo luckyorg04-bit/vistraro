@@ -66,7 +66,7 @@ export default function AdminClient() {
     if(response.ok)setNotificationCount((body.records??[]).filter((item:RecordRow)=>item.status==="requested"||item.status==="processing").length);
   },[]);
 
-  const loadSettings=useCallback(async()=>{
+  const loadSettings=useCallback(async(preserveDraft=false)=>{
     const response=await fetch("/api/admin/settings",{cache:"no-store"});
     const body=await response.json();
     if(response.status===401){window.location.assign("/admin/login?session=expired");return;}
@@ -74,9 +74,9 @@ export default function AdminClient() {
     if(!response.ok) throw new Error(body.error??"Settings load failed");
     const amount=Number(body.bookingFeeRupees);
     if(!Number.isFinite(amount)) throw new Error("Platform booking fee is unavailable.");
-    setFeeValue(amount.toFixed(2).replace(/\.00$/,""));
+    if(!preserveDraft || Number(feeValue)===savedFee) setFeeValue(amount.toFixed(2).replace(/\\.00$/,""));
     setSavedFee(amount);
-  },[]);
+  },[feeValue,savedFee]);
 
   const refresh=useCallback(async()=>{
     setBusy(true);setError("");
@@ -88,7 +88,7 @@ export default function AdminClient() {
     finally {setBusy(false);}
   },[active,query,loadOverview,loadRecords,loadSettings]);
 
-  useEffect(()=>{void refresh();void loadNotificationCount();const timer=window.setInterval(()=>{void loadNotificationCount();if(active==="doctor-settlements"||active==="notifications")void loadRecords(active,query);},5000);return()=>window.clearInterval(timer);},[refresh,loadNotificationCount,loadRecords,active,query]);
+  useEffect(()=>{void refresh();void loadNotificationCount();const timer=window.setInterval(()=>{if(document.visibilityState!=="visible")return;void loadNotificationCount();if(active==="dashboard")void loadOverview().catch(()=>{});else if(active==="settings")void loadSettings(true).catch(()=>{});else void loadRecords(active,query).catch(()=>{});},5000);return()=>window.clearInterval(timer);},[refresh,loadNotificationCount,loadOverview,loadSettings,loadRecords,active,query]);
 
   async function changeStatus(row:RecordRow,status:string) {
     const id=String(row.id??"");
@@ -119,7 +119,7 @@ export default function AdminClient() {
     const max=doctorFeeMode==="percentage"?100:10000;
     if(!Number.isFinite(amount)||amount<0||amount>max||Math.round(amount*100)!==amount*100){setError("Enter a valid doctor fee with up to 2 decimal places.");return;}
     setSavingDoctorFee(true);setError("");
-    try {const response=await fetch(`/api/admin/doctors/${doctorDetail.doctor.id}/fee`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({feeMode:doctorFeeMode,feeValue:amount})});const body=await response.json();if(!response.ok)throw new Error(body.error??"Doctor fee update failed");setDoctorFeeValue(String(body.feeValue));}
+    try {const response=await fetch(`/api/admin/doctors/${doctorDetail.doctor.id}/fee`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({feeMode:doctorFeeMode,feeValue:amount})});const body=await response.json();if(!response.ok)throw new Error(body.error??"Doctor fee update failed");await Promise.all([openDoctor(String(doctorDetail.doctor.id)),loadRecords("doctors",query),loadOverview()]);}
     catch(e){setError(e instanceof Error?e.message:"Doctor fee update failed");}
     finally{setSavingDoctorFee(false);}
   }
