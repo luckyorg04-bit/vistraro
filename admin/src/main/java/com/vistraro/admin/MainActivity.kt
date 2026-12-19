@@ -148,11 +148,6 @@ private class AdminApi(private val ctx:Context){
   if(c !in 200..299)throw Exception(message(raw,"Unable to load payment records"))
   return JsonParser.parseString(raw).asJsonArray
  }
- suspend fun settlements():JsonArray{
-  val(c,raw)=request("rest/v1/cashfree_vendor_settlements?select=id,settlement_id,vendor_id,status,settlement_amount_paise,vendor_transaction_amount_paise,utr,payment_from,payment_till,settled_on,event_time&order=created_at.desc&limit=200")
-  if(c !in 200..299)throw Exception(message(raw,"Unable to load vendor settlements"))
-  return JsonParser.parseString(raw).asJsonArray
- }
  suspend fun doctorSettlements():JsonArray{
   val(c,raw)=request("rest/v1/doctor_settlement_requests?select=id,doctor_id,amount_paise,status,payout_details_snapshot,payment_reference,admin_note,receipt_path,requested_at,doctors(full_name,phone,email)&order=requested_at.desc&limit=200")
   if(c !in 200..299)throw Exception(message(raw,"Unable to load doctor settlement requests"))
@@ -208,7 +203,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
  val api=remember{AdminApi(ctx)};val scope=rememberCoroutineScope()
  var logged by remember{mutableStateOf(api.isLogged())};var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")}
  var busy by remember{mutableStateOf(false)};var error by remember{mutableStateOf("")};var note by remember{mutableStateOf("")}
- var tab by remember{mutableStateOf("Overview")};var doctors by remember{mutableStateOf(emptyList<Doctor>())};var appointments by remember{mutableStateOf(JsonArray())};var payments by remember{mutableStateOf(JsonArray())};var settlements by remember{mutableStateOf(JsonArray())};var doctorSettlements by remember{mutableStateOf(JsonArray())};var settlementRef by remember{mutableStateOf("")};var receiptForSettlement by remember{mutableStateOf("")}
+ var tab by remember{mutableStateOf("Overview")};var doctors by remember{mutableStateOf(emptyList<Doctor>())};var appointments by remember{mutableStateOf(JsonArray())};var payments by remember{mutableStateOf(JsonArray())};var doctorSettlements by remember{mutableStateOf(JsonArray())};var settlementRef by remember{mutableStateOf("")};var receiptForSettlement by remember{mutableStateOf("")}
  var fee by remember{mutableIntStateOf(0)};var feeInput by remember{mutableStateOf("0")};var selected by remember{mutableStateOf<Detail?>(null)}
  fun run(block:suspend()->Unit){scope.launch{busy=true;error="";note="";try{block()}catch(t:Throwable){error=t.message?: "Request failed"}finally{busy=false}}}
  val receiptPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null&&receiptForSettlement.isNotBlank()){scope.launch{busy=true;error="";try{api.uploadSettlementReceipt(receiptForSettlement,uri);doctorSettlements=api.doctorSettlements();note="Settlement receipt uploaded.";receiptForSettlement=""}catch(t:Throwable){error=t.message?:"Receipt upload failed"}finally{busy=false}}}}
@@ -302,11 +297,6 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
         }
        }
        if(doctorSettlements.size()==0)item{Text("No doctor settlement requests.",color=MUTED)}
-      }
-      "Settlements"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-       item{Text("CASHFREE VENDOR SETTLEMENTS",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL);Text("Only Cashfree settlement webhook confirmations are shown here.",fontSize=11.sp,color=MUTED)}
-       items(settlements.elements()){a->val o=a.asJsonObject;Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(o.str("settlement_id"),fontWeight=FontWeight.Bold,color=INK);Text("Status: "+label(o.str("status")),color=TEAL,fontSize=11.sp);Text("Vendor: "+o.str("vendor_id"),color=MUTED,fontSize=10.sp);Text("Settlement ₹"+((o.get("settlement_amount_paise")?.asInt?:0)/100.0)+" · Vendor transaction ₹"+((o.get("vendor_transaction_amount_paise")?.asInt?:0)/100.0),color=MUTED,fontSize=11.sp);Text("UTR: "+o.str("utr").ifBlank{"—"},color=MUTED,fontSize=10.sp);Text("Period: "+o.str("payment_from")+" → "+o.str("payment_till"),color=MUTED,fontSize=10.sp)} }}
-       if(settlements.size()==0)item{Text("No confirmed vendor settlements yet.",color=MUTED)}
       }
       "More"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){item{Text("ADMINISTRATION",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL);Text("Additional platform controls and records",fontSize=11.sp,color=MUTED)};item{ConsoleAction("01","APPOINTMENTS","Review bookings and appointment status","OPEN MODULE"){tab="Appointments"}};item{ConsoleAction("03","DOCTOR SETTLEMENTS","Transfer doctor earnings manually and record UTR","OPEN MODULE"){tab="Doctor Settlements"}};item{ConsoleAction("03","PLATFORM SETTINGS","Manage booking fee and platform configuration","OPEN MODULE"){tab="Settings"}}}
       "Settings"->Column(Modifier.weight(1f).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
