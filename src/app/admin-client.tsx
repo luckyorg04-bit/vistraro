@@ -88,7 +88,7 @@ export default function AdminClient() {
     finally {setBusy(false);}
   },[active,query,loadOverview,loadRecords,loadSettings]);
 
-  useEffect(()=>{void refresh();void loadNotificationCount();const timer=window.setInterval(()=>{void loadNotificationCount();if(active==="doctor-settlements"||active==="notifications")void loadRecords(active,query);},15000);return()=>window.clearInterval(timer);},[refresh,loadNotificationCount,loadRecords,active,query]);
+  useEffect(()=>{void refresh();void loadNotificationCount();const timer=window.setInterval(()=>{void loadNotificationCount();if(active==="doctor-settlements"||active==="notifications")void loadRecords(active,query);},5000);return()=>window.clearInterval(timer);},[refresh,loadNotificationCount,loadRecords,active,query]);
 
   async function changeStatus(row:RecordRow,status:string) {
     const id=String(row.id??"");
