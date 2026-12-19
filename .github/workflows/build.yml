@@ -2,7 +2,7 @@ name: Vistraro Admin Build
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, backup/pre-major-overhaul-2026-12-20-0046-ist]
   pull_request:
     branches: [main]
 jobs:
