@@ -5,6 +5,7 @@ package com.vistraro.doctor
 // Platform booking fee is fetched from the shared Super Admin setting. Manual settlements only.
 // CI rebuild checkpoint: doctor email/password authentication.
 import android.Manifest
+import android.app.DatePickerDialog
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.location.Geocoder
@@ -534,7 +535,17 @@ private fun safeDoctorError(error:Throwable):String {
  }
 }
 @Composable private fun DateOfBirthField(value:String,onChange:(String)->Unit){
- OutlinedTextField(value=value,onValueChange={raw->val d=raw.filter{it.isDigit()}.take(8);onChange(buildString{d.forEachIndexed{index,ch->if(index==2||index==4)append('/');append(ch)}})},label={Text("Date of birth (DD/MM/YYYY)")},placeholder={Text("DD/MM/YYYY")},modifier=Modifier.fillMaxWidth(),singleLine=true,keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Number))
+ val context=LocalContext.current
+ Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
+  OutlinedTextField(value=value,onValueChange={raw->val d=raw.filter{it.isDigit()}.take(8);onChange(buildString{d.forEachIndexed{index,ch->if(index==2||index==4)append('/');append(ch)}})},label={Text("Date of birth (DD/MM/YYYY)")},placeholder={Text("DD/MM/YYYY")},modifier=Modifier.fillMaxWidth(),singleLine=true,keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Number))
+  TextButton(onClick={
+   val parts=value.split("/")
+   val day=parts.getOrNull(0)?.toIntOrNull()?:1
+   val month=(parts.getOrNull(1)?.toIntOrNull()?:1)-1
+   val year=parts.getOrNull(2)?.toIntOrNull()?:2000
+   DatePickerDialog(context,{_,y,m,d->onChange("%02d/%02d/%04d".format(java.util.Locale.US,d,m+1,y))},year,month.coerceIn(0,11),day.coerceIn(1,31)).show()
+  },modifier=Modifier.align(Alignment.Start)){Text("SELECT DATE")}
+ }
 }
 @Composable private fun Field(label:String,value:String,onChange:(String)->Unit){OutlinedTextField(value,onChange,label={Text(label)},modifier=Modifier.fillMaxWidth(),singleLine=true)}
 @Composable private fun Head(s:String){Text(s,color=BLUE,fontWeight=FontWeight.Bold,fontSize=12.sp,letterSpacing=1.sp,modifier=Modifier.padding(top=8.dp))}
