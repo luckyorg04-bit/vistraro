@@ -20,6 +20,8 @@ jobs:
           deno check --no-lock --node-modules-dir=auto supabase/functions/cashfree-vendor-onboard/index.ts
           deno check --no-lock --node-modules-dir=auto supabase/functions/cashfree-vendor-status/index.ts
           deno check --no-lock --node-modules-dir=auto supabase/functions/booking-status/index.ts
+          deno check --no-lock --node-modules-dir=auto supabase/functions/register-patient-push/index.ts
+          deno check --no-lock --node-modules-dir=auto supabase/functions/notify-patient-turn/index.ts
   build:
     runs-on: ubuntu-latest
     steps:
@@ -27,5 +29,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: npm install
+      - run: npm ci
+      - run: npm run lint
       - run: npm run build
