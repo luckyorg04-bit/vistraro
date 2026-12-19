@@ -342,7 +342,7 @@ private fun msg(raw:String,fallback:String):String=try{
   return value.asInt.coerceAtLeast(0)/100.0
  }
  suspend fun appointments(id:String):List<JsonObject>{
-  val(c,raw)=req("rest/v1/appointments?select=id,booking_code,patient_id,token_number,status,starts_at,patient_name_snapshot,patient_phone_snapshot,consultation_fee_paise,booking_fee_paise,service_date,payment_required,patients(full_name,phone),payments(status,split_status,split_vendor_amount_paise)&doctor_id=eq."+id+"&order=token_number.asc&limit=200")
+  val(c,raw)=req("rest/v1/appointments?select=id,booking_code,patient_id,token_number,status,starts_at,patient_name_snapshot,patient_phone_snapshot,consultation_fee_paise,booking_fee_paise,service_date,payment_required,payments(status,split_status,split_vendor_amount_paise)&doctor_id=eq."+id+"&order=token_number.asc&limit=200")
   if(c !in 200..299)throw Exception(msg(raw,"Appointment fetch failed"))
   return JsonParser.parseString(raw).asJsonArray.map{it.asJsonObject}
  }
