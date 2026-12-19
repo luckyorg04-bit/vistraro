@@ -2,14 +2,18 @@ package com.vistraro.admin
 
 // Release rebuild checkpoint: Super Admin APK with manual doctor settlement review.
 
+import android.app.Activity
 import android.content.Context
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -199,12 +203,13 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
  val api=remember{AdminApi(ctx)};val scope=rememberCoroutineScope()
  var logged by remember{mutableStateOf(api.isLogged())};var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")}
  var busy by remember{mutableStateOf(false)};var error by remember{mutableStateOf("")};var note by remember{mutableStateOf("")}
- var tab by remember{mutableStateOf("Overview")};var doctors by remember{mutableStateOf(emptyList<Doctor>())};var appointments by remember{mutableStateOf(JsonArray())};var payments by remember{mutableStateOf(JsonArray())};var doctorSettlements by remember{mutableStateOf(JsonArray())};var settlementRefs by remember{mutableStateOf<Map<String,String>>(emptyMap())};var receiptForSettlement by remember{mutableStateOf("")}
+ var tab by remember{mutableStateOf("Overview")};var lastBackAt by remember{mutableLongStateOf(0L)};var doctors by remember{mutableStateOf(emptyList<Doctor>())};var appointments by remember{mutableStateOf(JsonArray())};var payments by remember{mutableStateOf(JsonArray())};var doctorSettlements by remember{mutableStateOf(JsonArray())};var settlementRefs by remember{mutableStateOf<Map<String,String>>(emptyMap())};var receiptForSettlement by remember{mutableStateOf("")}
  var fee by remember{mutableIntStateOf(0)};var feeInput by remember{mutableStateOf("0")};var selected by remember{mutableStateOf<Detail?>(null)}
  fun run(block:suspend()->Unit){scope.launch{busy=true;error="";note="";try{block()}catch(t:Throwable){error=t.message?: "Request failed"}finally{busy=false}}}
  val receiptPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null&&receiptForSettlement.isNotBlank()){scope.launch{busy=true;error="";try{api.uploadSettlementReceipt(receiptForSettlement,uri);doctorSettlements=api.doctorSettlements();note="Settlement receipt uploaded.";receiptForSettlement=""}catch(t:Throwable){error=t.message?:"Receipt upload failed"}finally{busy=false}}}}
- fun refresh(){run{doctors=api.doctors();appointments=api.appointments();payments=api.payments();doctorSettlements=api.doctorSettlements();fee=api.bookingFee();feeInput=(fee/100.0).toString()}}
- LaunchedEffect(logged){if(logged){refresh();while(true){delay(5000);refresh()}}}
+ fun refresh(silent:Boolean=false){scope.launch{if(!silent){busy=true;error="";note=""};try{doctors=api.doctors();appointments=api.appointments();payments=api.payments();doctorSettlements=api.doctorSettlements();val oldFee=fee;val latestFee=api.bookingFee();fee=latestFee;val oldDraft=oldFee/100.0; if(!silent||feeInput.toDoubleOrNull()==oldDraft)feeInput=(latestFee/100.0).toString()}catch(t:Throwable){if(!silent)error=t.message?: "Refresh failed"}finally{if(!silent)busy=false}}}
+ BackHandler(enabled=logged){if(selected!=null){selected=null}else if(tab!="Overview"){tab="Overview"}else{val now=SystemClock.elapsedRealtime();if(now-lastBackAt<2000L){(ctx as? Activity)?.finish()}else{lastBackAt=now;Toast.makeText(ctx,"Press back again to exit Vistraro Admin",Toast.LENGTH_SHORT).show()}}}
+ LaunchedEffect(logged){if(logged){refresh(true);while(true){delay(5000);refresh(true)}}}
  MaterialTheme(colorScheme=darkColorScheme(primary=TEAL,secondary=NAVY,background=BG,surface=PANEL,onSurface=INK)){
   Surface(Modifier.fillMaxSize(),color=BG){
    if(!logged){
@@ -305,7 +310,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
        Text("Current saved fee: ₹"+(fee/100.0),color=TEAL,fontWeight=FontWeight.Bold)
       }
      }
-     NavigationBar(containerColor=NAVY,contentColor=TEAL){listOf("Overview","Doctors","Payments","More").forEach{item->NavigationBarItem(selected=tab==item,onClick={tab=item;selected=null},icon={Text(when(item){"Overview"->"⌂";"Doctors"->"⌘";"Payments"->"₹";else->"⋯"},fontSize=19.sp)},label={Text(item,fontSize=10.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=TEAL,selectedTextColor=TEAL,indicatorColor=GRID,unselectedIconColor=MUTED,unselectedTextColor=MUTED))}}
+     NavigationBar(containerColor=NAVY,contentColor=TEAL){listOf("Overview","Doctors","Appointments","Payments","More").forEach{item->NavigationBarItem(selected=tab==item,onClick={tab=item;selected=null},icon={Text(when(item){"Overview"->"⌂";"Doctors"->"⌘";"Appointments"->"▦";"Payments"->"₹";else->"⋯"},fontSize=19.sp)},label={Text(item,fontSize=10.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=TEAL,selectedTextColor=TEAL,indicatorColor=GRID,unselectedIconColor=MUTED,unselectedTextColor=MUTED))}}
     }
     if(selected!=null)DoctorReviewDialog(selected!!,busy,{selected=null},{url->try{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}catch(_:Throwable){}},{id,status->run{api.setDoctorStatus(id,status);doctors=api.doctors();selected=null;note="Doctor status updated."}},{doctorId,mode,value->run{api.setDoctorPlatformFee(doctorId,mode,value);selected=api.detail(doctorId);note="Doctor platform fee updated for new bookings."}})
    }
