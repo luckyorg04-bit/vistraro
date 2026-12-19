@@ -217,8 +217,7 @@ private class Api(private val ctx:Context){
    req("rest/v1/clinics","POST",clinic.toString())
   }
   if(cc !in 200..299)throw Exception("Doctor profile saved, but clinic setup failed: "+msg(cr,"Clinic error"))
-  val settlementMode=v["settlement_mode"].orEmpty();val settlementUpi=v["payout_upi"].orEmpty()
-  if(settlementMode in listOf("platform_managed","cashfree_easy_split")&&settlementUpi.isNotBlank())saveSettlementPreference(doctorId,settlementMode,settlementUpi)
+  // Settlement payout details are now collected in the dedicated Settlement section after doctor approval.
   for(doc in docs){
    val bytes=withContext(Dispatchers.IO){ctx.contentResolver.openInputStream(doc.uri)?.use{it.readBytes()}?:throw Exception("Cannot read "+doc.name)}
    if(bytes.size>10*1024*1024)throw Exception("File exceeds 10 MB: "+doc.name)
