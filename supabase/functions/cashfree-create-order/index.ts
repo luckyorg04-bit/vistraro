@@ -11,7 +11,7 @@ Deno.serve(async(req:Request)=>{
  const base=(Deno.env.get("PUBLIC_APP_URL")||"https://pleasant-forestgreen-toad-77.hostingersite.com").replace(/\/$/,"");
  const paymentMode=Deno.env.get("CASHFREE_ENV")==="PRODUCTION"?"production":"sandbox";
   const env=paymentMode==="production"?"https://api.cashfree.com/pg":"https://sandbox.cashfree.com/pg";
- if(!url||!service||!appId||!secret)return json({error:"Payment service is not configured. Contact the clinic."},503);
+ if(!url||!service)return json({error:"Booking service is not configured."},503);
  try{
   const body=await req.json(),slug=String(body.slug||""),name=String(body.patient_name||"").trim();
   const phone=String(body.patient_phone||"").replace(/\D/g,""),starts=String(body.starts_at||"");
@@ -21,6 +21,8 @@ Deno.serve(async(req:Request)=>{
   const {data:clinicRows,error:clinicError}=await supabase.rpc("get_public_clinic",{p_slug:slug});
   if(clinicError||!clinicRows?.length)return json({error:"Clinic booking is unavailable"},404);
   const clinic=clinicRows[0],tz=clinic.timezone||"Asia/Kolkata";
+  const expectedAmount=Number(clinic.consultation_fee_paise||0)+Number(clinic.booking_fee_paise||0);
+  if(expectedAmount>0&&(!appId||!secret))return json({error:"Payment service is not configured. Contact the clinic."},503);
   // Vistraro uses platform collection and manual doctor settlements only.
   if(clinic.booking_mode==="queue" && localDate(startsAt,tz)===localDate(new Date(),tz)){
    const {data:queueRows}=await supabase.rpc("get_public_queue",{p_slug:slug});
@@ -40,6 +42,7 @@ Deno.serve(async(req:Request)=>{
    if(confirmError)return json({error:"Free booking confirmation failed"},500);
    return json({free_booking:true,booking_code:b.booking_code,token_number:confirmed?.token_number??null,amount_paise:0});
   }
+  if(!appId||!secret){await supabase.from("payments").update({status:"failed",provider_order_status:"PAYMENT_SERVICE_NOT_CONFIGURED"}).eq("id",b.payment_id);return json({error:"Payment service is not configured. Contact the clinic."},503);}
   const orderId="VIS"+crypto.randomUUID().replaceAll("-","").slice(0,24).toUpperCase();
   const payload={order_id:orderId,order_amount:Number(b.amount_paise)/100,order_currency:"INR",
    customer_details:{customer_id:String(b.payment_id),customer_name:name,customer_phone:phone},
