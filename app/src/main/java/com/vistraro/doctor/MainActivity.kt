@@ -403,7 +403,21 @@ private class Api(private val ctx:Context){
  var step by remember{mutableIntStateOf(1)}
  var pinStatus by remember{mutableStateOf("")}
  val scope=rememberCoroutineScope()
- val locationPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){grants->if(grants.values.any{it})scope.launch{try{val loc=withContext(Dispatchers.IO){val lm=ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager;lm.getProviders(true).filter{ContextCompat.checkSelfPermission(ctx,if(it==LocationManager.GPS_PROVIDER)Manifest.permission.ACCESS_FINE_LOCATION else Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED}.mapNotNull{provider->try{lm.getLastKnownLocation(provider)}catch(_:Throwable){null}}.maxByOrNull{it.time}};if(loc!=null){val addr=withContext(Dispatchers.IO){Geocoder(ctx,Locale.getDefault()).getFromLocation(loc.latitude,loc.longitude,1)?.firstOrNull()};if(addr!=null){state["address"]=listOfNotNull(addr.subLocality,addr.thoroughfare,addr.featureName).distinct().joinToString(", ");state["city"]=addr.locality?:addr.subAdminArea.orEmpty();state["state"]=addr.adminArea.orEmpty();state["postal"]=addr.postalCode.orEmpty();pinStatus="Current location filled. Verify the address and PIN code."}else pinStatus="Location found; address lookup unavailable."}else pinStatus="Current location unavailable. Enter PIN code manually."}catch(_:Throwable){pinStatus="Could not fetch current location. Enter address manually."}}}
+ val locationPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){grants->
+  if(grants.values.any{it})scope.launch{
+   try{
+    val loc=requestFreshLocation(ctx)
+    val addr=loc?.let{withContext(Dispatchers.IO){Geocoder(ctx,Locale.getDefault()).getFromLocation(it.latitude,it.longitude,1)?.firstOrNull()}}
+    if(addr!=null){
+     state["address"]=listOfNotNull(addr.subLocality,addr.thoroughfare,addr.featureName).distinct().joinToString(", ")
+     state["city"]=addr.locality?:addr.subAdminArea.orEmpty()
+     state["state"]=addr.adminArea.orEmpty()
+     state["postal"]=addr.postalCode.orEmpty()
+     pinStatus="Current location fetched. Verify the address and PIN code."
+    }else pinStatus="Could not fetch a fresh location. Enter PIN and address manually."
+   }catch(_:Throwable){pinStatus="Location lookup failed. Enter PIN and address manually."}
+  }else pinStatus="Location permission is needed to fetch your current address. You can enter it manually."
+ }
  val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){val name=uri.lastPathSegment?.substringAfterLast('/')?:"document";val mime=ctx.contentResolver.getType(uri)?:"application/pdf";onDocs(docs.filterNot{it.type==type}+Doc(type,uri,name,mime))}}
  LaunchedEffect(state["postal"]){
   val pin=state["postal"].orEmpty()
