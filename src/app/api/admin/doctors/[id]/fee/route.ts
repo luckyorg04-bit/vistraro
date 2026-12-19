@@ -12,7 +12,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const feeMode = Number(doctor.consultation_fee_paise ?? 0) > 0 ? "percentage" : "fixed";
   const { data: rules, error } = await context.supabase.from("platform_fee_rules")
     .select("fee_mode,percentage_basis_points,fixed_fee_paise")
-    .eq("doctor_id", id).eq("is_active", true).order("effective_from", { ascending: false }).limit(1);
+    .eq("doctor_id", id).eq("fee_mode", feeMode).eq("is_active", true).order("effective_from", { ascending: false }).limit(1);
   if (error) return NextResponse.json({ error: "Unable to load doctor platform fee." }, { status: 500 });
   const rule = rules?.[0];
   const value = !rule ? "" : feeMode === "percentage"
