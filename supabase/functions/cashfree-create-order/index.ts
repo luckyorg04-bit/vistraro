@@ -21,7 +21,9 @@ Deno.serve(async(req:Request)=>{
   const {data:clinicRows,error:clinicError}=await supabase.rpc("get_public_clinic",{p_slug:slug});
   if(clinicError||!clinicRows?.length)return json({error:"Clinic booking is unavailable"},404);
   const clinic=clinicRows[0],tz=clinic.timezone||"Asia/Kolkata";
-  // Vistraro uses platform collection and manual doctor settlements only.\n  const collectionMode="platform";\n  if(clinic.booking_mode==="queue" && localDate(startsAt,tz)===localDate(new Date(),tz)){
+  // Vistraro uses platform collection and manual doctor settlements only.
+  const collectionMode="platform";
+  if(clinic.booking_mode==="queue" && localDate(startsAt,tz)===localDate(new Date(),tz)){
    const {data:queueRows}=await supabase.rpc("get_public_queue",{p_slug:slug});
    if(queueRows?.length&&!queueRows[0].is_accepting)return json({error:"Clinic has paused today's live queue. Choose a future appointment date."},409);
   }
@@ -42,9 +44,9 @@ Deno.serve(async(req:Request)=>{
   const previousMetadata=paymentRow?.metadata&&typeof paymentRow.metadata==="object"?paymentRow.metadata:{};
   // The booking RPC applies the global platform fee. Derive the platform remainder
   // from the actual Cashfree order total instead of the clinic-level legacy fee field.
-  const splitVendorAmount=collectionMode==="split"?Number(clinic.consultation_fee_paise||0):0;
-  const splitPlatformAmount=collectionMode==="split"?Math.max(0,Number(b.amount_paise)-splitVendorAmount):Number(b.amount_paise);
-  const {error:updateError}=await supabase.from("payments").update({provider_order_id:orderId,provider_order_status:"ACTIVE",split_status:collectionMode==="split"&&splitVendorAmount>0?"pending":"not_required",split_vendor_amount_paise:splitVendorAmount,split_platform_amount_paise:splitPlatformAmount,metadata:{...previousMetadata,cashfree_order:data,payment_collection_mode:collectionMode,split_vendor_amount_paise:splitVendorAmount,split_platform_amount_paise:splitPlatformAmount}}).eq("id",b.payment_id);
+  const splitVendorAmount=0;
+  const splitPlatformAmount=Number(b.amount_paise);
+  const {error:updateError}=await supabase.from("payments").update({provider_order_id:orderId,provider_order_status:"ACTIVE",split_status:"not_required",split_vendor_amount_paise:splitVendorAmount,split_platform_amount_paise:splitPlatformAmount,metadata:{...previousMetadata,cashfree_order:data,payment_collection_mode:"platform",split_vendor_amount_paise:splitVendorAmount,split_platform_amount_paise:splitPlatformAmount}}).eq("id",b.payment_id);
   if(updateError)return json({error:"Could not save payment order"},500);
   return json({order_id:orderId,payment_session_id:data.payment_session_id,payment_mode:paymentMode,amount:Number(b.amount_paise)/100,currency:"INR",booking_code:b.booking_code});
  }catch(e){return json({error:e instanceof Error?e.message:"Unexpected payment error"},500)}
