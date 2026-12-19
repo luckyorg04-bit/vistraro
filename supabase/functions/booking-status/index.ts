@@ -32,7 +32,7 @@ Deno.serve(async(req:Request)=>{
   const {order_id}=await req.json();
   if(typeof order_id!=="string"||!/^(VIS|FREE)[A-F0-9]{24}$/.test(order_id))return json({error:"Invalid booking reference"},400);
   const supabase=createClient(url,service,{auth:{persistSession:false}});
-  const initial=await supabase.from("payments").select("status,amount_paise,metadata,split_status,split_vendor_amount_paise,split_platform_amount_paise,appointments(booking_code,status,token_number,starts_at,patient_name_snapshot,clinics(name))").eq("provider_order_id",order_id).maybeSingle();
+  const initial=await supabase.from("payments").select("status,amount_paise,metadata,split_status,split_vendor_amount_paise,split_platform_amount_paise,appointments(booking_code,status,token_number,starts_at,patient_name_snapshot,clinic_id,service_date,clinics(name,slot_minutes,timezone))").eq("provider_order_id",order_id).maybeSingle();
   if(initial.error||!initial.data)return json({error:"Booking not found"},404);
   let data=initial.data;
   // Webhooks remain the primary confirmation path. On the return page, independently
@@ -44,6 +44,16 @@ Deno.serve(async(req:Request)=>{
   }
   const a=Array.isArray(data.appointments)?data.appointments[0]:data.appointments;
   const c=a?.clinics?(Array.isArray(a.clinics)?a.clinics[0]:a.clinics):null;
-  return json({payment_status:data.status,free_booking:data.metadata?.free_booking===true,amount_paise:data.amount_paise,split_status:data.split_status||"not_required",split_vendor_amount_paise:data.split_vendor_amount_paise||0,split_platform_amount_paise:data.split_platform_amount_paise||0,booking_code:a?.booking_code||null,appointment_status:a?.status||null,token_number:a?.token_number??null,starts_at:a?.starts_at||null,patient_name:a?.patient_name_snapshot||null,clinic_name:c?.name||null});
+  let patients_ahead=0,estimated_wait_minutes=0,current_token=0;
+  if(a?.clinic_id&&a?.service_date&&Number.isInteger(a?.token_number)){
+   const queue=await supabase.from("clinic_daily_token_state").select("current_token").eq("clinic_id",a.clinic_id).eq("service_date",a.service_date).maybeSingle();
+   current_token=Number(queue.data?.current_token??0);
+   if(a.token_number>current_token){
+    const ahead=await supabase.from("appointments").select("id",{count:"exact",head:true}).eq("clinic_id",a.clinic_id).eq("service_date",a.service_date).eq("status","confirmed").gt("token_number",current_token).lt("token_number",a.token_number);
+    patients_ahead=Number(ahead.count??Math.max(0,a.token_number-current_token-1));
+   }
+   estimated_wait_minutes=patients_ahead*Math.max(5,Number(c?.slot_minutes??15));
+  }
+  return json({payment_status:data.status,free_booking:data.metadata?.free_booking===true,amount_paise:data.amount_paise,split_status:data.split_status||"not_required",split_vendor_amount_paise:data.split_vendor_amount_paise||0,split_platform_amount_paise:data.split_platform_amount_paise||0,booking_code:a?.booking_code||null,appointment_status:a?.status||null,token_number:a?.token_number??null,starts_at:a?.starts_at||null,patient_name:a?.patient_name_snapshot||null,clinic_name:c?.name||null,patients_ahead,estimated_wait_minutes,current_token});
  }catch(e){return json({error:e instanceof Error?e.message:"Status lookup failed"},500)}
 });
