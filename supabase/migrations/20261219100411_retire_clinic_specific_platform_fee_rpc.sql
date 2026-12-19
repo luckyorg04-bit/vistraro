@@ -1,0 +1,1 @@
+revoke execute on function public.admin_set_clinic_platform_fee(uuid,integer) from public, anon, authenticated;
