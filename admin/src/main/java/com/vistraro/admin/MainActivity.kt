@@ -227,7 +227,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
   try{doctorSettlements=api.doctorSettlements()}catch(t:Throwable){failures.add("Doctor settlements: "+(t.message?: "load failed"))}
   try{val latestFee=api.bookingFee();val oldFee=fee;fee=latestFee;val oldDraft=oldFee/100.0;if(!silent||feeInput.toDoubleOrNull()==oldDraft)feeInput=(latestFee/100.0).toString()}catch(t:Throwable){failures.add("Platform fee: "+(t.message?: "load failed"))}
   if(!api.isLogged()){logged=false;selected=null;error="Admin session expired or was revoked. Sign in with the newly created Super Admin account.";if(!silent)busy=false;return@launch}
-  error=if(failures.isEmpty())"" else failures.joinToString("\\n")
+  error=if(failures.isEmpty())"" else failures.joinToString("\n")
   if(!silent&&failures.isEmpty())note="All admin datasets are up to date."
   if(!silent)busy=false
  }}
