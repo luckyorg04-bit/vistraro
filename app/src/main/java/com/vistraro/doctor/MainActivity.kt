@@ -356,7 +356,7 @@ private fun msg(raw:String,fallback:String):String=try{
 private fun safeDoctorError(error:Throwable):String {
  val message=error.message?.trim().orEmpty()
  val lower=message.lowercase()
- val technical=listOf("pgrst","sqlstate","permission denied for function","postgrest","schema cache","violates foreign key","duplicate key","relation public.","column public.","rest/v1/","functions/v1/")
+ val technical=listOf("pgrst","sqlstate","permission denied","postgrest","schema cache","violates foreign key","violates check constraint","row-level security","duplicate key","invalid input syntax","relation public.","column public.","rest/v1/","functions/v1/","stack trace")
  if(message.isBlank()||technical.any{lower.contains(it)})return "We couldn't complete that action. Please try again. If the issue continues, contact Vistraro support."
  return message.take(180)
 }
