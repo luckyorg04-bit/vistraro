@@ -165,6 +165,7 @@ export default function AdminClient() {
   const title=sections.find(s=>s.key===active)?.label??"Overview";
   const headers=records.length?Object.keys(records[0]):[];
   return <div className="shell">
+    {mobile&&<button className="mobile-scrim" aria-label="Close navigation" onClick={()=>setMobile(false)}/>}
     <aside className={"sidebar "+(mobile?"open":"")}>
       <div className="brand"><span className="brandmark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 8h10l7 18 7-18h8L24 34h-5z" fill="currentColor"/><path d="M17 13h6v5h5v6h-5v5h-6v-5h-5v-6h5z" fill="#fff"/></svg></span><span>VISTRARO<small>ROOT CONTROL // ADMIN</small></span></div>
       <div className="workspace"><ShieldCheck size={16}/> SECURE WORKSPACE <ChevronDown size={14}/></div>
