@@ -28,7 +28,19 @@ Deno.serve(async(req:Request)=>{
   }
   const {data:booking,error:bookingError}=await supabase.rpc("create_public_booking",{p_slug:slug,p_patient_name:name,p_patient_phone:phone,p_starts_at:startsAt.toISOString(),p_patient_note:body.patient_note?String(body.patient_note).slice(0,500):null});
   if(bookingError||!booking?.length)return json({error:bookingError?.message||"Could not create booking"},400);
-  const b=booking[0],orderId="VIS"+crypto.randomUUID().replaceAll("-","").slice(0,24).toUpperCase();
+  const b=booking[0];
+  if(Number(b.amount_paise)<=0){
+   const freeOrderId="FREE"+crypto.randomUUID().replaceAll("-","").slice(0,24).toUpperCase();
+   const {data:freePayment,error:freePaymentError}=await supabase.from("payments").select("metadata").eq("id",b.payment_id).single();
+   if(freePaymentError)return json({error:"Could not prepare the free booking"},500);
+   const previous=freePayment?.metadata&&typeof freePayment.metadata==="object"?freePayment.metadata:{};
+   const {error:saveFreeError}=await supabase.from("payments").update({provider_order_id:freeOrderId,provider_order_status:"NO_PAYMENT_REQUIRED",split_status:"not_required",split_vendor_amount_paise:0,split_platform_amount_paise:0,metadata:{...previous,payment_collection_mode:"platform",free_booking:true}}).eq("id",b.payment_id);
+   if(saveFreeError)return json({error:"Could not confirm the free booking"},500);
+   const {data:confirmed,error:confirmError}=await supabase.rpc("confirm_cashfree_payment",{p_order_id:freeOrderId,p_payment_id:"NO_PAYMENT_REQUIRED",p_amount:0,p_currency:"INR"});
+   if(confirmError)return json({error:"Free booking confirmation failed"},500);
+   return json({free_booking:true,booking_code:b.booking_code,token_number:confirmed?.token_number??null,amount_paise:0});
+  }
+  const orderId="VIS"+crypto.randomUUID().replaceAll("-","").slice(0,24).toUpperCase();
   const payload={order_id:orderId,order_amount:Number(b.amount_paise)/100,order_currency:"INR",
    customer_details:{customer_id:String(b.payment_id),customer_name:name,customer_phone:phone},
    order_meta:{return_url:base+"/booking/status?order_id="+orderId}};
