@@ -59,7 +59,7 @@ class MainActivity:ComponentActivity(){
 
 private data class Doctor(val id:String,val name:String,val specialty:String,val status:String,val phone:String,val city:String,val consultationFeePaise:Int)
 private data class Document(val type:String,val name:String,val url:String?)
-private data class Detail(val doctor:JsonObject,val clinics:JsonArray,val documents:List<Document>,val schedules:JsonArray,val holidays:JsonArray)
+private data class Detail(val doctor:JsonObject,val clinics:JsonArray,val documents:List<Document>,val schedules:JsonArray,val holidays:JsonArray,val doctorFeeMode:String,val doctorFeeValue:String)
 
 private class AdminApi(private val ctx:Context){
  private val prefs=ctx.getSharedPreferences("vistraro_admin",Context.MODE_PRIVATE)
@@ -127,7 +127,12 @@ private class AdminApi(private val ctx:Context){
    val signed=if(sc2 in 200..299)try{val v=JsonParser.parseString(sr2).asJsonObject.get("signedURL").asString;base+"/storage/v1"+v.removePrefix("/storage/v1")}catch(_:Throwable){null}else null
    Document(o.str("document_type"),o.str("original_file_name"),signed)
   }
-  return Detail(d,JsonParser.parseString(cr).asJsonArray,docs,JsonParser.parseString(sr).asJsonArray,JsonParser.parseString(hr).asJsonArray)
+  val(frc,frr)=request("rest/v1/platform_fee_rules?select=fee_mode,percentage_basis_points,fixed_fee_paise&doctor_id=eq.$id&is_active=eq.true&order=effective_from.desc&limit=1")
+  if(frc !in 200..299)throw Exception(message(frr,"Doctor platform fee could not be loaded"))
+  val feeRule=JsonParser.parseString(frr).asJsonArray.firstOrNull()?.asJsonObject
+  val feeMode=if((d.get("consultation_fee_paise")?.asInt?:0)>0)"percentage" else "fixed"
+  val feeValue=if(feeRule==null)"" else if(feeMode=="percentage")((feeRule.get("percentage_basis_points")?.asInt?:0)/100.0).toString() else ((feeRule.get("fixed_fee_paise")?.asInt?:0)/100.0).toString()
+  return Detail(d,JsonParser.parseString(cr).asJsonArray,docs,JsonParser.parseString(sr).asJsonArray,JsonParser.parseString(hr).asJsonArray,feeMode,feeValue)
  }
  suspend fun setDoctorStatus(id:String,status:String){
   val(c,raw)=request("rest/v1/doctors?id=eq.$id","PATCH",JsonObject().apply{addProperty("status",status);if(status=="rejected")addProperty("rejection_reason","Application rejected by platform administrator.")else add("rejection_reason",null)}.toString())
@@ -184,6 +189,11 @@ private class AdminApi(private val ctx:Context){
  suspend fun saveFee(paise:Int){
   val(c,raw)=request("rest/v1/rpc/admin_set_booking_fee","POST",JsonObject().apply{addProperty("p_fee_paise",paise)}.toString())
   if(c !in 200..299)throw Exception(message(raw,"Unable to update platform fee"))
+ }
+ suspend fun setDoctorPlatformFee(doctorId:String,mode:String,value:Double){
+  val body=JsonObject().apply{addProperty("p_doctor_id",doctorId);addProperty("p_fee_mode",mode);addProperty("p_fee_value",value)}
+  val(c,raw)=request("rest/v1/rpc/admin_set_doctor_fee","POST",body.toString())
+  if(c !in 200..299)throw Exception(message(raw,"Unable to update doctor platform fee"))
  }
  suspend fun setClinicPlatformFee(clinicId:String,paise:Int){
   val(c,raw)=request("rest/v1/rpc/admin_set_clinic_platform_fee","POST",JsonObject().apply{addProperty("p_clinic_id",clinicId);addProperty("p_fee_paise",paise)}.toString())
@@ -311,7 +321,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
      }
      NavigationBar(containerColor=NAVY,contentColor=TEAL){listOf("Overview","Doctors","Payments","More").forEach{item->NavigationBarItem(selected=tab==item,onClick={tab=item;selected=null},icon={Text(when(item){"Overview"->"⌂";"Doctors"->"⌘";"Payments"->"₹";else->"⋯"},fontSize=19.sp)},label={Text(item,fontSize=10.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=TEAL,selectedTextColor=TEAL,indicatorColor=GRID,unselectedIconColor=MUTED,unselectedTextColor=MUTED))}}
     }
-    if(selected!=null)DoctorReviewDialog(selected!!,busy,{selected=null},{url->try{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}catch(_:Throwable){}},{id,status->run{api.setDoctorStatus(id,status);doctors=api.doctors();selected=null;note="Doctor status updated."}},{clinicId,feePaise->run{api.setClinicPlatformFee(clinicId,feePaise);selected=api.detail(selected?.doctor?.str("id")?:throw Exception("Doctor selection expired"));note="Clinic platform fee updated for new bookings."}})
+    if(selected!=null)DoctorReviewDialog(selected!!,busy,{selected=null},{url->try{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}catch(_:Throwable){}},{id,status->run{api.setDoctorStatus(id,status);doctors=api.doctors();selected=null;note="Doctor status updated."}},{clinicId,feePaise->run{api.setClinicPlatformFee(clinicId,feePaise);selected=api.detail(selected?.doctor?.str("id")?:throw Exception("Doctor selection expired"));note="Clinic platform fee updated for new bookings."}},{doctorId,mode,value->run{api.setDoctorPlatformFee(doctorId,mode,value);selected=api.detail(doctorId);note="Doctor platform fee updated for new bookings."}})
    }
   }
  }
@@ -331,13 +341,18 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
  Card(modifier,colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(12.dp),border=androidx.compose.foundation.BorderStroke(1.dp,GRID)){Column(Modifier.padding(14.dp)){Text(title,color=MUTED,fontSize=9.sp,letterSpacing=1.sp);Text(value,color=TEAL,fontSize=25.sp,fontWeight=FontWeight.Black)}}
 }
 
-@Composable private fun DoctorReviewDialog(detail:Detail,busy:Boolean,onClose:()->Unit,onOpen:(String)->Unit,onStatus:(String,String)->Unit,onSetClinicFee:(String,Int)->Unit){
+@Composable private fun DoctorReviewDialog(detail:Detail,busy:Boolean,onClose:()->Unit,onOpen:(String)->Unit,onStatus:(String,String)->Unit,onSetClinicFee:(String,Int)->Unit,onSetDoctorFee:(String,String,Double)->Unit){
  val d=detail.doctor
+ var doctorFeeText by remember(detail.doctor.get("id")?.asString,detail.doctorFeeValue){mutableStateOf(detail.doctorFeeValue)}
  AlertDialog(onDismissRequest=onClose,title={Text("Doctor application review",fontWeight=FontWeight.Bold)},text={
   Column(Modifier.heightIn(max=520.dp)){
    LazyColumn(verticalArrangement=Arrangement.spacedBy(5.dp)){
     item{Text(d.str("full_name")+" · "+d.str("status"),color=TEAL,fontWeight=FontWeight.Bold)}
     listOf("phone","email","date_of_birth","gender","specialty","registration_number","qualification","experience_years","bio","clinic_address","city","state","consultation_fee_paise","rejection_reason").forEach{k->item{val v=d.get(k);if(v!=null&&!v.isJsonNull)Text(label(k)+": "+if(k=="consultation_fee_paise")"₹"+(v.asInt/100.0) else v.asString,color=INK,fontSize=12.sp)}} 
+    item{Text("DOCTOR PLATFORM FEE",color=TEAL,fontWeight=FontWeight.Bold)}
+    item{Text(if(detail.doctorFeeMode=="percentage")"This percentage is deducted from each completed consultation.":"This fixed amount is charged per completed booking because the consultation fee is ₹0.",color=MUTED,fontSize=10.sp)}
+    item{OutlinedTextField(doctorFeeText,{doctorFeeText=it},label={Text(if(detail.doctorFeeMode=="percentage")"Platform fee percentage" else "Platform fee per booking (₹)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),modifier=Modifier.fillMaxWidth())}
+    item{Button(enabled=!busy&&doctorFeeText.toDoubleOrNull()!=null&&doctorFeeText.toDoubleOrNull()!!>=0,onClick={val value=doctorFeeText.toDoubleOrNull()?:return@Button;onSetDoctorFee(d.str("id"),detail.doctorFeeMode,value)},modifier=Modifier.fillMaxWidth()){Text("SAVE DOCTOR PLATFORM FEE")}}
     item{Text("CLINICS",color=TEAL,fontWeight=FontWeight.Bold)}
     items(detail.clinics.elements()){c->
      val o=c.asJsonObject
