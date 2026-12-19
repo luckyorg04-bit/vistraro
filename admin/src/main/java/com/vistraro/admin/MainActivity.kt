@@ -1,13 +1,17 @@
 package com.vistraro.admin
 
-// Release rebuild checkpoint: keep the Super Admin APK aligned with the shared Vistraro release.
+// Release rebuild checkpoint: Super Admin APK with manual doctor settlement review.
 
 import android.content.Context
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -30,6 +34,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -52,11 +57,11 @@ class MainActivity:ComponentActivity(){
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{AdminApp(this)}}
 }
 
-private data class Doctor(val id:String,val name:String,val specialty:String,val status:String,val phone:String,val city:String)
+private data class Doctor(val id:String,val name:String,val specialty:String,val status:String,val phone:String,val city:String,val consultationFeePaise:Int)
 private data class Document(val type:String,val name:String,val url:String?)
-private data class Detail(val doctor:JsonObject,val clinics:JsonArray,val documents:List<Document>,val schedules:JsonArray,val holidays:JsonArray)
+private data class Detail(val doctor:JsonObject,val clinics:JsonArray,val documents:List<Document>,val schedules:JsonArray,val holidays:JsonArray,val doctorFeeMode:String,val doctorFeeValue:String)
 
-private class AdminApi(ctx:Context){
+private class AdminApi(private val ctx:Context){
  private val prefs=ctx.getSharedPreferences("vistraro_admin",Context.MODE_PRIVATE)
  private val http=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).build()
  private val base=BuildConfig.SUPABASE_URL.trimEnd('/')
@@ -99,9 +104,9 @@ private class AdminApi(ctx:Context){
   if(rc !in 200..299||rr.trim()!="true"){logout();throw Exception("This account is not authorized as Vistraro Super Admin.")}
  }
  suspend fun doctors():List<Doctor>{
-  val(c,raw)=request("rest/v1/doctors?select=id,full_name,specialty,status,phone,city&order=created_at.desc&limit=200")
+  val(c,raw)=request("rest/v1/doctors?select=id,full_name,specialty,status,phone,city,consultation_fee_paise&order=created_at.desc&limit=200")
   if(c !in 200..299)throw Exception(message(raw,"Unable to load doctors"))
-  return JsonParser.parseString(raw).asJsonArray.map{val o=it.asJsonObject;Doctor(o.str("id"),o.str("full_name"),o.str("specialty"),o.str("status"),o.str("phone"),o.str("city"))}
+  return JsonParser.parseString(raw).asJsonArray.map{val o=it.asJsonObject;Doctor(o.str("id"),o.str("full_name"),o.str("specialty"),o.str("status"),o.str("phone"),o.str("city"),o.get("consultation_fee_paise")?.asInt?:0)}
  }
  suspend fun detail(id:String):Detail{
   val(c,raw)=request("rest/v1/doctors?select=*&id=eq.$id&limit=1")
@@ -122,7 +127,12 @@ private class AdminApi(ctx:Context){
    val signed=if(sc2 in 200..299)try{val v=JsonParser.parseString(sr2).asJsonObject.get("signedURL").asString;base+"/storage/v1"+v.removePrefix("/storage/v1")}catch(_:Throwable){null}else null
    Document(o.str("document_type"),o.str("original_file_name"),signed)
   }
-  return Detail(d,JsonParser.parseString(cr).asJsonArray,docs,JsonParser.parseString(sr).asJsonArray,JsonParser.parseString(hr).asJsonArray)
+  val feeMode=if((d.get("consultation_fee_paise")?.asInt?:0)>0)"percentage" else "fixed"
+  val(frc,frr)=request("rest/v1/platform_fee_rules?select=fee_mode,percentage_basis_points,fixed_fee_paise&doctor_id=eq.$id&fee_mode=eq.$feeMode&is_active=eq.true&order=effective_from.desc&limit=1")
+  if(frc !in 200..299)throw Exception(message(frr,"Doctor platform fee could not be loaded"))
+  val feeRule=JsonParser.parseString(frr).asJsonArray.firstOrNull()?.asJsonObject
+  val feeValue=if(feeRule==null)"" else if(feeMode=="percentage")((feeRule.get("percentage_basis_points")?.asInt?:0)/100.0).toString() else ((feeRule.get("fixed_fee_paise")?.asInt?:0)/100.0).toString()
+  return Detail(d,JsonParser.parseString(cr).asJsonArray,docs,JsonParser.parseString(sr).asJsonArray,JsonParser.parseString(hr).asJsonArray,feeMode,feeValue)
  }
  suspend fun setDoctorStatus(id:String,status:String){
   val(c,raw)=request("rest/v1/doctors?id=eq.$id","PATCH",JsonObject().apply{addProperty("status",status);if(status=="rejected")addProperty("rejection_reason","Application rejected by platform administrator.")else add("rejection_reason",null)}.toString())
@@ -134,7 +144,7 @@ private class AdminApi(ctx:Context){
   return JsonParser.parseString(raw).asJsonArray
  }
  suspend fun payments():JsonArray{
-  val(c,raw)=request("rest/v1/payments?select=id,provider_order_id,provider_payment_id,status,amount_paise,split_status,split_vendor_amount_paise,split_platform_amount_paise,split_reference,split_error&order=created_at.desc&limit=200")
+  val(c,raw)=request("rest/v1/payments?select=id,provider_order_id,provider_payment_id,status,amount_paise&order=created_at.desc&limit=200")
   if(c !in 200..299)throw Exception(message(raw,"Unable to load payment records"))
   return JsonParser.parseString(raw).asJsonArray
  }
@@ -142,6 +152,34 @@ private class AdminApi(ctx:Context){
   val(c,raw)=request("rest/v1/cashfree_vendor_settlements?select=id,settlement_id,vendor_id,status,settlement_amount_paise,vendor_transaction_amount_paise,utr,payment_from,payment_till,settled_on,event_time&order=created_at.desc&limit=200")
   if(c !in 200..299)throw Exception(message(raw,"Unable to load vendor settlements"))
   return JsonParser.parseString(raw).asJsonArray
+ }
+ suspend fun doctorSettlements():JsonArray{
+  val(c,raw)=request("rest/v1/doctor_settlement_requests?select=id,doctor_id,amount_paise,status,payout_details_snapshot,payment_reference,admin_note,receipt_path,requested_at,doctors(full_name,phone,email)&order=requested_at.desc&limit=200")
+  if(c !in 200..299)throw Exception(message(raw,"Unable to load doctor settlement requests"))
+  val rows=JsonParser.parseString(raw).asJsonArray
+  for(row in rows){val o=row.asJsonObject;val path=o.str("receipt_path");if(path.isNotBlank()){val encoded=path.split("/").joinToString("/") { Uri.encode(it) };val(sc,sr)=request("storage/v1/object/sign/doctor-settlement-receipts/"+encoded,"POST","""{"expiresIn":300}""");if(sc in 200..299){try{val signed=JsonParser.parseString(sr).asJsonObject.get("signedURL").asString;o.addProperty("receipt_url",base+"/storage/v1"+signed.removePrefix("/storage/v1"))}catch(_:Throwable){}}}}
+  return rows
+ }
+ suspend fun uploadSettlementReceipt(id:String,uri:Uri){
+  val mime=ctx.contentResolver.getType(uri)?:throw Exception("Receipt image type unavailable")
+  val ext=when(mime){"image/jpeg"->"jpg";"image/png"->"png";"image/webp"->"webp";else->throw Exception("Choose JPG, PNG or WebP receipt image")}
+  val bytes=withContext(Dispatchers.IO){ctx.contentResolver.openInputStream(uri)?.use{it.readBytes()}?:throw Exception("Could not read receipt image")}
+  if(bytes.isEmpty()||bytes.size>5*1024*1024)throw Exception("Receipt image must be 5 MB or smaller")
+  val path=id+"/receipt-"+System.currentTimeMillis()+"."+ext
+  val(c,raw)=withContext(Dispatchers.IO){
+   val encoded=path.split("/").joinToString("/") { Uri.encode(it) }
+   val b=Request.Builder().url(base+"/storage/v1/object/doctor-settlement-receipts/"+encoded).header("apikey",key).header("Authorization","Bearer "+access).header("Content-Type",mime).header("x-upsert","true").post(bytes.toRequestBody(mime.toMediaType()))
+   http.newCall(b.build()).execute().use{it.code to (it.body?.string()?: "")}
+  }
+  if(c !in 200..299)throw Exception(message(raw,"Receipt upload failed"))
+  val body=JsonObject().apply{addProperty("p_request_id",id);addProperty("p_receipt_path",path)}
+  val(rc,rr)=request("rest/v1/rpc/admin_set_settlement_receipt_path","POST",body.toString())
+  if(rc !in 200..299)throw Exception(message(rr,"Receipt record could not be saved"))
+ }
+ suspend fun processDoctorSettlement(id:String,status:String,reference:String="",note:String=""){
+  val body=JsonObject().apply{addProperty("p_request_id",id);addProperty("p_status",status);addProperty("p_payment_reference",reference.takeIf{it.isNotBlank()});addProperty("p_admin_note",note.takeIf{it.isNotBlank()})}
+  val(c,raw)=request("rest/v1/rpc/admin_process_doctor_settlement","POST",body.toString())
+  if(c !in 200..299)throw Exception(message(raw,"Doctor settlement update failed"))
  }
  suspend fun bookingFee():Int{
   val(c,raw)=request("rest/v1/rpc/get_admin_booking_fee","POST","{}")
@@ -152,6 +190,15 @@ private class AdminApi(ctx:Context){
   val(c,raw)=request("rest/v1/rpc/admin_set_booking_fee","POST",JsonObject().apply{addProperty("p_fee_paise",paise)}.toString())
   if(c !in 200..299)throw Exception(message(raw,"Unable to update platform fee"))
  }
+ suspend fun setDoctorPlatformFee(doctorId:String,mode:String,value:Double){
+  val body=JsonObject().apply{addProperty("p_doctor_id",doctorId);addProperty("p_fee_mode",mode);addProperty("p_fee_value",value)}
+  val(c,raw)=request("rest/v1/rpc/admin_set_doctor_fee","POST",body.toString())
+  if(c !in 200..299)throw Exception(message(raw,"Unable to update doctor platform fee"))
+ }
+ suspend fun setClinicPlatformFee(clinicId:String,paise:Int){
+  val(c,raw)=request("rest/v1/rpc/admin_set_clinic_platform_fee","POST",JsonObject().apply{addProperty("p_clinic_id",clinicId);addProperty("p_fee_paise",paise)}.toString())
+  if(c !in 200..299)throw Exception(message(raw,"Unable to update clinic platform fee"))
+ }
 }
 private fun JsonObject.str(k:String)=get(k)?.takeUnless{it.isJsonNull}?.asString.orEmpty()
 private fun JsonArray.elements()=(0 until size()).map{get(it)}
@@ -161,11 +208,12 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
  val api=remember{AdminApi(ctx)};val scope=rememberCoroutineScope()
  var logged by remember{mutableStateOf(api.isLogged())};var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")}
  var busy by remember{mutableStateOf(false)};var error by remember{mutableStateOf("")};var note by remember{mutableStateOf("")}
- var tab by remember{mutableStateOf("Overview")};var doctors by remember{mutableStateOf(emptyList<Doctor>())};var appointments by remember{mutableStateOf(JsonArray())};var payments by remember{mutableStateOf(JsonArray())};var settlements by remember{mutableStateOf(JsonArray())}
+ var tab by remember{mutableStateOf("Overview")};var doctors by remember{mutableStateOf(emptyList<Doctor>())};var appointments by remember{mutableStateOf(JsonArray())};var payments by remember{mutableStateOf(JsonArray())};var settlements by remember{mutableStateOf(JsonArray())};var doctorSettlements by remember{mutableStateOf(JsonArray())};var settlementRef by remember{mutableStateOf("")};var receiptForSettlement by remember{mutableStateOf("")}
  var fee by remember{mutableIntStateOf(0)};var feeInput by remember{mutableStateOf("0")};var selected by remember{mutableStateOf<Detail?>(null)}
  fun run(block:suspend()->Unit){scope.launch{busy=true;error="";note="";try{block()}catch(t:Throwable){error=t.message?: "Request failed"}finally{busy=false}}}
- fun refresh(){run{doctors=api.doctors();appointments=api.appointments();payments=api.payments();settlements=api.settlements();fee=api.bookingFee();feeInput=(fee/100.0).toString()}}
- LaunchedEffect(logged){if(logged)refresh()}
+ val receiptPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null&&receiptForSettlement.isNotBlank()){scope.launch{busy=true;error="";try{api.uploadSettlementReceipt(receiptForSettlement,uri);doctorSettlements=api.doctorSettlements();note="Settlement receipt uploaded.";receiptForSettlement=""}catch(t:Throwable){error=t.message?:"Receipt upload failed"}finally{busy=false}}}}
+ fun refresh(){run{doctors=api.doctors();appointments=api.appointments();payments=api.payments();doctorSettlements=api.doctorSettlements();fee=api.bookingFee();feeInput=(fee/100.0).toString()}}
+ LaunchedEffect(logged){if(logged){refresh();while(true){delay(5000);refresh()}}}
  MaterialTheme(colorScheme=darkColorScheme(primary=TEAL,secondary=NAVY,background=BG,surface=PANEL,onSurface=INK)){
   Surface(Modifier.fillMaxSize(),color=BG){
    if(!logged){
@@ -198,6 +246,8 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
      if(note.isNotBlank())Text(note,color=TEAL,modifier=Modifier.padding(horizontal=16.dp))
      when(tab){
       "Overview"->LazyColumn(Modifier.weight(1f).padding(horizontal=14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+       val pendingSettlementCount=doctorSettlements.elements().count{it.asJsonObject.str("status") in listOf("requested","processing")}
+       if(pendingSettlementCount>0)item{Card(colors=CardDefaults.cardColors(containerColor=Color(0xFFFFF3E0)),shape=RoundedCornerShape(14.dp)){Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("URGENT · $pendingSettlementCount DOCTOR SETTLEMENT REQUEST(S)",color=Color(0xFF9A4B00),fontWeight=FontWeight.Black,fontSize=12.sp);Text("Manual transfer required. Open requests to view UPI / bank details.",color=Color(0xFF7A4A20),fontSize=10.sp)};Button(onClick={tab="Doctor Settlements"},colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF9A4B00))){Text("OPEN")}}}}
        item{Column(Modifier.fillMaxWidth().background(PANEL, RoundedCornerShape(16.dp)).padding(16.dp)){Text("COMMAND CENTER  /  OVERVIEW",color=TEAL,fontSize=10.sp,letterSpacing=1.8.sp,fontWeight=FontWeight.Bold);Text("Platform at a glance",fontSize=23.sp,fontWeight=FontWeight.Black,color=INK);Text("Live records from Vistraro control plane",fontSize=11.sp,color=MUTED);Spacer(Modifier.height(10.dp));Row(verticalAlignment=Alignment.CenterVertically){Text("●",color=TEAL);Text("  SECURE SESSION ACTIVE",color=TEAL,fontSize=10.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f));Text(if(busy)"SYNCING" else "CONNECTED",color=MUTED,fontSize=9.sp)}}}
        item{Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){Metric("DOCTORS",doctors.size.toString(),Modifier.weight(1f));Metric("PENDING REVIEW",doctors.count{it.status=="pending"}.toString(),Modifier.weight(1f))}}
        item{Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){Metric("APPOINTMENTS",appointments.size().toString(),Modifier.weight(1f));Metric("BOOKING FEE","₹"+(fee/100.0),Modifier.weight(1f))}}
@@ -205,29 +255,60 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
        item{ConsoleAction("01","DOCTOR VERIFICATION","Review applications, credentials and documents","OPEN MODULE"){tab="Doctors";selected=null}}
        item{ConsoleAction("02","APPOINTMENT MONITOR","Inspect platform bookings and current statuses","OPEN MODULE"){tab="Appointments";selected=null}}
        item{ConsoleAction("03","PAYMENT MONITOR","Inspect Cashfree collections and split status","OPEN MODULE"){tab="Payments";selected=null}}
-       item{ConsoleAction("04","VENDOR SETTLEMENTS","Review settlement batches, UTRs and failures","OPEN MODULE"){tab="Settlements";selected=null}}
-       item{ConsoleAction("05","PLATFORM CONFIGURATION","Control booking fee and core settings","OPEN MODULE"){tab="Settings";selected=null}}
+       item{ConsoleAction("05","DOCTOR SETTLEMENTS","URGENT · Manual payout requests waiting for transfer","OPEN MODULE"){tab="Doctor Settlements";selected=null}}
+       item{ConsoleAction("06","PLATFORM CONFIGURATION","Control booking fee and core settings","OPEN MODULE"){tab="Settings";selected=null}}
        item{Text("LIVE DATA ONLY  ·  NO SIMULATED METRICS",color=MUTED,fontSize=9.sp,letterSpacing=1.sp,modifier=Modifier.padding(vertical=8.dp))}
       }
       "Doctors"->LazyColumn(Modifier.weight(1f).padding(horizontal=14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
        item{Text("DOCTOR ACCESS CONTROL",fontSize=21.sp,fontWeight=FontWeight.Black,color=TEAL);Text("Select an application to inspect profile, credentials and uploaded proof.",fontSize=11.sp,color=MUTED)}
-       items(doctors){d->Card(Modifier.fillMaxWidth().clickable{run{selected=api.detail(d.id)}},colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(12.dp)){Column(Modifier.padding(14.dp)){Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){Text(d.name,fontWeight=FontWeight.Bold,color=INK);Text(label(d.status),color=if(d.status=="pending")Color(0xFFB7791F) else TEAL,fontSize=10.sp)};Text(d.specialty+" · "+d.city,color=MUTED,fontSize=11.sp);Text(d.phone,color=MUTED,fontSize=11.sp);Text("VIEW APPLICATION  →",color=TEAL,fontSize=10.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=8.dp))}}}
+       items(doctors){d->Card(Modifier.fillMaxWidth().clickable{run{selected=api.detail(d.id)}},colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(12.dp)){Column(Modifier.padding(14.dp)){Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){Text(d.name,fontWeight=FontWeight.Bold,color=INK);Text(label(d.status),color=if(d.status=="pending")Color(0xFFB7791F) else TEAL,fontSize=10.sp)};Text(d.specialty+" · "+d.city,color=MUTED,fontSize=11.sp);Text(d.phone,color=MUTED,fontSize=11.sp);Text("Consultation fee: ₹"+(d.consultationFeePaise/100.0),color=TEAL,fontSize=12.sp,fontWeight=FontWeight.Bold);Text("VIEW APPLICATION  →",color=TEAL,fontSize=10.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=8.dp))}}}
       }
       "Appointments"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
        item{Text("GLOBAL APPOINTMENT MONITOR",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL)}
        items(appointments.elements()){a->val o=a.asJsonObject;Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(12.dp)){Text(o.str("booking_code")+" · "+label(o.str("status")),fontWeight=FontWeight.Bold,color=INK);Text(o.str("patient_name_snapshot")+" · "+o.str("patient_phone_snapshot"),color=MUTED,fontSize=11.sp);Text("Consultation ₹"+((o.get("consultation_fee_paise")?.asInt?:0)/100.0)+" + Platform ₹"+((o.get("booking_fee_paise")?.asInt?:0)/100.0),color=TEAL,fontSize=11.sp)}}}
       }
       "Payments"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-       item{Text("CASHFREE PAYMENT MONITOR",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL);Text("Payment collection and Easy Split request status. Requested does not mean settled.",fontSize=11.sp,color=MUTED)}
-       items(payments.elements()){a->val o=a.asJsonObject;Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(o.str("provider_order_id").ifBlank{"Payment "+o.str("id").take(8)},fontWeight=FontWeight.Bold,color=INK);Text("Payment: "+label(o.str("status"))+" · Split: "+label(o.str("split_status")),color=TEAL,fontSize=11.sp);Text("Total ₹"+((o.get("amount_paise")?.asInt?:0)/100.0)+" · Doctor ₹"+((o.get("split_vendor_amount_paise")?.asInt?:0)/100.0)+" · Platform ₹"+((o.get("split_platform_amount_paise")?.asInt?:0)/100.0),color=MUTED,fontSize=11.sp);if(o.str("split_reference").isNotBlank())Text("Split ref: "+o.str("split_reference"),color=MUTED,fontSize=10.sp);if(o.str("split_error").isNotBlank())Text("Error: "+o.str("split_error"),color=ALERT,fontSize=10.sp)} }}
+       item{Text("CASHFREE PAYMENT MONITOR",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL);Text("Patient payments are collected into the Vistraro Cashfree merchant account. Doctor transfers are handled in Doctor Settlements.",fontSize=11.sp,color=MUTED)}
+       items(payments.elements()){a->val o=a.asJsonObject;Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(o.str("provider_order_id").ifBlank{"Payment "+o.str("id").take(8)},fontWeight=FontWeight.Bold,color=INK);Text("Payment: "+label(o.str("status"))+" · Collection: Vistraro merchant account",color=TEAL,fontSize=11.sp);Text("Collected amount: ₹"+((o.get("amount_paise")?.asInt?:0)/100.0),color=MUTED,fontSize=11.sp)} }}
        if(payments.size()==0)item{Text("No payment records found.",color=MUTED)}
+      }
+      "Doctor Settlements"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+       item{Text("URGENT · DOCTOR SETTLEMENT REQUESTS",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL);Text("Patient payments stay in your Vistraro merchant account. Transfer the amount manually, then enter the UTR / transaction reference and mark Paid.",fontSize=11.sp,color=MUTED)}
+       items(doctorSettlements.elements()){a->
+        val o=a.asJsonObject
+        val details=try{o.getAsJsonObject("payout_details_snapshot")}catch(_:Throwable){JsonObject()}
+        val doctor=try{o.getAsJsonObject("doctors")}catch(_:Throwable){JsonObject()}
+        Card(colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(14.dp)){
+         Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+          Text(doctor.str("full_name")+" · ₹"+((o.get("amount_paise")?.asLong?:0L)/100.0),fontWeight=FontWeight.Bold,color=INK,fontSize=17.sp)
+          Text("Status: "+label(o.str("status"))+" · "+o.str("requested_at").replace("T"," ").take(16),color=TEAL,fontSize=11.sp)
+          Text("Phone: "+doctor.str("phone"),color=MUTED,fontSize=11.sp)
+          if(details.str("payout_method")=="bank"){
+           Text("Bank: "+details.str("bank_name")+" · "+details.str("account_holder_name"),color=INK,fontSize=12.sp)
+           Text("A/C: "+details.str("bank_account_number")+" · IFSC: "+details.str("ifsc_code"),color=MUTED,fontSize=11.sp)
+           Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){OutlinedButton(onClick={val cm=ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager;cm.setPrimaryClip(ClipData.newPlainText("Bank account",details.str("bank_account_number")));note="Bank account number copied."}){Text("COPY ACCOUNT")};OutlinedButton(onClick={val cm=ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager;cm.setPrimaryClip(ClipData.newPlainText("IFSC",details.str("ifsc_code")));note="IFSC copied."}){Text("COPY IFSC")}}
+          }else{Text("UPI ID: "+details.str("upi_vpa"),color=INK,fontSize=12.sp);OutlinedButton(onClick={val cm=ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager;cm.setPrimaryClip(ClipData.newPlainText("UPI ID",details.str("upi_vpa")));note="UPI ID copied."}){Text("COPY UPI ID")}}
+          Text("PAN: "+details.str("pan_number"),color=MUTED,fontSize=11.sp)
+          if(o.str("payment_reference").isNotBlank())Text("Transfer ref: "+o.str("payment_reference"),color=TEAL,fontSize=11.sp);if(o.str("receipt_url").isNotBlank())TextButton(onClick={ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(o.str("receipt_url"))))}){Text("VIEW RECEIPT IMAGE")};if(o.str("status")=="paid")Text("✓ SUCCESSFULLY TRANSFERRED",color=TEAL,fontWeight=FontWeight.Bold,fontSize=12.sp)
+          OutlinedButton(onClick={receiptForSettlement=o.str("id");receiptPicker.launch(arrayOf("image/jpeg","image/png","image/webp"))},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(if(o.str("receipt_path").isNotBlank())"REPLACE RECEIPT IMAGE" else "UPLOAD RECEIPT IMAGE")}
+          if(o.str("status")!="paid"&&o.str("status")!="rejected"){
+           OutlinedTextField(settlementRef,{settlementRef=it},label={Text("Bank / UPI transfer UTR")},singleLine=true,modifier=Modifier.fillMaxWidth())
+           Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Button(onClick={run{if(settlementRef.isBlank()&&o.str("receipt_path").isBlank())throw Exception("Enter a UTR or upload the payment receipt.");api.processDoctorSettlement(o.str("id"),"paid",settlementRef);settlementRef="";doctorSettlements=api.doctorSettlements();note="Manual doctor settlement marked Paid."}},enabled=!busy&&(settlementRef.isNotBlank()||o.str("receipt_path").isNotBlank()),modifier=Modifier.weight(1f)){Text("MARK PAID")}
+            OutlinedButton(onClick={run{api.processDoctorSettlement(o.str("id"),"rejected");doctorSettlements=api.doctorSettlements();note="Settlement request rejected."}},enabled=!busy,modifier=Modifier.weight(1f)){Text("REJECT")}
+           }
+          }
+         }
+        }
+       }
+       if(doctorSettlements.size()==0)item{Text("No doctor settlement requests.",color=MUTED)}
       }
       "Settlements"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
        item{Text("CASHFREE VENDOR SETTLEMENTS",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL);Text("Only Cashfree settlement webhook confirmations are shown here.",fontSize=11.sp,color=MUTED)}
        items(settlements.elements()){a->val o=a.asJsonObject;Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(o.str("settlement_id"),fontWeight=FontWeight.Bold,color=INK);Text("Status: "+label(o.str("status")),color=TEAL,fontSize=11.sp);Text("Vendor: "+o.str("vendor_id"),color=MUTED,fontSize=10.sp);Text("Settlement ₹"+((o.get("settlement_amount_paise")?.asInt?:0)/100.0)+" · Vendor transaction ₹"+((o.get("vendor_transaction_amount_paise")?.asInt?:0)/100.0),color=MUTED,fontSize=11.sp);Text("UTR: "+o.str("utr").ifBlank{"—"},color=MUTED,fontSize=10.sp);Text("Period: "+o.str("payment_from")+" → "+o.str("payment_till"),color=MUTED,fontSize=10.sp)} }}
        if(settlements.size()==0)item{Text("No confirmed vendor settlements yet.",color=MUTED)}
       }
-      "More"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){item{Text("ADMINISTRATION",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL);Text("Additional platform controls and records",fontSize=11.sp,color=MUTED)};item{ConsoleAction("01","APPOINTMENTS","Review bookings and appointment status","OPEN MODULE"){tab="Appointments"}};item{ConsoleAction("02","VENDOR SETTLEMENTS","Review Cashfree settlement batches and UTRs","OPEN MODULE"){tab="Settlements"}};item{ConsoleAction("03","PLATFORM SETTINGS","Manage booking fee and platform configuration","OPEN MODULE"){tab="Settings"}}}
+      "More"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){item{Text("ADMINISTRATION",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL);Text("Additional platform controls and records",fontSize=11.sp,color=MUTED)};item{ConsoleAction("01","APPOINTMENTS","Review bookings and appointment status","OPEN MODULE"){tab="Appointments"}};item{ConsoleAction("03","DOCTOR SETTLEMENTS","Transfer doctor earnings manually and record UTR","OPEN MODULE"){tab="Doctor Settlements"}};item{ConsoleAction("03","PLATFORM SETTINGS","Manage booking fee and platform configuration","OPEN MODULE"){tab="Settings"}}}
       "Settings"->Column(Modifier.weight(1f).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
        Text("PLATFORM CONFIGURATION",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL)
        Text("This amount is added to each new patient QR booking. Existing bookings keep their saved fee.",color=MUTED,fontSize=12.sp)
@@ -239,7 +320,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
      }
      NavigationBar(containerColor=NAVY,contentColor=TEAL){listOf("Overview","Doctors","Payments","More").forEach{item->NavigationBarItem(selected=tab==item,onClick={tab=item;selected=null},icon={Text(when(item){"Overview"->"⌂";"Doctors"->"⌘";"Payments"->"₹";else->"⋯"},fontSize=19.sp)},label={Text(item,fontSize=10.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=TEAL,selectedTextColor=TEAL,indicatorColor=GRID,unselectedIconColor=MUTED,unselectedTextColor=MUTED))}}
     }
-    if(selected!=null)DoctorReviewDialog(selected!!,busy,{selected=null},{url->try{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}catch(_:Throwable){}},{id,status->run{api.setDoctorStatus(id,status);doctors=api.doctors();selected=null;note="Doctor status updated."}})
+    if(selected!=null)DoctorReviewDialog(selected!!,busy,{selected=null},{url->try{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}catch(_:Throwable){}},{id,status->run{api.setDoctorStatus(id,status);doctors=api.doctors();selected=null;note="Doctor status updated."}},{doctorId,mode,value->run{api.setDoctorPlatformFee(doctorId,mode,value);selected=api.detail(doctorId);note="Doctor platform fee updated for new bookings."}})
    }
   }
  }
@@ -259,15 +340,27 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
  Card(modifier,colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(12.dp),border=androidx.compose.foundation.BorderStroke(1.dp,GRID)){Column(Modifier.padding(14.dp)){Text(title,color=MUTED,fontSize=9.sp,letterSpacing=1.sp);Text(value,color=TEAL,fontSize=25.sp,fontWeight=FontWeight.Black)}}
 }
 
-@Composable private fun DoctorReviewDialog(detail:Detail,busy:Boolean,onClose:()->Unit,onOpen:(String)->Unit,onStatus:(String,String)->Unit){
+@Composable private fun DoctorReviewDialog(detail:Detail,busy:Boolean,onClose:()->Unit,onOpen:(String)->Unit,onStatus:(String,String)->Unit,onSetDoctorFee:(String,String,Double)->Unit){
  val d=detail.doctor
+ var doctorFeeText by remember(detail.doctor.get("id")?.asString,detail.doctorFeeValue){mutableStateOf(detail.doctorFeeValue)}
  AlertDialog(onDismissRequest=onClose,title={Text("Doctor application review",fontWeight=FontWeight.Bold)},text={
   Column(Modifier.heightIn(max=520.dp)){
    LazyColumn(verticalArrangement=Arrangement.spacedBy(5.dp)){
     item{Text(d.str("full_name")+" · "+d.str("status"),color=TEAL,fontWeight=FontWeight.Bold)}
     listOf("phone","email","date_of_birth","gender","specialty","registration_number","qualification","experience_years","bio","clinic_address","city","state","consultation_fee_paise","rejection_reason").forEach{k->item{val v=d.get(k);if(v!=null&&!v.isJsonNull)Text(label(k)+": "+if(k=="consultation_fee_paise")"₹"+(v.asInt/100.0) else v.asString,color=INK,fontSize=12.sp)}} 
+    item{Text("DOCTOR PLATFORM FEE",color=TEAL,fontWeight=FontWeight.Bold)}
+    item{Text(if(detail.doctorFeeMode=="percentage")"This percentage is deducted from each completed consultation." else "This fixed amount is charged per completed booking because the consultation fee is ₹0.",color=MUTED,fontSize=10.sp)}
+    item{OutlinedTextField(doctorFeeText,{doctorFeeText=it},label={Text(if(detail.doctorFeeMode=="percentage")"Platform fee percentage" else "Platform fee per booking (₹)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),modifier=Modifier.fillMaxWidth())}
+    item{Button(enabled=!busy&&doctorFeeText.toDoubleOrNull()!=null&&doctorFeeText.toDoubleOrNull()!!>=0,onClick={val value=doctorFeeText.toDoubleOrNull()?:return@Button;onSetDoctorFee(d.str("id"),detail.doctorFeeMode,value)},modifier=Modifier.fillMaxWidth()){Text("SAVE DOCTOR PLATFORM FEE")}}
     item{Text("CLINICS",color=TEAL,fontWeight=FontWeight.Bold)}
-    items(detail.clinics.elements()){c->val o=c.asJsonObject;Text(o.str("name")+" · "+o.str("address")+" · "+o.str("city"),color=INK,fontSize=12.sp)}
+    items(detail.clinics.elements()){c->
+     val o=c.asJsonObject
+     Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+      Text(o.str("name")+" · "+o.str("address")+" · "+o.str("city"),color=INK,fontSize=12.sp)
+      Text("Consultation fee: ₹"+((o.get("consultation_fee_paise")?.asInt?:0)/100.0),color=TEAL,fontSize=12.sp,fontWeight=FontWeight.Bold)
+      Text("Doctor-level platform fee applies to new bookings across this doctor’s clinics.",color=MUTED,fontSize=10.sp)
+     }
+    }
     item{Text("VERIFICATION DOCUMENTS",color=TEAL,fontWeight=FontWeight.Bold)}
     items(detail.documents){doc->Column{Text(label(doc.type)+": "+doc.name,color=INK,fontSize=12.sp);doc.url?.let{url->TextButton(onClick={onOpen(url)}){Text("OPEN DOCUMENT")}}?:Text("Document link unavailable",color=MUTED,fontSize=10.sp)}}
     item{Text("CLINIC HOLIDAYS",color=TEAL,fontWeight=FontWeight.Bold)}

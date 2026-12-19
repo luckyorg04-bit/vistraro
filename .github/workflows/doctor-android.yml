@@ -1,13 +1,14 @@
 name: Vistraro Doctor Android APK
 on:
   push:
-    branches: [doctor-app, feature/cashfree-easy-split]
+    branches: [doctor-app, feature/cashfree-easy-split, feature/vistraro-doctor-production-ux]
     paths:
       - 'app/**'
       - 'settings.gradle.kts'
       - 'build.gradle.kts'
       - 'gradle.properties'
       - 'gradle/wrapper/**'
+      - '.github/workflows/doctor-android.yml'
   workflow_dispatch:
 permissions:
   contents: read
