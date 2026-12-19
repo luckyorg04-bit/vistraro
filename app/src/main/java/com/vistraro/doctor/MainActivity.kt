@@ -498,7 +498,7 @@ private fun safeDoctorError(error:Throwable):String {
     item{Head("4. PAYOUT DETAILS, KYC & CONSENT")}
     item{Text("All patient payments are collected by Vistraro. Your consultation earnings are paid manually after you request settlement.",color=MUTED,fontSize=11.sp)}
     item{Text("Choose how you want to receive settlements",color=MUTED,fontSize=12.sp)}
-    item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){FilterChip(selected=state["payout_method"]=="upi"&&state["payout_skip"]!="true",onClick={state["payout_method"]="upi";state["payout_skip"]="false"},label={Text("UPI ID")},modifier=Modifier.weight(1f));FilterChip(selected=state["payout_method"]=="bank"&&state["payout_skip"]!="true",onClick={state["payout_method"]="bank";state["payout_skip"]="false"},label={Text("Bank Account")},modifier=Modifier.weight(1f))}}
+    item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){FilterChip(selected=state["payout_method"]=="upi"&&state["payout_skip"]!="true",onClick={state["payout_method"]="upi";state["payout_skip"]="false";state["account_holder"]="";state["bank_account"]="";state["ifsc"]="";state["bank_name"]=""},label={Text("UPI ID")},modifier=Modifier.weight(1f));FilterChip(selected=state["payout_method"]=="bank"&&state["payout_skip"]!="true",onClick={state["payout_method"]="bank";state["payout_skip"]="false";state["payout_upi"]=""},label={Text("Bank Account")},modifier=Modifier.weight(1f))}}
     if(state["payout_skip"]=="true"){
      item{Text("You can add UPI or bank details later from the Settlement section.",color=BLUE,fontSize=11.sp)}
     }else if(state["payout_method"]=="bank"){
