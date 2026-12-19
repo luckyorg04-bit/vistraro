@@ -6,6 +6,12 @@ const publicPaths = ["/login", "/admin/login", "/unauthorized", "/book", "/booki
 
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  if (pathname === "/ghost" || pathname === "/ghost/login") {
+    const target = request.nextUrl.clone();
+    target.pathname = "/admin/login";
+    target.searchParams.delete("session");
+    return NextResponse.rewrite(target);
+  }
   const isPublicPath = publicPaths.some((path) => pathname === path || pathname.startsWith(path + "/"));
   const url = SUPABASE_URL;
   const key = SUPABASE_PUBLISHABLE_KEY;
