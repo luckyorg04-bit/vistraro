@@ -349,7 +349,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
     item{Text(d.str("full_name")+" · "+d.str("status"),color=TEAL,fontWeight=FontWeight.Bold)}
     listOf("phone","email","date_of_birth","gender","specialty","registration_number","qualification","experience_years","bio","clinic_address","city","state","consultation_fee_paise","rejection_reason").forEach{k->item{val v=d.get(k);if(v!=null&&!v.isJsonNull)Text(label(k)+": "+if(k=="consultation_fee_paise")"₹"+(v.asInt/100.0) else v.asString,color=INK,fontSize=12.sp)}} 
     item{Text("DOCTOR PLATFORM FEE",color=TEAL,fontWeight=FontWeight.Bold)}
-    item{Text(if(detail.doctorFeeMode=="percentage")"This percentage is deducted from each completed consultation.":"This fixed amount is charged per completed booking because the consultation fee is ₹0.",color=MUTED,fontSize=10.sp)}
+    item{Text(if(detail.doctorFeeMode=="percentage")"This percentage is deducted from each completed consultation." else "This fixed amount is charged per completed booking because the consultation fee is ₹0.",color=MUTED,fontSize=10.sp)}
     item{OutlinedTextField(doctorFeeText,{doctorFeeText=it},label={Text(if(detail.doctorFeeMode=="percentage")"Platform fee percentage" else "Platform fee per booking (₹)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),modifier=Modifier.fillMaxWidth())}
     item{Button(enabled=!busy&&doctorFeeText.toDoubleOrNull()!=null&&doctorFeeText.toDoubleOrNull()!!>=0,onClick={val value=doctorFeeText.toDoubleOrNull()?:return@Button;onSetDoctorFee(d.str("id"),detail.doctorFeeMode,value)},modifier=Modifier.fillMaxWidth()){Text("SAVE DOCTOR PLATFORM FEE")}}
     item{Text("CLINICS",color=TEAL,fontWeight=FontWeight.Bold)}
