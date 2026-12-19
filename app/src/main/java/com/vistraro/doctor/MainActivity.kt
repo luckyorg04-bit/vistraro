@@ -319,7 +319,7 @@ private fun msg(raw:String,fallback:String):String=try{
   if(method=="upi"&&!Regex("^[A-Za-z0-9._-]{1,50}@[A-Za-z0-9.-]{2,50}$").matches(upi.trim()))throw Exception("Enter a valid UPI ID.")
   if(method=="bank"&&(holder.isBlank()||!Regex("^[0-9]{8,24}$").matches(account.trim())||bank.isBlank()||!Regex("^[A-Z]{4}0[A-Z0-9]{6}$").matches(ifsc.trim().uppercase())))throw Exception("Enter account holder name, valid account number and IFSC.")
   if(!Regex("^[A-Z]{5}[0-9]{4}[A-Z]$").matches(pan.trim().uppercase()))throw Exception("Enter a valid PAN for payout KYC.")
-  val now=java.time.Instant.now().toString()
+  val now=utcIsoNow()
   val body=JsonObject().apply{addProperty("doctor_id",doctorId);addProperty("settlement_mode","platform_managed");addProperty("payout_method",method);addProperty("payout_upi_vpa",if(method=="upi")upi.trim() else null);addProperty("account_holder_name",holder.trim().takeIf{it.isNotBlank()});addProperty("bank_account_number",account.trim().takeIf{it.isNotBlank()});addProperty("ifsc_code",ifsc.trim().uppercase().takeIf{it.isNotBlank()});addProperty("bank_name",bank.trim().takeIf{it.isNotBlank()});addProperty("pan_number",pan.trim().uppercase());addProperty("terms_accepted",true);addProperty("terms_version","2026-12-17");addProperty("terms_accepted_at",now);addProperty("consent_at",now)}
   val(c,raw)=req("rest/v1/doctor_settlement_preferences?on_conflict=doctor_id","POST",body.toString(),mapOf("Prefer" to "resolution=merge-duplicates,return=minimal"))
   if(c !in 200..299)throw Exception(msg(raw,"Payout and KYC details could not be saved"))
@@ -357,6 +357,8 @@ private fun msg(raw:String,fallback:String):String=try{
  suspend fun toggle(clinic:String,enabled:Boolean){val(c,raw)=req("rest/v1/rpc/set_clinic_queue_accepting","POST",JsonObject().apply{addProperty("p_clinic_id",clinic);addProperty("p_accepting",enabled)}.toString());if(c !in 200..299)throw Exception(msg(raw,"Queue setting failed"))}
  suspend fun appointmentStatus(id:String,status:String){val(c,raw)=req("rest/v1/appointments?id=eq."+id,"PATCH",JsonObject().apply{addProperty("status",status)}.toString());if(c !in 200..299)throw Exception(msg(raw,"Appointment update failed"))}
 }
+
+private fun utcIsoNow():String = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",java.util.Locale.US).apply{timeZone=java.util.TimeZone.getTimeZone("UTC")}.format(java.util.Date())
 
 private fun safeDoctorError(error:Throwable):String {
  val message=error.message?.trim().orEmpty()
