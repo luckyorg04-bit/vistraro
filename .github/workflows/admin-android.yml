@@ -1,7 +1,7 @@
 name: Vistraro Super Admin Android APK
 on:
   push:
-    branches: [doctor-app]
+    branches: [doctor-app, feature/doctor-manual-settlement-requests]
     paths:
       - 'admin/**'
       - 'app/**'
