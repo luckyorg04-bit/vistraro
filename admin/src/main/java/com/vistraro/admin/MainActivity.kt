@@ -2,6 +2,10 @@ package com.vistraro.admin
 
 // Release rebuild checkpoint: Super Admin APK with manual doctor settlement review.
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
 import android.app.Activity
 import android.content.Context
 import android.content.ClipData
@@ -58,7 +62,7 @@ private val GRID=Color(0xFF17372B)
 private val ALERT=Color(0xFFFFB454)
 
 class MainActivity:ComponentActivity(){
- override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{AdminApp(this)}}
+ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);if(Build.VERSION.SDK_INT>=33&&ContextCompat.checkSelfPermission(this,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS),4102)};setContent{AdminApp(this)}}
 }
 
 private data class Doctor(val id:String,val name:String,val specialty:String,val status:String,val phone:String,val city:String,val consultationFeePaise:Int)
