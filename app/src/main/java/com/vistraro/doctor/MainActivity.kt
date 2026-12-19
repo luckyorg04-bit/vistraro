@@ -136,13 +136,6 @@ private class Api(private val ctx:Context){
   if(first.first==401 && !path.startsWith("auth/v1/") && refreshSession())return performReq(path,method,body,extra,mime)
   return first
  }
- private fun safeDoctorError(error:Throwable):String {
- val message=error.message?.trim().orEmpty()
- val lower=message.lowercase()
- val technical=listOf("pgrst","sqlstate","permission denied for function","postgrest","schema cache","violates foreign key","duplicate key","relation public.","column public.","rest/v1/","functions/v1/")
- if(message.isBlank()||technical.any{lower.contains(it)})return "We couldn't complete that action. Please try again. If the issue continues, contact Vistraro support."
- return message.take(180)
-}
 private fun msg(raw:String,fallback:String):String=try{
   val parsed=JsonParser.parseString(raw)
   if(!parsed.isJsonObject) fallback else {
@@ -359,6 +352,15 @@ private fun msg(raw:String,fallback:String):String=try{
  suspend fun toggle(clinic:String,enabled:Boolean){val(c,raw)=req("rest/v1/rpc/set_clinic_queue_accepting","POST",JsonObject().apply{addProperty("p_clinic_id",clinic);addProperty("p_accepting",enabled)}.toString());if(c !in 200..299)throw Exception(msg(raw,"Queue setting failed"))}
  suspend fun appointmentStatus(id:String,status:String){val(c,raw)=req("rest/v1/appointments?id=eq."+id,"PATCH",JsonObject().apply{addProperty("status",status)}.toString());if(c !in 200..299)throw Exception(msg(raw,"Appointment update failed"))}
 }
+
+private fun safeDoctorError(error:Throwable):String {
+ val message=error.message?.trim().orEmpty()
+ val lower=message.lowercase()
+ val technical=listOf("pgrst","sqlstate","permission denied for function","postgrest","schema cache","violates foreign key","duplicate key","relation public.","column public.","rest/v1/","functions/v1/")
+ if(message.isBlank()||technical.any{lower.contains(it)})return "We couldn't complete that action. Please try again. If the issue continues, contact Vistraro support."
+ return message.take(180)
+}
+
 
 @Composable private fun DoctorApp(ctx:Context){
  val api=remember{Api(ctx)};val scope=rememberCoroutineScope()
