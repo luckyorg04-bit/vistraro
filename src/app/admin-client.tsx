@@ -58,9 +58,9 @@ export default function AdminClient() {
   },[]);
 
   const loadNotificationCount=useCallback(async()=>{
-    const response=await fetch("/api/admin/records?type=notifications&limit=100",{cache:"no-store"});
+    const response=await fetch("/api/admin/records?type=doctor-settlements&limit=200",{cache:"no-store"});
     const body=await response.json();
-    if(response.ok)setNotificationCount((body.records??[]).filter((item:RecordRow)=>!item.read_at).length);
+    if(response.ok)setNotificationCount((body.records??[]).filter((item:RecordRow)=>item.status==="requested"||item.status==="processing").length);
   },[]);
 
   const loadSettings=useCallback(async()=>{
