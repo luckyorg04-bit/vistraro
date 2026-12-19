@@ -5,6 +5,7 @@ package com.vistraro.doctor
 // Platform booking fee is fetched from the shared Super Admin setting. Manual settlements only.
 // CI rebuild checkpoint: doctor email/password authentication.
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.location.Geocoder
 import android.location.Location
@@ -76,7 +77,11 @@ import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import java.util.concurrent.TimeUnit
 
+@SuppressLint("MissingPermission")
 private suspend fun requestFreshLocation(ctx:Context):Location? {
+ val fine=ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED
+ val coarse=ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED
+ if(!fine&&!coarse)return null
  val manager=ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
  val providers=manager.getProviders(true)
  return withTimeoutOrNull(12000L){
@@ -412,6 +417,7 @@ private fun safeDoctorError(error:Throwable):String {
   Text("Debug build • Testing OTP only • Production authentication remains protected",color=MUTED,fontSize=11.sp)
  }
 }
+@SuppressLint("MissingPermission")
 @Composable private fun Registration(f:Map<String,String>,docs:List<Doc>,type:String,busy:Boolean,error:String,onType:(String)->Unit,onDocs:(List<Doc>)->Unit,onSubmit:()->Unit){
  val ctx=androidx.compose.ui.platform.LocalContext.current
  val state=f as androidx.compose.runtime.snapshots.SnapshotStateMap<String,String>
@@ -419,7 +425,7 @@ private fun safeDoctorError(error:Throwable):String {
  var pinStatus by remember{mutableStateOf("")}
  val scope=rememberCoroutineScope()
  val locationPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){grants->
-  if(grants.values.any{it})scope.launch{
+  if(grants[Manifest.permission.ACCESS_FINE_LOCATION]==true||grants[Manifest.permission.ACCESS_COARSE_LOCATION]==true)scope.launch{
    try{
     val loc=requestFreshLocation(ctx)
     val addr=loc?.let{withContext(Dispatchers.IO){Geocoder(ctx,Locale.getDefault()).getFromLocation(it.latitude,it.longitude,1)?.firstOrNull()}}
