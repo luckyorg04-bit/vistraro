@@ -19,7 +19,7 @@ export default function BookingStatusPage(){
   try{
    const permission=await Notification.requestPermission();
    if(permission!=="granted")throw new Error("Allow notifications in your browser settings to receive your turn alert.");
-   const registration=await navigator.serviceWorker.register("/sw.js");
+   const registration=await navigator.serviceWorker.register("/service-worker.js",{scope:"/"});
    await navigator.serviceWorker.ready;
    let subscription=await registration.pushManager.getSubscription();
    if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decodeKey(vapidPublicKey)});
@@ -47,7 +47,7 @@ export default function BookingStatusPage(){
   <p style={{margin:"12px 0",color:"#9bb2b5"}}>Token <b style={{float:"right",color:"#00e5b0",fontSize:22}}>{data.token_number?"#"+data.token_number:paymentReceived?"Finalizing…":"Assigned after payment"}</b></p>
   <p style={{margin:"12px 0 0",color:"#9bb2b5"}}>Appointment <b style={{float:"right",color:"#e9fbf7"}}>{data.starts_at?new Date(data.starts_at).toLocaleString("en-IN"):"—"}</b></p>
  </div>}
- {paid&&<div style={{marginTop:18}}><button onClick={()=>void enableAlerts()} disabled={alertBusy} style={{width:"100%",border:0,borderRadius:10,padding:"14px 16px",background:"#00e5b0",color:"#062019",fontWeight:800,fontSize:14,cursor:"pointer"}}>{alertBusy?"Enabling alerts…":"Enable turn alerts 🔔"}</button><p style={{color:"#91a9ac",fontSize:12,lineHeight:1.5}}>Get a notification when the doctor calls your token. Notification delivery and sound depend on your browser and phone settings.</p>{alertState&&<p role="status" style={{color:"#00e5b0",fontSize:12}}>{alertState}</p>}</div>}
+ {paid&&<div style={{marginTop:18}}><button onClick={()=>void enableAlerts()} disabled={alertBusy} style={{width:"100%",border:0,borderRadius:10,padding:"14px 16px",background:"#00e5b0",color:"#062019",fontWeight:800,fontSize:14,cursor:"pointer"}}>{alertBusy?"Enabling alerts…":"Enable turn alerts 🔔"}</button><p style={{color:"#91a9ac",fontSize:12,lineHeight:1.5}}>Get a notification when the doctor calls your token. Keep browser notifications enabled. Alert sound and vibration follow your phone's notification settings.</p>{alertState&&<p role="status" style={{color:"#00e5b0",fontSize:12}}>{alertState}</p>}</div>}
  <p style={{color:"#66858a",fontSize:10,marginTop:20}}>For help, share your booking ID with the clinic. Do not make another payment while a paid booking is being verified.</p>
  </section></main>
 }
