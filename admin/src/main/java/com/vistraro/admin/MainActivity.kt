@@ -256,7 +256,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
     Column(Modifier.fillMaxSize()){
      Row(Modifier.fillMaxWidth().background(NAVY).padding(horizontal=16.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
       Column{Text("VISTRARO",color=TEAL,fontWeight=FontWeight.Black,fontSize=21.sp,letterSpacing=2.sp);Text("ROOT CONSOLE  /  ${tab.uppercase()}",color=MUTED,fontSize=9.sp,letterSpacing=1.2.sp)}
-      Row(verticalAlignment=Alignment.CenterVertically){Text("● LIVE",color=TEAL,fontSize=10.sp,fontWeight=FontWeight.Bold);TextButton(onClick={api.logout();logged=false;selected=null}){Text("EXIT  ↗",color=ALERT,fontSize=10.sp)}}
+      Row(verticalAlignment=Alignment.CenterVertically){Text("● LIVE",color=TEAL,fontSize=10.sp,fontWeight=FontWeight.Bold)}
      }
      Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=9.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
       Text("SYSTEM STATUS  /  ENCRYPTED SESSION",color=MUTED,fontSize=9.sp,letterSpacing=1.sp)
@@ -324,7 +324,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
        }
        if(doctorSettlements.size()==0)item{Text("No doctor settlement requests.",color=MUTED)}
       }
-      "More"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){item{Text("ADMINISTRATION",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL);Text("Additional platform controls and records",fontSize=11.sp,color=MUTED)};item{ConsoleAction("01","APPOINTMENTS","Review bookings and appointment status","OPEN MODULE"){tab="Appointments"}};item{ConsoleAction("02","DOCTOR SETTLEMENTS","Transfer doctor earnings manually and record UTR","OPEN MODULE"){tab="Doctor Settlements"}};item{ConsoleAction("04","PLATFORM SETTINGS","Manage booking fee and platform configuration","OPEN MODULE"){tab="Settings"}}}
+      "More"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){item{Text("ADMINISTRATION",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL);Text("Additional platform controls and records",fontSize=11.sp,color=MUTED)};item{ConsoleAction("01","APPOINTMENTS","Review bookings and appointment status","OPEN MODULE"){tab="Appointments"}};item{ConsoleAction("02","DOCTOR SETTLEMENTS","Transfer doctor earnings manually and record UTR","OPEN MODULE"){tab="Doctor Settlements"}};item{ConsoleAction("04","PLATFORM SETTINGS","Manage booking fee and platform configuration","OPEN MODULE"){tab="Settings"}};item{Spacer(Modifier.height(10.dp))};item{ConsoleAction("05","SIGN OUT","End this administrator session","SIGN OUT"){api.logout();logged=false;selected=null}}}
       "Settings"->Column(Modifier.weight(1f).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
        Text("PLATFORM CONFIGURATION",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL)
        Text("This amount is added to each new patient QR booking. Existing bookings keep their saved fee.",color=MUTED,fontSize=12.sp)
