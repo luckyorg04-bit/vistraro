@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 
-type Status={payment_status:string;free_booking?:boolean;amount_paise:number;booking_code:string|null;appointment_status:string|null;token_number:number|null;starts_at:string|null;patient_name:string|null;clinic_name:string|null};
+type Status={payment_status:string;free_booking?:boolean;amount_paise:number;booking_code:string|null;appointment_status:string|null;token_number:number|null;starts_at:string|null;patient_name:string|null;clinic_name:string|null;patients_ahead?:number;estimated_wait_minutes?:number;current_token?:number};
 const url=process.env.NEXT_PUBLIC_SUPABASE_URL||"";
 const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY||"";
 const vapidPublicKey=process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY||"BO0fXo8ycwUcVxmMg2a8uM97yULE-wf8fTHXHWBH9_6D4e4xi9BRxOIJDYho0lv8SDAAP-0PORUpq4GA-s8C6IM";
@@ -47,6 +47,7 @@ export default function BookingStatusPage(){
   <p style={{margin:"12px 0",color:"#9bb2b5"}}>Payment <b style={{float:"right",color:data.payment_status==="paid"?"#00e5b0":"#f3c66c"}}>{free?"FREE":(data.payment_status||"pending").toUpperCase()}</b></p>
   <p style={{margin:"12px 0",color:"#9bb2b5"}}>Token <b style={{float:"right",color:"#00e5b0",fontSize:22}}>{data.token_number?"#"+data.token_number:paymentReceived?"Finalizing…":"Assigned after payment"}</b></p>
   <p style={{margin:"12px 0 0",color:"#9bb2b5"}}>Appointment <b style={{float:"right",color:"#e9fbf7"}}>{data.starts_at?new Date(data.starts_at).toLocaleString("en-IN"):"—"}</b></p>
+  {data.token_number&&data.appointment_status==="confirmed"&&<div style={{marginTop:14,padding:12,borderRadius:10,background:"#102b30",border:"1px solid #1c5557"}}><b style={{color:"#00e5b0",fontSize:13}}>Estimated waiting time</b><div style={{fontSize:23,fontWeight:800,marginTop:5,color:"#e9fbf7"}}>{data.estimated_wait_minutes===0?"You may be next":"About "+(data.estimated_wait_minutes??0)+" minutes"}</div><p style={{fontSize:11,color:"#91a9ac",margin:"5px 0 0"}}>Approximate estimate based on the live queue and clinic slot duration. Actual time can vary.</p></div>}
  </div>}
  {data&&data.appointment_status==="confirmed"&&!!data.token_number&&(paymentReceived||free)&&<div style={{marginTop:18}}><button onClick={()=>void enableAlerts()} disabled={alertBusy} style={{width:"100%",border:0,borderRadius:10,padding:"14px 16px",background:"#00e5b0",color:"#062019",fontWeight:800,fontSize:14,cursor:"pointer"}}>{alertBusy?"Enabling alerts…":"Enable patient turn alerts"}</button><p style={{color:"#91a9ac",fontSize:12,lineHeight:1.5}}>Allow notification permission to receive an alert when the doctor calls token #{data.token_number}. On Android, use Chrome and keep site notifications enabled. Sound and vibration depend on phone notification settings.</p>{alertState&&<p role="status" style={{color:"#00e5b0",fontSize:12}}>{alertState}</p>}</div>}
  <p style={{color:"#66858a",fontSize:10,marginTop:20}}>For help, share your booking ID with the clinic. Do not make another payment while a paid booking is being verified.</p>
