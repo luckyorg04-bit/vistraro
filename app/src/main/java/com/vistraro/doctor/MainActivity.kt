@@ -7,7 +7,10 @@ package com.vistraro.doctor
 import android.Manifest
 import android.content.pm.PackageManager
 import android.location.Geocoder
+import android.location.Location
+import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Looper
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -55,6 +58,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -69,6 +75,25 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import java.util.concurrent.TimeUnit
+
+private suspend fun requestFreshLocation(ctx:Context):Location? {
+ val manager=ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+ val providers=manager.getProviders(true)
+ return withTimeoutOrNull(12000L){
+  suspendCancellableCoroutine{continuation->
+   val listener=object:LocationListener{
+    override fun onLocationChanged(location:Location){if(continuation.isActive){continuation.resume(location);manager.removeUpdates(this)}}
+    override fun onProviderEnabled(provider:String){}
+    override fun onProviderDisabled(provider:String){}
+    @Deprecated("Deprecated in Android") override fun onStatusChanged(provider:String?,status:Int,extras:Bundle?){}
+   }
+   continuation.invokeOnCancellation{manager.removeUpdates(listener)}
+   var requested=false
+   providers.forEach{provider->try{manager.requestSingleUpdate(provider,listener,Looper.getMainLooper());requested=true}catch(_:Throwable){}}
+   if(!requested&&continuation.isActive)continuation.resume(null)
+  }
+ }
+}
 
 private const val BOOKING_BASE_URL = "https://pleasant-forestgreen-toad-77.hostingersite.com"
 private val BG=Color(0xFFF5F8FC); private val PANEL=Color(0xFFFFFFFF); private val MINT=Color(0xFF087F8C); private val BLUE=Color(0xFF2463A6); private val WHITE=Color(0xFF172B3A); private val MUTED=Color(0xFF637587)
@@ -414,7 +439,7 @@ private class Api(private val ctx:Context){
    }else if(step==2){
     item{Head("2. CLINIC & CONSULTATION SETUP")}
     item{Field("Clinic / Hospital name",state["clinic"].orEmpty()){state["clinic"]=it}}
-    item{OutlinedButton(onClick={if(ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED||ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED){scope.launch{try{val loc=withContext(Dispatchers.IO){val lm=ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager;lm.getProviders(true).mapNotNull{provider->try{lm.getLastKnownLocation(provider)}catch(_:Throwable){null}}.maxByOrNull{it.time}};val addr=loc?.let{withContext(Dispatchers.IO){Geocoder(ctx,Locale.getDefault()).getFromLocation(it.latitude,it.longitude,1)?.firstOrNull()}};if(addr!=null){state["address"]=listOfNotNull(addr.subLocality,addr.thoroughfare).distinct().joinToString(", ");state["city"]=addr.locality?:addr.subAdminArea.orEmpty();state["state"]=addr.adminArea.orEmpty();state["postal"]=addr.postalCode.orEmpty();pinStatus="Current location filled. Verify details."}else pinStatus="Location unavailable; enter PIN manually."}catch(_:Throwable){pinStatus="Location lookup failed."}}}else locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION))},modifier=Modifier.fillMaxWidth()){Text("USE CURRENT LOCATION")}}
+    item{OutlinedButton(onClick={if(ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED||ContextCompat.checkSelfPermission(ctx,Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED){scope.launch{try{val loc=requestFreshLocation(ctx);val addr=loc?.let{withContext(Dispatchers.IO){Geocoder(ctx,Locale.getDefault()).getFromLocation(it.latitude,it.longitude,1)?.firstOrNull()}};if(addr!=null){state["address"]=listOfNotNull(addr.subLocality,addr.thoroughfare).distinct().joinToString(", ");state["city"]=addr.locality?:addr.subAdminArea.orEmpty();state["state"]=addr.adminArea.orEmpty();state["postal"]=addr.postalCode.orEmpty();pinStatus="Current location fetched. Verify the address before continuing."}else pinStatus="Could not fetch a fresh location. Enter your PIN and address manually."}catch(_:Throwable){pinStatus="Location lookup failed."}}}else locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION))},modifier=Modifier.fillMaxWidth()){Text("USE CURRENT LOCATION")}}
     item{Field("6-digit PIN code",state["postal"].orEmpty()){state["postal"]=it.filter{c->c.isDigit()}.take(6)}}
     if(pinStatus.isNotBlank())item{Text(pinStatus,color=MINT,fontSize=11.sp)}
     item{Field("Street / locality",state["address"].orEmpty()){state["address"]=it}}
@@ -422,8 +447,6 @@ private class Api(private val ctx:Context){
     item{Field("State",state["state"].orEmpty()){state["state"]=it}}
     item{Field("Clinic contact number",state["clinic_phone"].orEmpty()){state["clinic_phone"]=it}}
     item{ChoiceField("Consultation fee (₹)",state["fee"].orEmpty(),listOf("0","100","200","300","400","500","700","1000","1500","Other")){state["fee"]=it}}
-    item{Text("Vistraro platform booking fee is controlled by the platform, not by the doctor.",color=BLUE,fontSize=11.sp)}
-    item{Text("Patient payments are collected by Vistraro. Doctor payouts are requested manually after registration and KYC verification.",color=BLUE,fontSize=11.sp)}
     item{Field("Opening time (HH:MM)",state["opening"].orEmpty()){state["opening"]=it}}
     item{Field("Closing time (HH:MM)",state["closing"].orEmpty()){state["closing"]=it}}
     item{ChoiceField("Slot duration (minutes)",state["slot"].orEmpty(),listOf("10","15","20","30","45","60","Other")){state["slot"]=it}}
