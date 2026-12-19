@@ -8,7 +8,7 @@ const compat = new FlatCompat({
 
 export default [
   {
-    ignores: [".next/**", "node_modules/**", "out/**", "supabase/functions/**"],
+    ignores: [".next/**", "node_modules/**", "out/**", "_backups/**", "supabase/functions/**"],
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
