@@ -22,7 +22,6 @@ Deno.serve(async(req:Request)=>{
   if(clinicError||!clinicRows?.length)return json({error:"Clinic booking is unavailable"},404);
   const clinic=clinicRows[0],tz=clinic.timezone||"Asia/Kolkata";
   // Vistraro uses platform collection and manual doctor settlements only.
-  const collectionMode="platform";
   if(clinic.booking_mode==="queue" && localDate(startsAt,tz)===localDate(new Date(),tz)){
    const {data:queueRows}=await supabase.rpc("get_public_queue",{p_slug:slug});
    if(queueRows?.length&&!queueRows[0].is_accepting)return json({error:"Clinic has paused today's live queue. Choose a future appointment date."},409);
