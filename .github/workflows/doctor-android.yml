@@ -1,7 +1,7 @@
 name: Vistraro Doctor Android APK
 on:
   push:
-    branches: [doctor-app, feature/cashfree-easy-split]
+    branches: [doctor-app, feature/cashfree-easy-split, feature/doctor-manual-settlement-requests]
     paths:
       - 'app/**'
       - 'settings.gradle.kts'
