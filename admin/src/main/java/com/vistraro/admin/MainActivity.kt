@@ -48,14 +48,14 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
-private val BG=Color(0xFF050B0A)
-private val PANEL=Color(0xFF0B1714)
-private val INK=Color(0xFFE2FFF3)
-private val MUTED=Color(0xFF82A99A)
-private val TEAL=Color(0xFF00F5A0)
-private val NAVY=Color(0xFF07110F)
-private val GRID=Color(0xFF17372B)
-private val ALERT=Color(0xFFFFB454)
+private val BG=Color(0xFFF4F7FA)
+private val PANEL=Color(0xFFFFFFFF)
+private val INK=Color(0xFF172B3A)
+private val MUTED=Color(0xFF657789)
+private val TEAL=Color(0xFF087F8C)
+private val NAVY=Color(0xFFE8F0F5)
+private val GRID=Color(0xFFDCE5EB)
+private val ALERT=Color(0xFFB7791F)
 
 class MainActivity:ComponentActivity(){
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{AdminApp(this)}}
