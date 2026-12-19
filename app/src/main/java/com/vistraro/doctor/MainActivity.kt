@@ -246,7 +246,7 @@ private class Api(private val ctx:Context){
    req("rest/v1/clinics","POST",clinic.toString())
   }
   if(cc !in 200..299)throw Exception("Doctor profile saved, but clinic setup failed: "+msg(cr,"Clinic error"))
-  if(v["payout_skip"]!="true")saveSettlementPreference(doctorId,v["payout_method"].orEmpty(),v["payout_upi"].orEmpty(),v["account_holder"].orEmpty(),v["bank_account"].orEmpty(),v["ifsc"].orEmpty(),v["bank_name"].orEmpty(),v["pan"].orEmpty())
+  if(v["payout_skip"]=="true")saveSettlementConsentOnly(doctorId) else saveSettlementPreference(doctorId,v["payout_method"].orEmpty(),v["payout_upi"].orEmpty(),v["account_holder"].orEmpty(),v["bank_account"].orEmpty(),v["ifsc"].orEmpty(),v["bank_name"].orEmpty(),v["pan"].orEmpty())
   for(doc in docs){
    val bytes=withContext(Dispatchers.IO){ctx.contentResolver.openInputStream(doc.uri)?.use{it.readBytes()}?:throw Exception("Cannot read "+doc.name)}
    if(bytes.size>10*1024*1024)throw Exception("File exceeds 10 MB: "+doc.name)
@@ -318,6 +318,12 @@ private class Api(private val ctx:Context){
   val body=JsonObject().apply{addProperty("doctor_id",doctorId);addProperty("settlement_mode","platform_managed");addProperty("payout_method",method);addProperty("payout_upi_vpa",if(method=="upi")upi.trim() else null);addProperty("account_holder_name",holder.trim().takeIf{it.isNotBlank()});addProperty("bank_account_number",account.trim().takeIf{it.isNotBlank()});addProperty("ifsc_code",ifsc.trim().uppercase().takeIf{it.isNotBlank()});addProperty("bank_name",bank.trim().takeIf{it.isNotBlank()});addProperty("pan_number",pan.trim().uppercase());addProperty("terms_accepted",true);addProperty("terms_version","2026-12-17");addProperty("terms_accepted_at",now);addProperty("consent_at",now)}
   val(c,raw)=req("rest/v1/doctor_settlement_preferences?on_conflict=doctor_id","POST",body.toString(),mapOf("Prefer" to "resolution=merge-duplicates,return=minimal"))
   if(c !in 200..299)throw Exception(msg(raw,"Payout and KYC details could not be saved"))
+ }
+ suspend fun saveSettlementConsentOnly(doctorId:String){
+  val now=java.time.Instant.now().toString()
+  val body=JsonObject().apply{addProperty("doctor_id",doctorId);addProperty("settlement_mode","platform_managed");addProperty("terms_accepted",true);addProperty("terms_version","2026-12-17");addProperty("terms_accepted_at",now);addProperty("consent_at",now)}
+  val(c,raw)=req("rest/v1/doctor_settlement_preferences?on_conflict=doctor_id","POST",body.toString(),mapOf("Prefer" to "resolution=ignore-duplicates,return=minimal"))
+  if(c !in 200..299)throw Exception(msg(raw,"Terms and conditions could not be saved"))
  }
  suspend fun walletSummary():JsonObject{val(c,raw)=req("rest/v1/rpc/get_doctor_wallet_summary","POST","{}");if(c !in 200..299)throw Exception(msg(raw,"Doctor wallet could not be loaded"));return JsonParser.parseString(raw).asJsonObject}
  suspend fun requestSettlement():JsonObject{val(c,raw)=req("rest/v1/rpc/request_doctor_settlement","POST","{}");if(c !in 200..299)throw Exception(msg(raw,"Settlement request could not be submitted"));return JsonParser.parseString(raw).asJsonObject}
