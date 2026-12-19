@@ -10,7 +10,7 @@ Checked on 2026-12-19.
 - The repository contains 22 migration files whose version IDs match the live migration history.
 - The remaining 63 applied migration versions are not present as SQL files in the current Git branches. They predate the doctor-settlement work in this branch and appear to have been applied through earlier project work that was not fully committed to Git.
 - All 21 migrations created for the 2026-12-19 doctor-only settlement, queue, security and payment changes are present in both `main` and `doctor-app`, with filenames matching the exact versions recorded by Supabase.
-- Five old migration files were present locally but absent from the live migration history. They have been moved to `_backups/legacy-unapplied-migrations/` so a future Supabase CLI push does not unexpectedly re-run old queue, Cashfree Easy Split or settlement-preference setup SQL.
+- Twelve legacy migration files were present outside the live migration history or used nonstandard 12-digit filenames. They have been moved to `_backups/legacy-unapplied-migrations/` so Supabase CLI does not try to apply them. This includes old queue-mode, Cashfree Easy Split, settlement-preference and initial bootstrap SQL.
 
 ## Deployment safety
 
