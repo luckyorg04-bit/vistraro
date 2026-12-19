@@ -16,7 +16,7 @@ export default function ClinicBookingPage(){
  const params=useParams<{slug:string}>(); const slug=params.slug;
  const [clinic,setClinic]=useState<Clinic|null>(null); const [queue,setQueue]=useState<Queue|null>(null);
  const [name,setName]=useState(""); const [phone,setPhone]=useState(""); const [date,setDate]=useState(today().slice(0,10)); const [queueChoice,setQueueChoice]=useState<"now"|"later">("now"); const [slots,setSlots]=useState<string[]>([]); const [selectedSlot,setSelectedSlot]=useState(""); const [loadingSlots,setLoadingSlots]=useState(false); const [note,setNote]=useState("");
- const [busy,setBusy]=useState(false); const [error,setError]=useState(""); const [info,setInfo]=useState("");
+ const [busy,setBusy]=useState(false); const [error,setError]=useState(""); const [info,setInfo]=useState(""); const [bookingConfirmed,setBookingConfirmed]=useState(false);
  const [sdkReady,setSdkReady]=useState(false);
  const total=useMemo(()=>clinic?(clinic.consultation_fee_paise||0)+(clinic.booking_fee_paise||0):0,[clinic]);
  useEffect(()=>{if(!url||!key){setError("Booking configuration is missing. Please contact the clinic.");return}
@@ -36,7 +36,7 @@ export default function ClinicBookingPage(){
   load();const timer=setInterval(load,12000);return()=>{alive=false;clearInterval(timer)};
  },[slug]);
  useEffect(()=>{if(!clinic||clinic.booking_mode!=="fixed"||!date)return;let alive=true;setLoadingSlots(true);setSlots([]);setSelectedSlot("");fetch(url+"/rest/v1/rpc/get_public_slots",{method:"POST",headers:{"Content-Type":"application/json",apikey:key,Authorization:"Bearer "+key},body:JSON.stringify({p_slug:slug,p_date:date})}).then(async r=>{if(!r.ok)throw new Error("Could not load available slots");return r.json()}).then(rows=>{if(alive){const values=(rows??[]).map((x:any)=>x.slot_at as string);setSlots(values);if(values.length===1)setSelectedSlot(values[0])}}).catch(e=>{if(alive)setError(e instanceof Error?e.message:"Unable to load slots")}).finally(()=>{if(alive)setLoadingSlots(false)});return()=>{alive=false}},[clinic?.booking_mode,slug,date]);
- useEffect(()=>{const s=document.createElement("script");s.src="https://sdk.cashfree.com/js/v3/cashfree.js";s.async=true;s.onload=()=>setSdkReady(true);s.onerror=()=>setError("Payment checkout could not load. Check your internet connection.");document.head.appendChild(s);return()=>{s.remove()}},[]);
+ useEffect(()=>{if(total<=0){setSdkReady(true);return}setSdkReady(false);const s=document.createElement("script");s.src="https://sdk.cashfree.com/js/v3/cashfree.js";s.async=true;s.onload=()=>setSdkReady(true);s.onerror=()=>setError("Payment checkout could not load. Check your internet connection.");document.head.appendChild(s);return()=>{s.remove()}},[total]);
  async function book(){
   if(bookingConfirmed)return;setError("");setInfo("");if(!name.trim()||name.trim().length<2){setError("Enter patient full name.");return}if(!/^[6-9][0-9]{9}$/.test(phone.replace(/\D/g,""))){setError("Enter a valid 10-digit mobile number.");return}if(!clinic){setError("Clinic details are not ready.");return}
   if(clinic.booking_mode==="queue"&&queueChoice==="now"&&!queue?.is_accepting){setError("The live queue is paused by the doctor.");return}
