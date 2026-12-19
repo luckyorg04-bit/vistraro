@@ -17,6 +17,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -102,7 +103,7 @@ private suspend fun requestFreshLocation(ctx:Context):Location? {
 
 private const val BOOKING_BASE_URL = "https://pleasant-forestgreen-toad-77.hostingersite.com"
 private val BG=Color(0xFFF5F8FC); private val PANEL=Color(0xFFFFFFFF); private val MINT=Color(0xFF087F8C); private val BLUE=Color(0xFF2463A6); private val WHITE=Color(0xFF172B3A); private val MUTED=Color(0xFF637587)
-class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);WindowCompat.setDecorFitsSystemWindows(window,true);setContent{DoctorApp(this)}}}
+class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);WindowCompat.setDecorFitsSystemWindows(window,true);if(Build.VERSION.SDK_INT>=33&&ContextCompat.checkSelfPermission(this,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS),4101)};setContent{DoctorApp(this)}}}
 private data class Profile(val id:String,val name:String,val status:String,val specialty:String,val email:String="",val phone:String="",val registrationNumber:String="",val qualification:String="",val experience:Int=0,val city:String="",val state:String="",val profileImageUrl:String="",val bio:String="",val dob:String="",val gender:String="")
 private data class SettlementPreference(val mode:String="platform_managed",val upi:String="",val method:String="upi",val accountHolder:String="",val bankAccount:String="",val ifsc:String="",val bankName:String="",val pan:String="",val termsAccepted:Boolean=false)
 private data class Clinic(val id:String,val name:String,val qr:String,val address:String="",val city:String="",val phone:String="",val feePaise:Int=0,val opening:String="09:00:00",val closing:String="18:00:00",val slot:Int=15,val bookingEnabled:Boolean=true,val bookingMode:String="queue",val timezone:String="Asia/Kolkata",val paymentCollectionMode:String="platform")
