@@ -30,16 +30,16 @@ Deno.serve(async(req:Request)=>{
  if(!url||!service)return json({error:"Booking status service unavailable"},503);
  try{
   const {order_id}=await req.json();
-  if(typeof order_id!=="string"||! /^(VIS|FREE)[A-F0-9]{24}$/.test(order_id))return json({error:"Invalid booking reference"},400);
+  if(typeof order_id!=="string"||!/^(VIS|FREE)[A-F0-9]{24}$/.test(order_id))return json({error:"Invalid booking reference"},400);
   const supabase=createClient(url,service,{auth:{persistSession:false}});
   const initial=await supabase.from("payments").select("status,amount_paise,metadata,split_status,split_vendor_amount_paise,split_platform_amount_paise,appointments(booking_code,status,token_number,starts_at,patient_name_snapshot,clinics(name))").eq("provider_order_id",order_id).maybeSingle();
   if(initial.error||!initial.data)return json({error:"Booking not found"},404);
   let data=initial.data;
   // Webhooks remain the primary confirmation path. On the return page, independently
   // verify a PAID order with Cashfree so delayed/missed webhooks do not leave patients waiting.
-  if(data.status!=="paid"){
+  if(data.status!=="paid"&&!order_id.startsWith("FREE")){
    try{await verifyCashfreeOrder(order_id,supabase)}catch(e){console.error("Cashfree return verification failed",e)}
-   const refreshed=await supabase.from("payments").select("status,amount_paise,split_status,split_vendor_amount_paise,split_platform_amount_paise,appointments(booking_code,status,token_number,starts_at,patient_name_snapshot,clinics(name))").eq("provider_order_id",order_id).maybeSingle();
+   const refreshed=await supabase.from("payments").select("status,amount_paise,metadata,split_status,split_vendor_amount_paise,split_platform_amount_paise,appointments(booking_code,status,token_number,starts_at,patient_name_snapshot,clinics(name))").eq("provider_order_id",order_id).maybeSingle();
    if(!refreshed.error&&refreshed.data)data=refreshed.data;
   }
   const a=Array.isArray(data.appointments)?data.appointments[0]:data.appointments;
