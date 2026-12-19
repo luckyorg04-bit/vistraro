@@ -50,14 +50,14 @@ export default function AdminClient() {
   const loadOverview=useCallback(async()=>{
     const response=await fetch("/api/admin/overview",{cache:"no-store"});
     const body=await response.json();
-    if(response.status===401){window.location.assign("/admin/login?session=expired");return;} if(response.status===403){window.location.assign("/unauthorized");return;} if(!response.ok) throw new Error(body.error??"Dashboard load failed");
+    if(response.status===401){window.location.assign("/ghost/login?session=expired");return;} if(response.status===403){window.location.assign("/unauthorized");return;} if(!response.ok) throw new Error(body.error??"Dashboard load failed");
     setOverview(body);
   },[]);
 
   const loadRecords=useCallback(async(type:string,search:string)=>{
     const response=await fetch(`/api/admin/records?type=${encodeURIComponent(type)}&q=${encodeURIComponent(search)}`,{cache:"no-store"});
     const body=await response.json();
-    if(response.status===401){window.location.assign("/admin/login?session=expired");return;} if(response.status===403){window.location.assign("/unauthorized");return;} if(!response.ok) throw new Error(body.error??"Records load failed");
+    if(response.status===401){window.location.assign("/ghost/login?session=expired");return;} if(response.status===403){window.location.assign("/unauthorized");return;} if(!response.ok) throw new Error(body.error??"Records load failed");
     setRecords(body.records??[]);
   },[]);
 
@@ -70,7 +70,7 @@ export default function AdminClient() {
   const loadSettings=useCallback(async(preserveDraft=false)=>{
     const response=await fetch("/api/admin/settings",{cache:"no-store"});
     const body=await response.json();
-    if(response.status===401){window.location.assign("/admin/login?session=expired");return;}
+    if(response.status===401){window.location.assign("/ghost/login?session=expired");return;}
     if(response.status===403){window.location.assign("/unauthorized");return;}
     if(!response.ok) throw new Error(body.error??"Settings load failed");
     const amount=Number(body.bookingFeeRupees);
@@ -165,7 +165,7 @@ export default function AdminClient() {
     const url=SUPABASE_URL;
     const key=SUPABASE_PUBLISHABLE_KEY;
     if(url&&key) await createBrowserClient(url,key).auth.signOut();
-    window.location.href="/admin/login";
+    window.location.href="/ghost/login";
   }
 
   const title=sections.find(s=>s.key===active)?.label??"Overview";
