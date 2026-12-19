@@ -17,8 +17,9 @@ export async function GET() {
     supabase.from("admin_audit_logs").select("id,actor_user_id,action,target_table,target_id,metadata,created_at").order("created_at", { ascending: false }).limit(10)
   ]);
 
-  const failures = [doctors, appointments, paidBookings, registrations, pendingDoctors, recentLogs].filter((r) => r.error);
-  if (failures.length) return NextResponse.json({ error: "Unable to load one or more dashboard datasets." }, { status: 500 });
+  const datasets = [{ name: "doctors", result: doctors }, { name: "appointments", result: appointments }, { name: "booking payments", result: paidBookings }, { name: "doctor registrations", result: registrations }, { name: "pending doctors", result: pendingDoctors }, { name: "recent activity", result: recentLogs }];
+  const failures = datasets.filter(({ result }) => result.error);
+  if (failures.length) return NextResponse.json({ error: `Dashboard data unavailable: ${failures.map(({ name, result }) => `${name} (${result.error?.code ?? "query error"})`).join(", ")}.` }, { status: 500 });
 
   const bookingRevenuePaise = (paidBookings.data ?? []).reduce((sum, row) => sum + Number((row.metadata as Record<string, unknown> | null)?.platform_fee_paise ?? 0), 0);
   const registrationRevenuePaise = (registrations.data ?? []).reduce((sum, row) => sum + row.amount_paise, 0);
