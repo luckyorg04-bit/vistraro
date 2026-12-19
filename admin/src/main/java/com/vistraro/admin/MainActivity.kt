@@ -212,8 +212,8 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
  var fee by remember{mutableIntStateOf(0)};var feeInput by remember{mutableStateOf("0")};var selected by remember{mutableStateOf<Detail?>(null)}
  fun run(block:suspend()->Unit){scope.launch{busy=true;error="";note="";try{block()}catch(t:Throwable){error=t.message?: "Request failed"}finally{busy=false}}}
  val receiptPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null&&receiptForSettlement.isNotBlank()){scope.launch{busy=true;error="";try{api.uploadSettlementReceipt(receiptForSettlement,uri);doctorSettlements=api.doctorSettlements();note="Settlement receipt uploaded.";receiptForSettlement=""}catch(t:Throwable){error=t.message?:"Receipt upload failed"}finally{busy=false}}}}
- fun refresh(){run{doctors=api.doctors();appointments=api.appointments();payments=api.payments();settlements=api.settlements();doctorSettlements=api.doctorSettlements();fee=api.bookingFee();feeInput=(fee/100.0).toString()}}
- LaunchedEffect(logged){if(logged){refresh();while(true){delay(15000);refresh()}}}
+ fun refresh(){run{doctors=api.doctors();appointments=api.appointments();payments=api.payments();doctorSettlements=api.doctorSettlements();fee=api.bookingFee();feeInput=(fee/100.0).toString()}}
+ LaunchedEffect(logged){if(logged){refresh();while(true){delay(5000);refresh()}}}
  MaterialTheme(colorScheme=darkColorScheme(primary=TEAL,secondary=NAVY,background=BG,surface=PANEL,onSurface=INK)){
   Surface(Modifier.fillMaxSize(),color=BG){
    if(!logged){
@@ -255,7 +255,6 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
        item{ConsoleAction("01","DOCTOR VERIFICATION","Review applications, credentials and documents","OPEN MODULE"){tab="Doctors";selected=null}}
        item{ConsoleAction("02","APPOINTMENT MONITOR","Inspect platform bookings and current statuses","OPEN MODULE"){tab="Appointments";selected=null}}
        item{ConsoleAction("03","PAYMENT MONITOR","Inspect Cashfree collections and split status","OPEN MODULE"){tab="Payments";selected=null}}
-       item{ConsoleAction("04","VENDOR SETTLEMENTS","Review settlement batches, UTRs and failures","OPEN MODULE"){tab="Settlements";selected=null}}
        item{ConsoleAction("05","DOCTOR SETTLEMENTS","URGENT · Manual payout requests waiting for transfer","OPEN MODULE"){tab="Doctor Settlements";selected=null}}
        item{ConsoleAction("06","PLATFORM CONFIGURATION","Control booking fee and core settings","OPEN MODULE"){tab="Settings";selected=null}}
        item{Text("LIVE DATA ONLY  ·  NO SIMULATED METRICS",color=MUTED,fontSize=9.sp,letterSpacing=1.sp,modifier=Modifier.padding(vertical=8.dp))}
@@ -295,7 +294,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
           if(o.str("status")!="paid"&&o.str("status")!="rejected"){
            OutlinedTextField(settlementRef,{settlementRef=it},label={Text("Bank / UPI transfer UTR")},singleLine=true,modifier=Modifier.fillMaxWidth())
            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            Button(onClick={run{if(settlementRef.isBlank())throw Exception("Enter the UTR / transfer reference after sending payment.");api.processDoctorSettlement(o.str("id"),"paid",settlementRef);settlementRef="";doctorSettlements=api.doctorSettlements();note="Manual doctor settlement marked Paid."}},enabled=!busy&&settlementRef.isNotBlank(),modifier=Modifier.weight(1f)){Text("MARK PAID")}
+            Button(onClick={run{if(settlementRef.isBlank()&&o.str("receipt_path").isBlank())throw Exception("Enter a UTR or upload the payment receipt.");api.processDoctorSettlement(o.str("id"),"paid",settlementRef);settlementRef="";doctorSettlements=api.doctorSettlements();note="Manual doctor settlement marked Paid."}},enabled=!busy&&(settlementRef.isNotBlank()||o.str("receipt_path").isNotBlank()),modifier=Modifier.weight(1f)){Text("MARK PAID")}
             OutlinedButton(onClick={run{api.processDoctorSettlement(o.str("id"),"rejected");doctorSettlements=api.doctorSettlements();note="Settlement request rejected."}},enabled=!busy,modifier=Modifier.weight(1f)){Text("REJECT")}
            }
           }
@@ -309,7 +308,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
        items(settlements.elements()){a->val o=a.asJsonObject;Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(o.str("settlement_id"),fontWeight=FontWeight.Bold,color=INK);Text("Status: "+label(o.str("status")),color=TEAL,fontSize=11.sp);Text("Vendor: "+o.str("vendor_id"),color=MUTED,fontSize=10.sp);Text("Settlement ₹"+((o.get("settlement_amount_paise")?.asInt?:0)/100.0)+" · Vendor transaction ₹"+((o.get("vendor_transaction_amount_paise")?.asInt?:0)/100.0),color=MUTED,fontSize=11.sp);Text("UTR: "+o.str("utr").ifBlank{"—"},color=MUTED,fontSize=10.sp);Text("Period: "+o.str("payment_from")+" → "+o.str("payment_till"),color=MUTED,fontSize=10.sp)} }}
        if(settlements.size()==0)item{Text("No confirmed vendor settlements yet.",color=MUTED)}
       }
-      "More"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){item{Text("ADMINISTRATION",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL);Text("Additional platform controls and records",fontSize=11.sp,color=MUTED)};item{ConsoleAction("01","APPOINTMENTS","Review bookings and appointment status","OPEN MODULE"){tab="Appointments"}};item{ConsoleAction("02","VENDOR SETTLEMENTS","Review Cashfree settlement batches and UTRs","OPEN MODULE"){tab="Settlements"}};item{ConsoleAction("03","DOCTOR SETTLEMENTS","Transfer doctor earnings manually and record UTR","OPEN MODULE"){tab="Doctor Settlements"}};item{ConsoleAction("03","PLATFORM SETTINGS","Manage booking fee and platform configuration","OPEN MODULE"){tab="Settings"}}}
+      "More"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){item{Text("ADMINISTRATION",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL);Text("Additional platform controls and records",fontSize=11.sp,color=MUTED)};item{ConsoleAction("01","APPOINTMENTS","Review bookings and appointment status","OPEN MODULE"){tab="Appointments"}};item{ConsoleAction("03","DOCTOR SETTLEMENTS","Transfer doctor earnings manually and record UTR","OPEN MODULE"){tab="Doctor Settlements"}};item{ConsoleAction("03","PLATFORM SETTINGS","Manage booking fee and platform configuration","OPEN MODULE"){tab="Settings"}}}
       "Settings"->Column(Modifier.weight(1f).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
        Text("PLATFORM CONFIGURATION",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL)
        Text("This amount is added to each new patient QR booking. Existing bookings keep their saved fee.",color=MUTED,fontSize=12.sp)
