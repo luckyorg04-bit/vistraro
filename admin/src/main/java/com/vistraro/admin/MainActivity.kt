@@ -233,9 +233,51 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
        if(payments.size()==0)item{Text("No payment records found.",color=MUTED)}
       }
       "Settlements"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-       item{Text("DOCTOR SETTLEMENT REQUESTS",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL);Text(settlementNotifications.size().toString()+" admin notifications · Auto-refresh every 15 seconds",fontSize=11.sp,color=MUTED)}
-       items(settlementNotifications.elements()){a->val n=a.asJsonObject;Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF241B0D)),border=androidx.compose.foundation.BorderStroke(1.dp,ALERT)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(n.str("title"),fontWeight=FontWeight.Bold,color=ALERT);Text(n.str("body"),color=INK,fontSize=11.sp);Text(n.str("created_at"),color=MUTED,fontSize=9.sp)}}}
-       items(settlements.elements()){a->val o=a.asJsonObject;val doctor=try{o.getAsJsonObject("doctors")}catch(_:Throwable){null};val payout=try{o.getAsJsonObject("payout_details_snapshot")}catch(_:Throwable){JsonObject()};var reference by remember(o.str("id")){mutableStateOf(o.str("payment_reference"))};Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){Text("Dr. "+(doctor?.str("full_name")?:"Doctor"),fontWeight=FontWeight.Bold,color=INK);Text("₹"+((o.get("amount_paise")?.asLong?:0L)/100.0)+" · "+label(o.str("status")),color=TEAL,fontSize=13.sp);Text("Payout: "+label(payout.str("payout_method")),color=MUTED,fontSize=11.sp);if(payout.str("payout_method")=="upi")Text("UPI: "+payout.str("upi_vpa"),color=MUTED,fontSize=11.sp) else {Text("Account: "+payout.str("account_holder_name")+" · "+payout.str("bank_name"),color=MUTED,fontSize=11.sp);Text("A/C: "+payout.str("bank_account_number")+" · IFSC: "+payout.str("ifsc_code"),color=MUTED,fontSize=10.sp)};Text("PAN: "+payout.str("pan_number"),color=MUTED,fontSize=10.sp);Text("Requested: "+o.str("requested_at"),color=MUTED,fontSize=9.sp);if(o.str("status") !in listOf("paid","rejected")){OutlinedTextField(reference,{reference=it},label={Text("UTR / transfer reference (required to mark paid)")},modifier=Modifier.fillMaxWidth(),singleLine=true);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={run{api.processDoctorSettlement(o.str("id"),"processing");refresh();note="Settlement moved to processing."}},enabled=!busy){Text("PROCESSING")};OutlinedButton(onClick={run{api.processDoctorSettlement(o.str("id"),"rejected");refresh();note="Settlement request rejected."}},enabled=!busy){Text("REJECT")};Button(onClick={run{if(reference.isBlank())throw Exception("Enter UTR / transfer reference");api.processDoctorSettlement(o.str("id"),"paid",reference);refresh();note="Settlement marked paid."}},enabled=!busy&&reference.isNotBlank()){Text("MARK PAID")}}}else Text("Reference: "+o.str("payment_reference").ifBlank{"—"},color=MUTED,fontSize=10.sp)}}}}
+       item{
+        Text("DOCTOR SETTLEMENT REQUESTS",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL)
+        Text(settlementNotifications.size().toString()+" admin notifications · Auto-refresh every 15 seconds",fontSize=11.sp,color=MUTED)
+       }
+       items(settlementNotifications.elements()){a->
+        val n=a.asJsonObject
+        Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF241B0D)),border=androidx.compose.foundation.BorderStroke(1.dp,ALERT)){
+         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+          Text(n.str("title"),fontWeight=FontWeight.Bold,color=ALERT)
+          Text(n.str("body"),color=INK,fontSize=11.sp)
+          Text(n.str("created_at"),color=MUTED,fontSize=9.sp)
+         }
+        }
+       }
+       items(settlements.elements()){a->
+        val o=a.asJsonObject
+        val doctor=try{o.getAsJsonObject("doctors")}catch(_:Throwable){null}
+        val payout=try{o.getAsJsonObject("payout_details_snapshot")}catch(_:Throwable){JsonObject()}
+        var reference by remember(o.str("id")){mutableStateOf(o.str("payment_reference"))}
+        Card(colors=CardDefaults.cardColors(containerColor=PANEL)){
+         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+          Text("Dr. "+(doctor?.str("full_name")?:"Doctor"),fontWeight=FontWeight.Bold,color=INK)
+          Text("₹"+((o.get("amount_paise")?.asLong?:0L)/100.0)+" · "+label(o.str("status")),color=TEAL,fontSize=13.sp)
+          Text("Payout: "+label(payout.str("payout_method")),color=MUTED,fontSize=11.sp)
+          if(payout.str("payout_method")=="upi"){
+           Text("UPI: "+payout.str("upi_vpa"),color=MUTED,fontSize=11.sp)
+          }else{
+           Text("Account: "+payout.str("account_holder_name")+" · "+payout.str("bank_name"),color=MUTED,fontSize=11.sp)
+           Text("A/C: "+payout.str("bank_account_number")+" · IFSC: "+payout.str("ifsc_code"),color=MUTED,fontSize=10.sp)
+          }
+          Text("PAN: "+payout.str("pan_number"),color=MUTED,fontSize=10.sp)
+          Text("Requested: "+o.str("requested_at"),color=MUTED,fontSize=9.sp)
+          if(o.str("status") !in listOf("paid","rejected")){
+           OutlinedTextField(reference,{reference=it},label={Text("UTR / transfer reference (required to mark paid)")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+           Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            OutlinedButton(onClick={run{api.processDoctorSettlement(o.str("id"),"processing");settlements=api.settlements();settlementNotifications=api.settlementNotifications();note="Settlement moved to processing."}},enabled=!busy){Text("PROCESSING")}
+            OutlinedButton(onClick={run{api.processDoctorSettlement(o.str("id"),"rejected");settlements=api.settlements();settlementNotifications=api.settlementNotifications();note="Settlement request rejected."}},enabled=!busy){Text("REJECT")}
+            Button(onClick={run{if(reference.isBlank())throw Exception("Enter UTR / transfer reference");api.processDoctorSettlement(o.str("id"),"paid",reference);settlements=api.settlements();settlementNotifications=api.settlementNotifications();note="Settlement marked paid."}},enabled=!busy&&reference.isNotBlank()){Text("MARK PAID")}
+           }
+          }else{
+           Text("Reference: "+o.str("payment_reference").ifBlank{"—"},color=MUTED,fontSize=10.sp)
+          }
+         }
+        }
+       }
        if(settlements.size()==0)item{Text("No doctor settlement requests yet.",color=MUTED)}
       }
       "More"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){item{Text("ADMINISTRATION",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL);Text("Additional platform controls and records",fontSize=11.sp,color=MUTED)};item{ConsoleAction("01","APPOINTMENTS","Review bookings and appointment status","OPEN MODULE"){tab="Appointments"}};item{ConsoleAction("02","DOCTOR SETTLEMENTS","Review manual doctor payout requests","OPEN MODULE"){tab="Settlements"}};item{ConsoleAction("03","PLATFORM SETTINGS","Manage booking fee and platform configuration","OPEN MODULE"){tab="Settings"}}}
