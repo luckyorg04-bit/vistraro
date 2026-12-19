@@ -40,7 +40,7 @@ Deno.serve(async(req:Request)=>{
    if(saveFreeError)return json({error:"Could not confirm the free booking"},500);
    const {data:confirmed,error:confirmError}=await supabase.rpc("confirm_cashfree_payment",{p_order_id:freeOrderId,p_payment_id:"NO_PAYMENT_REQUIRED",p_amount:0,p_currency:"INR"});
    if(confirmError)return json({error:"Free booking confirmation failed"},500);
-   return json({free_booking:true,booking_code:b.booking_code,token_number:confirmed?.token_number??null,amount_paise:0});
+   return json({free_booking:true,order_id:freeOrderId,booking_code:b.booking_code,token_number:confirmed?.token_number??null,amount_paise:0});
   }
   if(!appId||!secret){await supabase.from("payments").update({status:"failed",provider_order_status:"PAYMENT_SERVICE_NOT_CONFIGURED"}).eq("id",b.payment_id);return json({error:"Payment service is not configured. Contact the clinic."},503);}
   const orderId="VIS"+crypto.randomUUID().replaceAll("-","").slice(0,24).toUpperCase();
