@@ -506,7 +506,7 @@ private fun msg(raw:String,fallback:String):String=try{
     item{Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=state["terms_accepted"]=="true",onCheckedChange={state["terms_accepted"]=it.toString()});Text("I read the ",color=WHITE,fontSize=12.sp);Text("Terms & Conditions",color=BLUE,fontSize=12.sp,modifier=Modifier.clickable{state["show_terms"]="true"});Text(" and agree.",color=WHITE,fontSize=12.sp)}}
     if(state["show_terms"]=="true")item{Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Text("Vistraro Doctor Terms & Conditions",fontWeight=FontWeight.Bold,color=WHITE);Text("I confirm that the payout details and PAN information submitted by me are accurate and belong to me. I authorize Vistraro to use these details solely for manual doctor settlement processing. Patient payments are collected by Vistraro. Doctor earnings are recorded in the wallet ledger and are subject to successful payment confirmation, refunds, chargebacks, verification and applicable platform adjustments. A settlement request is not a completed transfer. Vistraro will manually transfer eligible available earnings to the verified UPI ID or bank account. The settlement status becomes Successful only after an authorized administrator records the transfer as completed with its reference. I am responsible for applicable taxes and for keeping payout and KYC details current. Incorrect, incomplete or mismatched details may delay or prevent settlement. Vistraro may pause a request for verification, payment disputes, suspected fraud or legal compliance. I agree to these conditions and the Vistraro privacy and platform policies.",color=MUTED,fontSize=11.sp);TextButton(onClick={state["show_terms"]="false"}){Text("Close")}}}}
    }
-   if(error.isNotBlank())item{Text(error,color=Color(0xFFB42318),fontSize=12.sp)}
+   if(error.isNotBlank())item{Card(colors=CardDefaults.cardColors(containerColor=Color(0xFFFFEEEE)),shape=RoundedCornerShape(10.dp)){Text(error,color=Color(0xFFB42318),fontSize=11.sp,modifier=Modifier.padding(10.dp))}}
   }
   Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(16.dp)){Row(Modifier.fillMaxWidth().padding(10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){
    if(step>1)OutlinedButton(onClick={step--},modifier=Modifier.weight(0.85f).heightIn(min=48.dp),shape=RoundedCornerShape(12.dp)){Text("BACK")}
@@ -535,7 +535,7 @@ private fun msg(raw:String,fallback:String):String=try{
   Text(if(p.status=="rejected")"APPLICATION REJECTED" else if(p.status=="suspended"||p.status=="blocked")"ACCOUNT RESTRICTED" else "PENDING ADMIN REVIEW",color=BLUE,fontWeight=FontWeight.Bold,fontSize=18.sp)
   Text(p.name,color=WHITE,fontSize=20.sp);Text("Doctor ID: "+p.id,color=MUTED,fontSize=10.sp)
   Text("Your registration is with Super Admin. Dashboard unlocks after approval.",color=MUTED,fontSize=13.sp)
-  if(error.isNotBlank())Text(error,color=Color(0xFFFF8795))
+  if(error.isNotBlank())Card(colors=CardDefaults.cardColors(containerColor=Color(0xFFFFEEEE)),shape=RoundedCornerShape(10.dp)){Text(error,color=Color(0xFFB42318),fontSize=11.sp,modifier=Modifier.padding(10.dp))}
   Button(onClick=onRefresh,enabled=!busy){Text("CHECK APPROVAL STATUS")};OutlinedButton(onClick=onLogout){Text("SIGN OUT")}
  }
 }
