@@ -169,7 +169,7 @@ export default function AdminClient() {
     window.location.href="/ghost/login";
   }
 
-  function exportRecords() { const rows=records; if(!rows.length){setError("There are no records to export.");return;} const cols=Array.from(new Set(rows.flatMap(row=>Object.keys(row)))); const quote=(v:unknown)=>`"${String(v??"").replaceAll('"','""')}"`; const csv=[cols.map(quote).join(","),...rows.map(row=>cols.map(col=>quote(row[col])).join(","))].join("\\r\\n"); const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"})); const link=document.createElement("a");link.href=url;link.download=`vistraro-${active}-${new Date().toISOString().slice(0,10)}.csv`;link.click();URL.revokeObjectURL(url); }
+  function exportRecords() { const rows=records; if(!rows.length){setError("There are no records to export.");return;} const cols=Array.from(new Set(rows.flatMap(row=>Object.keys(row)))); const quote=(v:unknown)=>`"${String(v??"").replaceAll('"','""')}"`; const csv=[cols.map(quote).join(","),...rows.map(row=>cols.map(col=>quote(row[col])).join(","))].join("\r\n"); const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"})); const link=document.createElement("a");link.href=url;link.download=`vistraro-${active}-${new Date().toISOString().slice(0,10)}.csv`;link.click();URL.revokeObjectURL(url); }
 
   const title=sections.find(s=>s.key===active)?.label??"Overview";
   const headers=records.length?Object.keys(records[0]):[];
