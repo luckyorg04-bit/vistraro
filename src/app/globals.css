@@ -88,3 +88,16 @@ th{background:#f4f9fd;color:#647d91;border-color:#e1ebf2}td{color:#405a70;border
 .shell .review-modal{background:#08140e;border:1px solid #20543a}.shell .review-modal h3{color:#3be99e}.shell .review-field{background:#091a12;border-color:#1a3e2b;color:#e2fff0}.shell .review-field small{color:#8eae9b}.shell .review-field a{color:#4df2aa}.shell .review-actions button{background:#0b2619;border-color:#1e5c3b;color:#bfffe0}
 @media(max-width:760px){.shell .sidebar{background:#050e09}.shell .topbar{background:#07110f}.shell .system-strip{background:#081a11}}
 .doctor-form-grid select{width:100%;border:1px solid #d5e1ea;border-radius:9px;padding:11px 12px;color:#172b3a;background:#fff;font:13px 'DM Sans',sans-serif}
+
+
+/* Manual doctor settlement workspace */
+.doctor-actions{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+.doctor-actions .doctor-primary{flex:1 1 220px}
+.doctor-settlement-terms{display:flex;align-items:flex-start;gap:10px;margin:14px 0;color:var(--muted);font-size:12px;line-height:1.5}
+.doctor-settlement-terms input{width:18px;height:18px;flex:0 0 18px;margin:1px 0 0;accent-color:var(--accent)}
+.doctor-settlement-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:12px}
+.doctor-settlement-list article{display:grid;gap:7px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);min-width:0}
+.doctor-settlement-list article>div{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.doctor-settlement-list article small{overflow-wrap:anywhere;color:var(--muted)}
+.doctor-settlement-list article a{font-weight:700;color:var(--accent)}
+@media(max-width:640px){.doctor-actions{display:grid;grid-template-columns:1fr}.doctor-actions .doctor-primary{width:100%}.doctor-settlement-list{grid-template-columns:1fr}}
