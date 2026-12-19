@@ -579,7 +579,6 @@ private class Api(private val ctx:Context){
  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()){
   Row(Modifier.fillMaxWidth().background(PANEL).padding(horizontal=18.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){Column{Text("Vistraro",color=WHITE,fontSize=21.sp,fontWeight=FontWeight.Black);Text("DOCTOR WORKSPACE",color=MUTED,fontSize=9.sp,letterSpacing=1.4.sp)};Text("Dr. "+p.name.substringBefore(" "),color=MINT,fontWeight=FontWeight.Bold)}
   Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=15.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-   if(verificationPending)Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color(0xFFFFF7E6)),shape=RoundedCornerShape(14.dp)){Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){Text("PROFILE UNDER VERIFICATION",color=Color(0xFF9A6700),fontWeight=FontWeight.Bold,fontSize=12.sp);Text("Your application is under verification. We will notify you after admin review. Queue and settlement actions will unlock after approval.",color=Color(0xFF775500),fontSize=11.sp)}}
    when(page){
     "Home"->{
      heading("Good day, Dr. "+p.name.substringBefore(" "),"Your clinic at a glance")
@@ -652,6 +651,7 @@ private class Api(private val ctx:Context){
    if(error.isNotBlank())Text(error,color=Color(0xFFB42318),fontSize=11.sp)
    if(note.isNotBlank())Text(note,color=MINT,fontSize=11.sp)
   }
+  if(verificationPending)Card(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=3.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFFFFF7E6)),shape=RoundedCornerShape(10.dp)){Row(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){Text("!",color=Color(0xFF9A6700),fontWeight=FontWeight.Black);Column(Modifier.weight(1f)){Text("PROFILE UNDER VERIFICATION",color=Color(0xFF9A6700),fontWeight=FontWeight.Bold,fontSize=10.sp);Text("Your application is under review. Queue and settlement unlock after approval.",color=Color(0xFF775500),fontSize=9.sp)}}}
   Row(Modifier.fillMaxWidth().background(PANEL).padding(horizontal=4.dp,vertical=5.dp),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){listOf("Home","Appointments","Queue","More").forEach{label->TextButton(onClick={page=label},modifier=Modifier.weight(1f)){Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp)){Icon(when(label){"Home"->Icons.Default.Home;"Appointments"->Icons.Default.CalendarToday;"Queue"->Icons.Default.ViewList;else->Icons.Default.Person},contentDescription=label,tint=if(page==label)MINT else MUTED);Text(label,color=if(page==label)MINT else MUTED,fontSize=10.sp,fontWeight=if(page==label)FontWeight.Bold else FontWeight.Normal,maxLines=1)}}}}
  }
 }
