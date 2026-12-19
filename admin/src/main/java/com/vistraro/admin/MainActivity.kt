@@ -320,7 +320,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
      }
      NavigationBar(containerColor=NAVY,contentColor=TEAL){listOf("Overview","Doctors","Payments","More").forEach{item->NavigationBarItem(selected=tab==item,onClick={tab=item;selected=null},icon={Text(when(item){"Overview"->"⌂";"Doctors"->"⌘";"Payments"->"₹";else->"⋯"},fontSize=19.sp)},label={Text(item,fontSize=10.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=TEAL,selectedTextColor=TEAL,indicatorColor=GRID,unselectedIconColor=MUTED,unselectedTextColor=MUTED))}}
     }
-    if(selected!=null)DoctorReviewDialog(selected!!,busy,{selected=null},{url->try{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}catch(_:Throwable){}},{id,status->run{api.setDoctorStatus(id,status);doctors=api.doctors();selected=null;note="Doctor status updated."}},{clinicId,feePaise->run{api.setClinicPlatformFee(clinicId,feePaise);selected=api.detail(selected?.doctor?.str("id")?:throw Exception("Doctor selection expired"));note="Clinic platform fee updated for new bookings."}},{doctorId,mode,value->run{api.setDoctorPlatformFee(doctorId,mode,value);selected=api.detail(doctorId);note="Doctor platform fee updated for new bookings."}})
+    if(selected!=null)DoctorReviewDialog(selected!!,busy,{selected=null},{url->try{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}catch(_:Throwable){}},{id,status->run{api.setDoctorStatus(id,status);doctors=api.doctors();selected=null;note="Doctor status updated."}},{doctorId,mode,value->run{api.setDoctorPlatformFee(doctorId,mode,value);selected=api.detail(doctorId);note="Doctor platform fee updated for new bookings."}})
    }
   }
  }
@@ -340,7 +340,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
  Card(modifier,colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(12.dp),border=androidx.compose.foundation.BorderStroke(1.dp,GRID)){Column(Modifier.padding(14.dp)){Text(title,color=MUTED,fontSize=9.sp,letterSpacing=1.sp);Text(value,color=TEAL,fontSize=25.sp,fontWeight=FontWeight.Black)}}
 }
 
-@Composable private fun DoctorReviewDialog(detail:Detail,busy:Boolean,onClose:()->Unit,onOpen:(String)->Unit,onStatus:(String,String)->Unit,onSetClinicFee:(String,Int)->Unit,onSetDoctorFee:(String,String,Double)->Unit){
+@Composable private fun DoctorReviewDialog(detail:Detail,busy:Boolean,onClose:()->Unit,onOpen:(String)->Unit,onStatus:(String,String)->Unit,onSetDoctorFee:(String,String,Double)->Unit){
  val d=detail.doctor
  var doctorFeeText by remember(detail.doctor.get("id")?.asString,detail.doctorFeeValue){mutableStateOf(detail.doctorFeeValue)}
  AlertDialog(onDismissRequest=onClose,title={Text("Doctor application review",fontWeight=FontWeight.Bold)},text={
@@ -355,13 +355,10 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
     item{Text("CLINICS",color=TEAL,fontWeight=FontWeight.Bold)}
     items(detail.clinics.elements()){c->
      val o=c.asJsonObject
-     var clinicFeeText by remember(o.str("id")){mutableStateOf(if(o.get("platform_fee_override_paise")==null||o.get("platform_fee_override_paise").isJsonNull)"" else (o.get("platform_fee_override_paise").asInt/100.0).toString())}
      Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
       Text(o.str("name")+" · "+o.str("address")+" · "+o.str("city"),color=INK,fontSize=12.sp)
       Text("Consultation fee: ₹"+((o.get("consultation_fee_paise")?.asInt?:0)/100.0),color=TEAL,fontSize=12.sp,fontWeight=FontWeight.Bold)
-      Text("Set a fixed Vistraro platform fee for this clinic. Applies to new bookings.",color=MUTED,fontSize=10.sp)
-      OutlinedTextField(clinicFeeText,{clinicFeeText=it},label={Text("Fixed fee in INR")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),modifier=Modifier.fillMaxWidth())
-      Button(enabled=!busy&&clinicFeeText.toDoubleOrNull()!=null&&clinicFeeText.toDoubleOrNull()!!>=0&&clinicFeeText.toDoubleOrNull()!!<=1000,onClick={val amount=clinicFeeText.toDoubleOrNull()?:return@Button;if(amount*100%1.0!=0.0)return@Button;onSetClinicFee(o.str("id"),(amount*100).toInt())},modifier=Modifier.fillMaxWidth()){Text("SAVE CLINIC PLATFORM FEE")}
+      Text("Doctor-level platform fee applies to new bookings across this doctor’s clinics.",color=MUTED,fontSize=10.sp)
      }
     }
     item{Text("VERIFICATION DOCUMENTS",color=TEAL,fontWeight=FontWeight.Bold)}
