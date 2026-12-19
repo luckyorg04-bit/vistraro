@@ -93,7 +93,14 @@ private class AdminApi(private val ctx:Context){
  }
  private suspend fun request(path:String,method:String="GET",body:String?=null,prefer:String?=null):Pair<Int,String>{
   val first=performRequest(path,method,body,prefer)
-  if(first.first==401&&!path.startsWith("auth/v1/")&&refreshSession())return performRequest(path,method,body,prefer)
+  if(first.first==401&&!path.startsWith("auth/v1/")){
+   if(refreshSession()){
+    val retried=performRequest(path,method,body,prefer)
+    if(retried.first==401){logout()}
+    return retried
+   }
+   logout()
+  }
   return first
  }
  private fun message(raw:String,fallback:String)=try{val o=JsonParser.parseString(raw).asJsonObject;o.get("message")?.asString?:o.get("msg")?.asString?:o.get("error_description")?.asString?:fallback}catch(_:Throwable){fallback}
@@ -215,6 +222,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
   try{payments=api.payments()}catch(t:Throwable){failures.add("Payments: "+(t.message?: "load failed"))}
   try{doctorSettlements=api.doctorSettlements()}catch(t:Throwable){failures.add("Doctor settlements: "+(t.message?: "load failed"))}
   try{val latestFee=api.bookingFee();val oldFee=fee;fee=latestFee;val oldDraft=oldFee/100.0;if(!silent||feeInput.toDoubleOrNull()==oldDraft)feeInput=(latestFee/100.0).toString()}catch(t:Throwable){failures.add("Platform fee: "+(t.message?: "load failed"))}
+  if(!api.isLogged()){logged=false;selected=null;error="Admin session expired or was revoked. Sign in with the newly created Super Admin account.";if(!silent)busy=false;return@launch}
   error=if(failures.isEmpty())"" else failures.joinToString("\\n")
   if(!silent&&failures.isEmpty())note="All admin datasets are up to date."
   if(!silent)busy=false
