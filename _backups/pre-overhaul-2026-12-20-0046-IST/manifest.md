@@ -1,0 +1,12 @@
+# Vistraro pre-overhaul backup
+- Captured: 2026-12-20 00:47 IST (2026-12-19 19:17 UTC)
+- Git source branch: main
+- Git source commit: 09642cdf9a8f806a282cd7a4eb88d693b840afac
+- Git backup branch: backup/pre-major-overhaul-2026-12-20-0046-ist
+- Supabase project: eqyqzeddluswugacvuhj (ap-south-1)
+- Supabase snapshot: vistraro_private_backup.snapshots
+- Snapshot ID: pre-overhaul-2026-12-20-0046-ist
+- Snapshot contents: 36 public tables, 615 rows; includes application records and operational settings.
+- Storage object inventory is in the live storage schema; this JSON snapshot does not copy binary files.
+- Existing database migration history retained in Supabase; 84 migrations recorded at snapshot time.
+- No production records or storage objects were deleted.
