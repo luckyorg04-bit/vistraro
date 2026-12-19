@@ -1,5 +1,6 @@
 package com.vistraro.doctor
 
+// Manual doctor settlement requests support UPI and bank payout accounts with admin alerts.
 // Cashfree Easy Split vendor payout onboarding and clinic collection mode are handled server-side.
 
 // Platform booking fee is fetched from the shared Super Admin setting.
