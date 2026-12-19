@@ -103,7 +103,7 @@ private suspend fun requestFreshLocation(ctx:Context):Location? {
 private const val BOOKING_BASE_URL = "https://pleasant-forestgreen-toad-77.hostingersite.com"
 private val BG=Color(0xFFF5F8FC); private val PANEL=Color(0xFFFFFFFF); private val MINT=Color(0xFF087F8C); private val BLUE=Color(0xFF2463A6); private val WHITE=Color(0xFF172B3A); private val MUTED=Color(0xFF637587)
 class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);WindowCompat.setDecorFitsSystemWindows(window,true);setContent{DoctorApp(this)}}}
-private data class Profile(val id:String,val name:String,val status:String,val specialty:String,val email:String="",val phone:String="",val registrationNumber:String="",val qualification:String="",val experience:Int=0,val city:String="",val state:String="",val profileImageUrl:String="",val bio:String="",val dob:String="",val gender:String="",val cashfreeVendorStatus:String="not_started",val cashfreeVendorMasked:String="")
+private data class Profile(val id:String,val name:String,val status:String,val specialty:String,val email:String="",val phone:String="",val registrationNumber:String="",val qualification:String="",val experience:Int=0,val city:String="",val state:String="",val profileImageUrl:String="",val bio:String="",val dob:String="",val gender:String="")
 private data class SettlementPreference(val mode:String="platform_managed",val upi:String="",val method:String="upi",val accountHolder:String="",val bankAccount:String="",val ifsc:String="",val bankName:String="",val pan:String="",val termsAccepted:Boolean=false)
 private data class Clinic(val id:String,val name:String,val qr:String,val address:String="",val city:String="",val phone:String="",val feePaise:Int=0,val opening:String="09:00:00",val closing:String="18:00:00",val slot:Int=15,val bookingEnabled:Boolean=true,val bookingMode:String="queue",val timezone:String="Asia/Kolkata",val paymentCollectionMode:String="platform")
 private data class Doc(val type:String,val uri:Uri,val name:String,val mime:String)
@@ -212,10 +212,10 @@ private fun msg(raw:String,fallback:String):String=try{
   if(c !in 200..299)throw Exception(msg(raw,"Password reset email could not be sent."))
  }
  suspend fun profile():Profile?{
-  val(c,raw)=req("rest/v1/doctors?select=id,full_name,status,specialty,email,phone,registration_number,qualification,experience_years,city,state,profile_image_url,bio,date_of_birth,gender,cashfree_vendor_status,cashfree_vendor_upi_masked&auth_user_id=eq."+uid+"&limit=1")
+  val(c,raw)=req("rest/v1/doctors?select=id,full_name,status,specialty,email,phone,registration_number,qualification,experience_years,city,state,profile_image_url,bio,date_of_birth,gender&auth_user_id=eq."+uid+"&limit=1")
   if(c !in 200..299)throw Exception(msg(raw,"Profile load failed"))
   val a=JsonParser.parseString(raw).asJsonArray;if(a.size()==0)return null
-  val o=a[0].asJsonObject;val doctorId=o.stringValue("id");if(doctorId.isBlank())throw Exception("Doctor profile response is missing its ID.");return Profile(doctorId,o.stringValue("full_name"),o.stringValue("status","pending"),o.stringValue("specialty"),o.stringValue("email"),o.stringValue("phone"),o.stringValue("registration_number"),o.stringValue("qualification"),o.intValue("experience_years"),o.stringValue("city"),o.stringValue("state"),o.stringValue("profile_image_url"),o.stringValue("bio"),o.stringValue("date_of_birth"),o.stringValue("gender"),o.stringValue("cashfree_vendor_status","not_started"),o.stringValue("cashfree_vendor_upi_masked"))
+  val o=a[0].asJsonObject;val doctorId=o.stringValue("id");if(doctorId.isBlank())throw Exception("Doctor profile response is missing its ID.");return Profile(doctorId,o.stringValue("full_name"),o.stringValue("status","pending"),o.stringValue("specialty"),o.stringValue("email"),o.stringValue("phone"),o.stringValue("registration_number"),o.stringValue("qualification"),o.intValue("experience_years"),o.stringValue("city"),o.stringValue("state"),o.stringValue("profile_image_url"),o.stringValue("bio"),o.stringValue("date_of_birth"),o.stringValue("gender"))
  }
  suspend fun register(v:Map<String,String>,docs:List<Doc>){
   val userId=uid?:throw Exception("Session expired. Please sign in again.")
