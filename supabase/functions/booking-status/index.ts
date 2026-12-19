@@ -32,8 +32,9 @@ Deno.serve(async(req:Request)=>{
   const {order_id}=await req.json();
   if(typeof order_id!=="string"||!/^VIS[A-F0-9]{24}$/.test(order_id))return json({error:"Invalid booking reference"},400);
   const supabase=createClient(url,service,{auth:{persistSession:false}});
-  let {data,error}=await supabase.from("payments").select("status,amount_paise,split_status,split_vendor_amount_paise,split_platform_amount_paise,appointments(booking_code,status,token_number,starts_at,patient_name_snapshot,clinics(name))").eq("provider_order_id",order_id).maybeSingle();
-  if(error||!data)return json({error:"Booking not found"},404);
+  const initial=await supabase.from("payments").select("status,amount_paise,split_status,split_vendor_amount_paise,split_platform_amount_paise,appointments(booking_code,status,token_number,starts_at,patient_name_snapshot,clinics(name))").eq("provider_order_id",order_id).maybeSingle();
+  if(initial.error||!initial.data)return json({error:"Booking not found"},404);
+  let data=initial.data;
   // Webhooks remain the primary confirmation path. On the return page, independently
   // verify a PAID order with Cashfree so delayed/missed webhooks do not leave patients waiting.
   if(data.status!=="paid"){
