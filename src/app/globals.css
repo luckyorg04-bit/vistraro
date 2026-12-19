@@ -132,3 +132,20 @@ th{background:#f4f9fd;color:#647d91;border-color:#e1ebf2}td{color:#405a70;border
   .shell .heading .date{display:inline-flex}
   .shell .stats{grid-template-columns:1fr 1fr}
 }
+
+/* Optional hacker-style admin theme; light remains the default. */
+.shell.hacker{background:#070b12;color:#e8f3f7}
+.shell.hacker .sidebar{background:#080f18;color:#e8f3f7;border-right:1px solid #18323a}
+.shell.hacker .topbar{background:#080f17;border-color:#18323a}
+.shell.hacker .content{color:#e8f3f7}
+.shell.hacker .crumb,.shell.hacker .heading p,.shell.hacker .muted,.shell.hacker footer{color:#8295a2}
+.shell.hacker .crumb b,.shell.hacker .heading h1,.shell.hacker .panelhead h2,.shell.hacker .doctorrow b{color:#e8fff9}
+.shell.hacker .stat,.shell.hacker .panel{background:#0d1420;border-color:#1b3440;color:#e8f3f7}
+.shell.hacker .stathead,.shell.hacker td{color:#b0c5c9}
+.shell.hacker th{background:#0a1820;color:#70a39e;border-color:#1a3540}
+.shell.hacker td{border-color:#182e37}
+.shell.hacker .quick button,.shell.hacker .date{background:#0b1b23;border-color:#1d4148;color:#9ed6cd}
+.shell.hacker .review-modal{background:#0d1420;border-color:#1b4850}
+.shell.hacker .review-field{background:#0b1420;border-color:#1b3440;color:#e8f3f7}
+.shell.hacker .review-field small{color:#8295a2}
+.shell.hacker .review-field a,.shell.hacker .review-modal h3{color:#00e5b0}
