@@ -199,3 +199,14 @@ body{background:#f0f5ff;color:#10264a}
 .doctor-kicker{color:#0866e8}
 .doctor-notice{background:#eaf4ff;border-color:#c9defa;color:#0756c9}
 @media(max-width:640px){.doctor-welcome{padding:18px;border-radius:16px}.shell .content{padding:20px 14px}}
+
+.site{background:#f0f5ff;color:#10264a}
+.site-brand{color:#092b67}
+.site-brand span{background:linear-gradient(145deg,#087fda,#0866e8)}
+.site-cta,.primary-btn{background:linear-gradient(90deg,#0866e8,#1684f7);color:#fff}
+.eyebrow,.hero-copy h1 em,.site-stats b,.feature-card>span,.site-band li b{color:#0866e8}
+.visual-glow{background:radial-gradient(circle,#c9e2ff 0,#e4efff 48%,transparent 72%)}
+.phone-card{border-color:#dce7f7;box-shadow:0 24px 70px #173b571c}
+.site-band,.site-final{background:#eaf2ff}
+.site-doctors .doctor-panel{background:linear-gradient(145deg,#092b67,#0866e8);color:#fff}
+.panel-head b,.panel-foot b{color:#75d9ff}
