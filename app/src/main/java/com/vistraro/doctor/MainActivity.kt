@@ -16,6 +16,7 @@ import android.os.Looper
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.os.Build
@@ -50,6 +51,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +66,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.net.URL
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
@@ -600,6 +604,8 @@ private fun safeDoctorError(error:Throwable):String {
  var editGender by remember(p.id){mutableStateOf(p.gender)}
  var profilePhoto by remember(p.id){mutableStateOf<Uri?>(null)}
  val profilePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){profilePhoto=it}
+ var profileAvatar by remember(p.profileImageUrl){mutableStateOf<Bitmap?>(null)}
+ LaunchedEffect(p.profileImageUrl){profileAvatar=if(p.profileImageUrl.isBlank())null else withContext(Dispatchers.IO){runCatching{URL(p.profileImageUrl).openStream().use{BitmapFactory.decodeStream(it)}}.getOrNull()}}
  val isPaidAppointment:(JsonObject)->Boolean={a->if(!a.boolValue("payment_required",false))true else try{val p=a.get("payments");if(p==null||p.isJsonNull)false else if(p.isJsonArray)p.asJsonArray.any{it.isJsonObject&&it.asJsonObject.stringValue("status").equals("paid",true)}else p.isJsonObject&&p.asJsonObject.stringValue("status").equals("paid",true)}catch(_:Throwable){false}}
  val tokenOf:(JsonObject)->Int={a->a.intValue("token_number",a.stringValue("token_number").toIntOrNull()?:0)}
  val statusOf:(JsonObject)->String={a->a.stringValue("status","pending").lowercase()}
