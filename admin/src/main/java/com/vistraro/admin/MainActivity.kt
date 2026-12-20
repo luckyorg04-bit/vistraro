@@ -52,13 +52,13 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
-private val BG=Color(0xFF050B0A)
-private val PANEL=Color(0xFF0B1714)
-private val INK=Color(0xFFE2FFF3)
-private val MUTED=Color(0xFF82A99A)
-private val TEAL=Color(0xFF00F5A0)
-private val NAVY=Color(0xFF07110F)
-private val GRID=Color(0xFF17372B)
+private val BG=Color(0xFFF0F5FF)
+private val PANEL=Color(0xFFFFFFFF)
+private val INK=Color(0xFF10264A)
+private val MUTED=Color(0xFF647A98)
+private val TEAL=Color(0xFF0866E8)
+private val NAVY=Color(0xFF092B67)
+private val GRID=Color(0xFFD7E5FA)
 private val ALERT=Color(0xFFFFB454)
 
 class MainActivity:ComponentActivity(){
@@ -154,7 +154,7 @@ private class AdminApi(private val ctx:Context){
   if(c !in 200..299)throw Exception(message(raw,"Doctor status update failed"))
  }
  suspend fun appointments():JsonArray{
-  val(c,raw)=request("rest/v1/appointments?select=id,booking_code,starts_at,status,token_number,patient_name_snapshot,patient_phone_snapshot,consultation_fee_paise,booking_fee_paise&order=starts_at.desc&limit=200")
+  val(c,raw)=request("rest/v1/appointments?select=id,booking_code,starts_at,service_date,status,token_number,patient_name_snapshot,patient_phone_snapshot,consultation_fee_paise,booking_fee_paise,doctor_id,doctors(full_name)&order=service_date.desc,token_number.asc&limit=1000")
   if(c !in 200..299)throw Exception(message(raw,"Unable to load appointments"))
   return JsonParser.parseString(raw).asJsonArray
  }
@@ -215,7 +215,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
  var logged by remember{mutableStateOf(api.isLogged())};var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")}
  var busy by remember{mutableStateOf(false)};var error by remember{mutableStateOf("")};var note by remember{mutableStateOf("")}
  var tab by remember{mutableStateOf("Overview")};var lastBackAt by remember{mutableLongStateOf(0L)};var doctors by remember{mutableStateOf(emptyList<Doctor>())};var appointments by remember{mutableStateOf(JsonArray())};var payments by remember{mutableStateOf(JsonArray())};var doctorSettlements by remember{mutableStateOf(JsonArray())};var settlementRefs by remember{mutableStateOf<Map<String,String>>(emptyMap())};var receiptForSettlement by remember{mutableStateOf("")}
- var fee by remember{mutableIntStateOf(0)};var feeInput by remember{mutableStateOf("0")};var selected by remember{mutableStateOf<Detail?>(null)}
+ var fee by remember{mutableIntStateOf(0)};var feeInput by remember{mutableStateOf("0")};var selected by remember{mutableStateOf<Detail?>(null)};var appointmentDate by remember{mutableStateOf("")};var appointmentDoctor by remember{mutableStateOf("")}
  fun run(block:suspend()->Unit){scope.launch{busy=true;error="";note="";try{block()}catch(t:Throwable){error=t.message?: "Request failed"}finally{busy=false}}}
  val receiptPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null&&receiptForSettlement.isNotBlank()){scope.launch{busy=true;error="";try{api.uploadSettlementReceipt(receiptForSettlement,uri);doctorSettlements=api.doctorSettlements();note="Settlement receipt uploaded.";receiptForSettlement=""}catch(t:Throwable){error=t.message?:"Receipt upload failed"}finally{busy=false}}}}
  fun refresh(silent:Boolean=false){scope.launch{
@@ -285,8 +285,9 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
        items(doctors){d->Card(Modifier.fillMaxWidth().clickable{run{selected=api.detail(d.id)}},colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(12.dp)){Column(Modifier.padding(14.dp)){Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){Text(d.name,fontWeight=FontWeight.Bold,color=INK);Text(label(d.status),color=if(d.status=="pending")Color(0xFFB7791F) else TEAL,fontSize=10.sp)};Text(d.specialty+" · "+d.city,color=MUTED,fontSize=11.sp);Text(d.phone,color=MUTED,fontSize=11.sp);Text("Consultation fee: ₹"+(d.consultationFeePaise/100.0),color=TEAL,fontSize=12.sp,fontWeight=FontWeight.Bold);Text("VIEW APPLICATION  →",color=TEAL,fontSize=10.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=8.dp))}}}
       }
       "Appointments"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-       item{Text("GLOBAL APPOINTMENT MONITOR",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL)}
-       items(appointments.elements()){a->val o=a.asJsonObject;Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(12.dp)){Text(o.str("booking_code")+" · "+label(o.str("status")),fontWeight=FontWeight.Bold,color=INK);Text(o.str("patient_name_snapshot")+" · "+o.str("patient_phone_snapshot"),color=MUTED,fontSize=11.sp);Text("Consultation ₹"+((o.get("consultation_fee_paise")?.asInt?:0)/100.0)+" + Platform ₹"+((o.get("booking_fee_paise")?.asInt?:0)/100.0),color=TEAL,fontSize=11.sp)}}}
+       val filteredAppointments=appointments.elements().map{it.asJsonObject}.filter{o->(appointmentDate.isBlank()||o.str("service_date").ifBlank{o.str("starts_at").take(10)}==appointmentDate)&&(appointmentDoctor.isBlank()||try{o.getAsJsonObject("doctors")?.get("full_name")?.asString.orEmpty().contains(appointmentDoctor,true)}catch(_:Throwable){false})}
+       item{Text("GLOBAL APPOINTMENT MONITOR",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL);Text("Filter by service date and doctor. Daily token numbering is independent for each clinic day.",fontSize=11.sp,color=MUTED);OutlinedTextField(appointmentDate,{appointmentDate=it.take(10)},label={Text("Service date · YYYY-MM-DD (blank = all dates)")},singleLine=true,modifier=Modifier.fillMaxWidth());OutlinedTextField(appointmentDoctor,{appointmentDoctor=it},label={Text("Doctor name filter")},singleLine=true,modifier=Modifier.fillMaxWidth());Text("${filteredAppointments.size} appointments match the filters",color=TEAL,fontSize=11.sp)}
+       items(filteredAppointments){o->val a=o;Card(colors=CardDefaults.cardColors(containerColor=PANEL)){Column(Modifier.padding(12.dp)){Text("TOKEN #"+o.str("token_number")+" · "+o.str("booking_code")+" · "+label(o.str("status")),fontWeight=FontWeight.Bold,color=INK);Text(o.str("patient_name_snapshot")+" · "+o.str("patient_phone_snapshot"),color=MUTED,fontSize=11.sp);Text("Doctor: "+try{o.getAsJsonObject("doctors")?.get("full_name")?.asString?:"—"}catch(_:Throwable){"—"},color=INK,fontSize=11.sp);Text("Service date: "+o.str("service_date").ifBlank{o.str("starts_at").take(10)},color=MUTED,fontSize=11.sp);Text("Consultation ₹"+((o.get("consultation_fee_paise")?.asInt?:0)/100.0)+" + Platform ₹"+((o.get("booking_fee_paise")?.asInt?:0)/100.0),color=TEAL,fontSize=11.sp)}}}
       }
       "Payments"->LazyColumn(Modifier.weight(1f).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
        item{Text("CASHFREE PAYMENT MONITOR",fontSize=20.sp,fontWeight=FontWeight.Black,color=TEAL);Text("Patient payments are collected into the Vistraro Cashfree merchant account. Doctor transfers are handled in Doctor Settlements.",fontSize=11.sp,color=MUTED)}
