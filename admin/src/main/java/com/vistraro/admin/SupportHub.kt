@@ -23,7 +23,7 @@ private val adminSupportIssues = listOf(
 
 @Composable fun SupportHub(onDismiss:()->Unit) {
  val ctx = LocalContext.current
- var issue by remember { mutableStateOf(doctorSupportIssues.first()) }
+ var issue by remember { mutableStateOf(adminSupportIssues.first()) }
  var expanded by remember { mutableStateOf(false) }
  var details by remember { mutableStateOf("") }
  var terms by remember { mutableStateOf(false) }
@@ -33,7 +33,7 @@ private val adminSupportIssues = listOf(
    Text("Select the issue you need help with. Your selection is included when you contact support.")
    Box {
     OutlinedButton(onClick={expanded=true},modifier=Modifier.fillMaxWidth()){Text(issue)}
-    DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){doctorSupportIssues.forEach{DropdownMenuItem(text={Text(it)},onClick={issue=it;expanded=false})}}
+    DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){adminSupportIssues.forEach{DropdownMenuItem(text={Text(it)},onClick={issue=it;expanded=false})}}
    }
    OutlinedTextField(details,{details=it},modifier=Modifier.fillMaxWidth(),label={Text("Describe the issue (optional)")},minLines=2)
    Text("Support: 8871876345 · lucky.org04@gmail.com",style=MaterialTheme.typography.bodySmall)
