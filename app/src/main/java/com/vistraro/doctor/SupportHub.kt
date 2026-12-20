@@ -47,3 +47,5 @@ private val doctorSupportIssues = listOf(
   TextButton(onClick={open("https://luckydubey.in")},modifier=Modifier.fillMaxWidth()){Text("Visit Website")}
  }},dismissButton={TextButton(onClick=onDismiss){Text("Close")}})
 }
+
+// Support contact actions open the user's installed phone, WhatsApp, email or browser app.
