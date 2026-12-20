@@ -52,14 +52,14 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
-private val BG=Color(0xFF050B0A)
-private val PANEL=Color(0xFF0B1714)
-private val INK=Color(0xFFE2FFF3)
-private val MUTED=Color(0xFF82A99A)
-private val TEAL=Color(0xFF00F5A0)
-private val NAVY=Color(0xFF07110F)
-private val GRID=Color(0xFF17372B)
-private val ALERT=Color(0xFFFFB454)
+private val BG=Color(0xFFF4F8FE)
+private val PANEL=Color(0xFFFFFFFF)
+private val INK=Color(0xFF142B46)
+private val MUTED=Color(0xFF61758D)
+private val TEAL=Color(0xFF1265D8)
+private val NAVY=Color(0xFF092B59)
+private val GRID=Color(0xFFDCE8F6)
+private val ALERT=Color(0xFFFFA12B)
 
 class MainActivity:ComponentActivity(){
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);if(Build.VERSION.SDK_INT>=33&&ContextCompat.checkSelfPermission(this,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS),4102)};setContent{AdminApp(this)}}
@@ -238,19 +238,19 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
   Surface(Modifier.fillMaxSize(),color=BG){
    if(!logged){
     Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center){
-     Text("VISTRARO // ROOT ACCESS",fontSize=27.sp,fontWeight=FontWeight.Black,color=TEAL)
-     Text("SECURE CONTROL NODE  ·  AUTHENTICATED ACCESS",fontSize=10.sp,letterSpacing=1.4.sp,color=MUTED)
+     Text("Vistraro",fontSize=27.sp,fontWeight=FontWeight.Black,color=NAVY)
+     Text("SUPER ADMIN WORKSPACE",fontSize=10.sp,letterSpacing=1.4.sp,color=MUTED)
      Spacer(Modifier.height(24.dp))
      Card(colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(18.dp)){
       Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-       Text("IDENTITY VERIFICATION",fontSize=18.sp,fontWeight=FontWeight.Bold,color=TEAL)
+       Text("Admin sign in",fontSize=18.sp,fontWeight=FontWeight.Bold,color=NAVY)
        OutlinedTextField(email,{email=it},label={Text("Admin email")},singleLine=true,modifier=Modifier.fillMaxWidth(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email))
        OutlinedTextField(password,{password=it},label={Text("Password")},singleLine=true,modifier=Modifier.fillMaxWidth(),visualTransformation=PasswordVisualTransformation())
        Button(onClick={run{api.login(email,password);logged=true}},enabled=!busy&&email.contains("@")&&password.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text(if(busy)"SIGNING IN…" else "SIGN IN")}
       }
      }
      if(error.isNotBlank())Text(error,color=Color.Red,modifier=Modifier.padding(top=12.dp))
-     Text("RESTRICTED NETWORK // AUTHORIZED SUPER ADMIN ONLY",color=MUTED,fontSize=10.sp,modifier=Modifier.padding(top=14.dp))
+     Text("Access restricted to the authorized Vistraro Super Admin account.",color=MUTED,fontSize=10.sp,modifier=Modifier.padding(top=14.dp))
     }
    }else{
     Column(Modifier.fillMaxSize()){
