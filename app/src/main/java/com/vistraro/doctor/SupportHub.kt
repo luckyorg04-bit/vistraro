@@ -21,14 +21,14 @@ private val doctorSupportIssues = listOf(
  "Settlement delayed or receipt missing","Verification documents or approval","Privacy, account or data request","Other issue"
 )
 
-@Composable fun SupportHub() {
+@Composable fun SupportHub(onDismiss:()->Unit) {
  val ctx = LocalContext.current
  var issue by remember { mutableStateOf(doctorSupportIssues.first()) }
  var expanded by remember { mutableStateOf(false) }
  var details by remember { mutableStateOf("") }
  var terms by remember { mutableStateOf(false) }
  fun open(uri:String, chooser:String?=null) { try { val i=Intent(Intent.ACTION_VIEW,Uri.parse(uri)); if(chooser!=null)ctx.startActivity(Intent.createChooser(i,chooser)) else ctx.startActivity(i) } catch(_:Throwable){} }
- AlertDialog(onDismissRequest={},title={Text("Help & Support")},text={
+ AlertDialog(onDismissRequest=onDismiss,title={Text("Help & Support")},text={
   Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
    Text("Select the issue you need help with. Your selection is included when you contact support.")
    Box {
@@ -45,5 +45,5 @@ private val doctorSupportIssues = listOf(
   OutlinedButton(onClick={open("tel:8871876345")},modifier=Modifier.fillMaxWidth()){Text("Call 8871876345")}
   OutlinedButton(onClick={open("mailto:lucky.org04@gmail.com?subject="+Uri.encode("Vistraro Support: "+issue)+"&body="+Uri.encode(details+"\n\nIssue: "+issue))},modifier=Modifier.fillMaxWidth()){Text("Email Support")}
   TextButton(onClick={open("https://luckydubey.in")},modifier=Modifier.fillMaxWidth()){Text("Visit Website")}
- }},dismissButton={})
+ }},dismissButton={TextButton(onClick=onDismiss){Text("Close")}})
 }
