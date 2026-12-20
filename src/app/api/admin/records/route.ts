@@ -3,7 +3,7 @@ import { getAdminContext } from "@/lib/admin-server";
 
 const tables = {
   doctors: "id,full_name,email,phone,specialty,registration_number,status,created_at",
-  appointments: "id,booking_code,patient_id,doctor_id,clinic_id,starts_at,token_number,status,booking_fee_paise,created_at",
+  appointments: "id,booking_code,patient_id,doctor_id,clinic_id,starts_at,service_date,token_number,status,booking_fee_paise,created_at,doctors(full_name)",
   payments: "id,appointment_id,doctor_id,purpose,amount_paise,currency,status,provider_order_id,provider_payment_id,created_at",
   "doctor-settlements": "id,doctor_id,amount_paise,status,payout_details_snapshot,payment_reference,admin_note,receipt_path,requested_at,processed_at,doctors(full_name,phone,email)",
   notifications: "id,title,body,category,priority,read_at,created_at,data,recipient_role",
@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
   // The selected columns and table are validated against the allowlist above.
   // Supabase generated union types become excessively complex for this dynamic query.
   const db = context.supabase as any;
-  let builder: any = db.from(table).select(tables[type]).order(type === "doctor-settlements" ? "requested_at" : "created_at", { ascending: false }).limit(limit);
+  let builder: any = db.from(table).select(tables[type]).order(type === "doctor-settlements" ? "requested_at" : type === "appointments" ? "service_date" : "created_at", { ascending: false }).limit(limit);
   if (type === "notifications") builder = builder.eq("recipient_role", "admin");
 
   if (query) {

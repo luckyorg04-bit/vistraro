@@ -1,7 +1,7 @@
 name: Vistraro Doctor Web Build
 on:
   push:
-    branches: [main, doctor-app, feature/cashfree-easy-split, fix/cashfree-easysplit-reliability, feature/vistraro-doctor-production-ux]
+    branches: [main, doctor-app, feature/cashfree-easy-split, fix/cashfree-easysplit-reliability, feature/vistraro-doctor-production-ux, release/vistraro-uiux-2026-12-20]
   workflow_dispatch:
 permissions:
   contents: read
