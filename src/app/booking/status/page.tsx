@@ -23,7 +23,8 @@ export default function BookingStatusPage(){
   setAlertBusy(true);setAlertState("");
   try{
    if(Notification.permission==="denied")throw new Error("Notifications are blocked for this site. Open phone Settings → Apps → Chrome → Notifications, allow notifications, then return and tap Enable turn alerts.");
-   const AudioCtor=window.AudioContext||(window as any).webkitAudioContext;if(AudioCtor){audioRef.current??=new AudioCtor();await audioRef.current.resume();}\n   const permission=Notification.permission==="granted"?"granted":await Notification.requestPermission();
+   const AudioCtor=window.AudioContext||(window as any).webkitAudioContext;if(AudioCtor){audioRef.current??=new AudioCtor();await audioRef.current.resume();}
+   const permission=Notification.permission==="granted"?"granted":await Notification.requestPermission();
    if(permission!=="granted")throw new Error("Allow notifications in your browser settings to receive your turn alert.");
    const registration=await navigator.serviceWorker.register("/service-worker.js",{scope:"/"});
    await navigator.serviceWorker.ready;
