@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "@/lib/supabase-config";
 
-const publicPaths = ["/login", "/admin/login", "/unauthorized", "/book", "/booking/status", "/doctor"];
+const publicPaths = ["/login", "/ghost/login", "/admin/login", "/unauthorized", "/book", "/booking/status", "/doctor"];
 
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
@@ -12,7 +12,7 @@ export async function middleware(request: NextRequest) {
 
   if (!url || !key) {
     if (isPublicPath) return NextResponse.next();
-    return NextResponse.redirect(new URL("/admin/login?config=required", request.url));
+    return NextResponse.redirect(new URL("/ghost/login?config=required", request.url));
   }
 
   let response = NextResponse.next({ request });
@@ -28,18 +28,18 @@ export async function middleware(request: NextRequest) {
   });
 
   if (isPublicPath) {
-    if (pathname === "/login" || pathname === "/admin/login") {
+    if (pathname === "/login" || pathname === "/ghost/login" || pathname === "/admin/login") {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
         const { data: isAdmin } = await supabase.rpc("is_vistraro_super_admin");
-        if (isAdmin === true) return NextResponse.redirect(new URL("/admin", request.url));
+        if (isAdmin === true) return NextResponse.redirect(new URL("/ghost", request.url));
       }
     }
     return response;
   }
 
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.redirect(new URL("/admin/login", request.url));
+  if (!user) return NextResponse.redirect(new URL("/ghost/login", request.url));
 
   const { data: isAdmin, error } = await supabase.rpc("is_vistraro_super_admin");
   if (error || isAdmin !== true) return NextResponse.redirect(new URL("/unauthorized", request.url));
