@@ -612,7 +612,7 @@ private fun safeDoctorError(error:Throwable):String {
  val bookingQueue=remember{mutableStateListOf<String>()}
  var bookingBanner by remember{mutableStateOf("")}
  LaunchedEffect(appointments){val currentIds=appointments.map{it.stringValue("id")}.filter{it.isNotBlank()}.toSet();val fresh=appointments.filter{it.stringValue("id").isNotBlank()&&it.stringValue("id") !in seenBookingIds};seenBookingIds=currentIds;if(page=="Home")fresh.forEach{bookingQueue.add(nameOf(it))}}
- LaunchedEffect(page){if(page=="Home"){while(page=="Home"&&bookingQueue.isNotEmpty()){bookingBanner=bookingQueue.removeAt(0);delay(10_000);bookingBanner=""}}else{bookingBanner=""}}
+ LaunchedEffect(page){if(page=="Home"){while(page=="Home"){if(bookingQueue.isNotEmpty()){bookingBanner=bookingQueue.removeAt(0);delay(10_000);bookingBanner=""}else delay(150)}}else{bookingBanner=""}}
  val ctx=LocalContext.current
  val clinic=clinics.firstOrNull{it.id==clinicId}
  var qrTemplate by remember{mutableIntStateOf(1)}
