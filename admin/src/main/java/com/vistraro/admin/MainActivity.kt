@@ -52,14 +52,14 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
-private val BG=Color(0xFFF0F5FF)
+private val BG=Color(0xFFF4F6F9)
 private val PANEL=Color(0xFFFFFFFF)
-private val INK=Color(0xFF10264A)
-private val MUTED=Color(0xFF647A98)
-private val TEAL=Color(0xFF0866E8)
-private val NAVY=Color(0xFF092B67)
-private val GRID=Color(0xFFD7E5FA)
-private val ALERT=Color(0xFFFFB454)
+private val INK=Color(0xFF182B42)
+private val MUTED=Color(0xFF5B6B7C)
+private val TEAL=Color(0xFF1764B8)
+private val NAVY=Color(0xFF18324F)
+private val GRID=Color(0xFFDCE3EA)
+private val ALERT=Color(0xFFE09A36)
 
 class MainActivity:ComponentActivity(){
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);if(Build.VERSION.SDK_INT>=33&&ContextCompat.checkSelfPermission(this,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS),4102)};setContent{AdminApp(this)}}
@@ -237,26 +237,26 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
  MaterialTheme(colorScheme=lightColorScheme(primary=TEAL,secondary=NAVY,background=BG,surface=PANEL,onSurface=INK)){
   Surface(Modifier.fillMaxSize(),color=BG){
    if(!logged){
-    Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center){
-     Text("VISTRARO // ROOT ACCESS",fontSize=27.sp,fontWeight=FontWeight.Black,color=TEAL)
-     Text("SECURE CONTROL NODE  ·  AUTHENTICATED ACCESS",fontSize=10.sp,letterSpacing=1.4.sp,color=MUTED)
+    Column(Modifier.fillMaxSize().background(BG).padding(24.dp),verticalArrangement=Arrangement.Center){
+     Text("Vistraro",fontSize=29.sp,fontWeight=FontWeight.Bold,color=INK)
+     Text("Super Admin",fontSize=13.sp,letterSpacing=.2.sp,color=MUTED)
      Spacer(Modifier.height(24.dp))
      Card(colors=CardDefaults.cardColors(containerColor=PANEL),shape=RoundedCornerShape(18.dp)){
       Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-       Text("IDENTITY VERIFICATION",fontSize=18.sp,fontWeight=FontWeight.Bold,color=TEAL)
+       Text("Sign in to your workspace",fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=INK)
        OutlinedTextField(email,{email=it},label={Text("Admin email")},singleLine=true,modifier=Modifier.fillMaxWidth(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email))
        OutlinedTextField(password,{password=it},label={Text("Password")},singleLine=true,modifier=Modifier.fillMaxWidth(),visualTransformation=PasswordVisualTransformation())
        Button(onClick={run{api.login(email,password);logged=true}},enabled=!busy&&email.contains("@")&&password.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text(if(busy)"SIGNING IN…" else "SIGN IN")}
       }
      }
      if(error.isNotBlank())Text(error,color=Color.Red,modifier=Modifier.padding(top=12.dp))
-     Text("RESTRICTED NETWORK // AUTHORIZED SUPER ADMIN ONLY",color=MUTED,fontSize=10.sp,modifier=Modifier.padding(top=14.dp))
+     Text("Authorized administrator access only",color=MUTED,fontSize=11.sp,modifier=Modifier.padding(top=14.dp))
     }
    }else{
     Column(Modifier.fillMaxSize()){
-     Row(Modifier.fillMaxWidth().background(NAVY).padding(horizontal=16.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
-      Column{Text("VISTRARO",color=TEAL,fontWeight=FontWeight.Black,fontSize=21.sp,letterSpacing=2.sp);Text("ROOT CONSOLE  /  ${tab.uppercase()}",color=MUTED,fontSize=9.sp,letterSpacing=1.2.sp)}
-      Row(verticalAlignment=Alignment.CenterVertically){Text("● LIVE",color=TEAL,fontSize=10.sp,fontWeight=FontWeight.Bold)}
+     Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=18.dp,vertical=15.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+      Column{Text("Vistraro",color=INK,fontWeight=FontWeight.Bold,fontSize=21.sp);Text("Administration  ·  ${tab}",color=MUTED,fontSize=11.sp)}
+      Row(verticalAlignment=Alignment.CenterVertically){Text("● Connected",color=TEAL,fontSize=11.sp,fontWeight=FontWeight.SemiBold)}
      }
      Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=9.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
       Text("SYSTEM STATUS  /  ENCRYPTED SESSION",color=MUTED,fontSize=9.sp,letterSpacing=1.sp)
@@ -335,7 +335,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
        Text("Current saved fee: ₹"+(fee/100.0),color=TEAL,fontWeight=FontWeight.Bold)
       }
      }
-     NavigationBar(containerColor=NAVY,contentColor=TEAL){listOf("Overview","Doctors","Appointments","Payments","More").forEach{item->NavigationBarItem(selected=tab==item,onClick={tab=item;selected=null},icon={Text(when(item){"Overview"->"⌂";"Doctors"->"⌘";"Appointments"->"▦";"Payments"->"₹";else->"⋯"},fontSize=19.sp)},label={Text(item,fontSize=10.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=TEAL,selectedTextColor=TEAL,indicatorColor=GRID,unselectedIconColor=MUTED,unselectedTextColor=MUTED))}}
+     NavigationBar(containerColor=Color.White,contentColor=TEAL){listOf("Overview","Doctors","Appointments","Payments","More").forEach{item->NavigationBarItem(selected=tab==item,onClick={tab=item;selected=null},icon={Text(when(item){"Overview"->"⌂";"Doctors"->"♙";"Appointments"->"▦";"Payments"->"₹";else->"⋯"},fontSize=19.sp)},label={Text(item,fontSize=10.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=TEAL,selectedTextColor=TEAL,indicatorColor=GRID,unselectedIconColor=MUTED,unselectedTextColor=MUTED))}}
     }
     if(selected!=null)DoctorReviewDialog(selected!!,busy,{selected=null},{url->try{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}catch(_:Throwable){}},{id,status->run{api.setDoctorStatus(id,status);doctors=api.doctors();selected=null;note="Doctor status updated."}},{doctorId,mode,value->run{api.setDoctorPlatformFee(doctorId,mode,value);selected=api.detail(doctorId);note="Doctor platform fee updated for new bookings."}})
    }
