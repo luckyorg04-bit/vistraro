@@ -258,3 +258,29 @@ th{background:#f4f7fa;color:#42566b;font-weight:600}
 td,th{border-bottom:1px solid #e6ebf0;padding:12px 14px}
 tr:hover td{background:#f8fafc}
 @media(max-width:760px){.sidebar{width:min(84vw,280px)}.main,.main-content,.content{min-width:0;padding-left:14px;padding-right:14px}.topbar{gap:10px;flex-wrap:wrap}.table-wrap{overflow-x:auto}table{min-width:640px}}
+
+/* Admin dashboard component-level layout */
+.shell{display:flex;min-height:100vh;overflow-x:hidden}
+.workspace{min-width:0;flex:1;display:flex;flex-direction:column}
+.content{width:100%;max-width:1600px;margin:0 auto;padding:24px 28px 36px;min-width:0}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 24px;background:#fff;border-bottom:1px solid #dce3ea}
+.topright{display:flex;align-items:center;gap:12px}
+.search input,.searchbox input{min-width:0;background:#f8fafc;border:1px solid #dce3ea}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:16px 0 22px}
+.stat{min-width:0;padding:17px 18px;border:1px solid #dce3ea;border-radius:14px;background:#fff;box-shadow:0 2px 8px rgba(24,43,66,.04)}
+.stathead,.muted,.hint{color:#5b6b7c}
+.stat strong,.stat .value{color:#18324f}
+.dashgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:16px}
+.panel{min-width:0;padding:18px;border:1px solid #dce3ea;border-radius:14px;background:#fff;box-shadow:0 2px 8px rgba(24,43,66,.04)}
+.panelhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.tablepanel{min-width:0}
+.table-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.table-wrap{max-width:100%;overflow:auto;border:1px solid #e2e8f0;border-radius:12px}
+.table-wrap table{width:100%;min-width:720px}
+.navlink{border-radius:10px;transition:background .15s ease,color .15s ease}
+.navlink:hover{background:rgba(255,255,255,.08)}
+.navlink.active{background:#28547d;color:#fff}
+.notice{border-radius:11px}
+.review-modal{max-height:min(88vh,820px);overflow:auto}
+@media(max-width:1050px){.content{padding:18px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.dashgrid{grid-template-columns:1fr}}
+@media(max-width:680px){.content{padding:14px}.stats{gap:9px}.stat{padding:13px}.topbar{padding:10px 14px}.search{max-width:100%}.table-tools{align-items:stretch}.table-tools>*{max-width:100%}}
