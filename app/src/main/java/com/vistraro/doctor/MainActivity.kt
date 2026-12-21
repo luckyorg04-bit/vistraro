@@ -24,6 +24,12 @@ import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.tween
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -602,6 +608,11 @@ private fun safeDoctorError(error:Throwable):String {
 @Composable private fun Dashboard(p:Profile,clinics:List<Clinic>,appointments:List<JsonObject>,clinicId:String,current:Int,last:Int,accepting:Boolean,platformFee:Double,settlement:SettlementPreference,walletSummary:JsonObject,settlementHistory:JsonArray,doctorNotifications:JsonArray,busy:Boolean,error:String,note:String,
  onClinic:(String)->Unit,onNext:()->Unit,onToggle:()->Unit,onRefresh:()->Unit,onAppointment:(String,String)->Unit,onSaveClinic:(String,String,String,String,String,String,String,String,Boolean,String,String)->Unit,onLogout:()->Unit,onSaveProfile:(Map<String,String>,Uri?)->Unit,onSaveSettlement:(String,String,String,String,String,String,String)->Unit,onRequestSettlement:()->Unit,verificationPending:Boolean=false){
  var page by remember{mutableStateOf("Home")}
+ var seenBookingIds by remember{mutableStateOf(appointments.map{it.stringValue("id")}.filter{it.isNotBlank()}.toSet())}
+ val bookingQueue=remember{mutableStateListOf<String>()}
+ var bookingBanner by remember{mutableStateOf("")}
+ LaunchedEffect(appointments){val currentIds=appointments.map{it.stringValue("id")}.filter{it.isNotBlank()}.toSet();val fresh=appointments.filter{it.stringValue("id").isNotBlank()&&it.stringValue("id") !in seenBookingIds};seenBookingIds=currentIds;if(page=="Home")fresh.forEach{bookingQueue.add(nameOf(it))}}
+ LaunchedEffect(page){if(page=="Home"){while(page=="Home"&&bookingQueue.isNotEmpty()){bookingBanner=bookingQueue.removeAt(0);delay(10_000);bookingBanner=""}}else{bookingBanner=""}}
  val ctx=LocalContext.current
  val clinic=clinics.firstOrNull{it.id==clinicId}
  var qrTemplate by remember{mutableIntStateOf(1)}
@@ -667,6 +678,7 @@ private fun safeDoctorError(error:Throwable):String {
    when(page){
     "Home"->{
      Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color(0xFF092B67)),shape=RoundedCornerShape(20.dp)){Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){Text("GOOD DAY, DR. "+p.name.substringBefore(" ").uppercase(),color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold);Text("Your clinic at a glance",color=Color(0xFFB9D5FF),fontSize=13.sp);Text(SimpleDateFormat("EEEE, dd MMMM yyyy",Locale.ENGLISH).format(Date()),color=Color(0xFF75D9FF),fontSize=10.sp)}}
+     AnimatedVisibility(visible=bookingBanner.isNotBlank(),enter=fadeIn(tween(250))+slideInVertically(tween(250)){it/3},exit=fadeOut(tween(250))+slideOutVertically(tween(250)){it/3}){Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color(0xFFE8F7F0)),shape=RoundedCornerShape(14.dp)){Row(Modifier.padding(13.dp),verticalAlignment=Alignment.CenterVertically){Text("●",color=Color(0xFF16845B));Spacer(Modifier.width(9.dp));Column{Text("NEW BOOKING",color=Color(0xFF16845B),fontWeight=FontWeight.Bold,fontSize=10.sp);Text(bookingBanner,color=Color(0xFF174B3A),fontWeight=FontWeight.SemiBold,fontSize=13.sp)}}}}
      doctorNotifications.toList().take(3).forEach{row->val n=row.asJsonObject;Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=if(n.stringValue("category")=="settlement_success")Color(0xFFEAF8F2) else PANEL),shape=RoundedCornerShape(12.dp)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(n.stringValue("title"),color=MINT,fontWeight=FontWeight.Bold,fontSize=12.sp);Text(n.stringValue("body"),color=WHITE,fontSize=11.sp);Text(n.stringValue("created_at").replace("T"," ").take(16),color=MUTED,fontSize=9.sp)}}}
      Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color(0xFF0D5965)),shape=RoundedCornerShape(20.dp)){Column(Modifier.padding(19.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){Text("LIVE TOKEN DESK",color=Color.White.copy(alpha=.8f),fontSize=10.sp,fontWeight=FontWeight.Bold);Text("#"+current,color=Color.White,fontSize=50.sp,fontWeight=FontWeight.Black);Text(if(nextPatient!=null)"Next: "+nameOf(nextPatient) else "No patient waiting",color=Color.White,fontSize=14.sp,fontWeight=FontWeight.SemiBold);Button(onClick={page="Queue"},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color.White,contentColor=Color(0xFF0D5965))){Text("OPEN QUEUE DESK")}}}
      Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){metric("Today",appointments.count{it.stringValue("service_date",it.stringValue("starts_at").take(10))==serviceToday}.toString(),Modifier.weight(1f));metric("Completed",completed.count{it.stringValue("service_date",it.stringValue("starts_at").take(10))==serviceToday}.toString(),Modifier.weight(1f));metric("Waiting",waiting.size.toString(),Modifier.weight(1f))}
