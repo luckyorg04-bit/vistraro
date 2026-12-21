@@ -760,8 +760,9 @@ private fun safeDoctorError(error:Throwable):String {
       val bookingUrl=BOOKING_BASE_URL.trimEnd('/')+"/book/"+c.qr
       val qr=remember(c.qr){qrBitmap(bookingUrl)}
       Column(verticalArrangement=Arrangement.spacedBy(13.dp)){
+       val templateColors=listOf(Color(0xFF1E6BFF),Color(0xFF10B981),Color(0xFF7C3AED),Color(0xFF0F766E))
        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(9.dp)){
-        (1..4).forEach{n->val colors=listOf(Color(0xFF1E6BFF),Color(0xFF10B981),Color(0xFF7C3AED),Color(0xFF0F766E));Card(Modifier.clickable{qrTemplate=n}.border(if(qrTemplate==n)3.dp else 1.dp,colors[n-1],RoundedCornerShape(15.dp)),colors=CardDefaults.cardColors(containerColor=colors[n-1].copy(alpha=.12f)),shape=RoundedCornerShape(15.dp)){Column(Modifier.padding(horizontal=13.dp,vertical=11.dp),horizontalAlignment=Alignment.CenterHorizontally){Text("TEMPLATE $n",color=colors[n-1],fontSize=10.sp,fontWeight=FontWeight.Bold);Text(if(qrTemplate==n)"SELECTED" else "Choose",color=BLUE,fontSize=9.sp)}}}
+        for(n in 1..4){val tc=templateColors[n-1];Card(Modifier.clickable{qrTemplate=n}.border(if(qrTemplate==n)3.dp else 1.dp,tc,RoundedCornerShape(15.dp)),colors=CardDefaults.cardColors(containerColor=tc.copy(alpha=.12f)),shape=RoundedCornerShape(15.dp)){Column(Modifier.padding(horizontal=13.dp,vertical=11.dp),horizontalAlignment=Alignment.CenterHorizontally){Text("TEMPLATE $n",color=tc,fontSize=10.sp,fontWeight=FontWeight.Bold);Text(if(qrTemplate==n)"SELECTED" else "Choose",color=BLUE,fontSize=9.sp)}}}
        }
        val bg=listOf(Color(0xFFF4F8FF),Color(0xFFECFDF5),Color(0xFF6D28D9),Color(0xFFF0FDFA))[qrTemplate-1]
        val fg=listOf(Color(0xFF0B2E6F),Color(0xFF064E3B),Color.White,Color(0xFF0F766E))[qrTemplate-1]
