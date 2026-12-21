@@ -253,7 +253,7 @@ private fun label(s:String)=s.replace("_"," ").replaceFirstChar{it.uppercase()}
      Text("Authorized administrator access only",color=MUTED,fontSize=11.sp,modifier=Modifier.padding(top=14.dp))
     }
    }else{
-    Column(Modifier.fillMaxSize()){
+    Column(Modifier.fillMaxSize().background(BG).statusBarsPadding().navigationBarsPadding()){
      Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=18.dp,vertical=15.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
       Column{Text("Vistraro",color=INK,fontWeight=FontWeight.Bold,fontSize=21.sp);Text("Administration  ·  ${tab}",color=MUTED,fontSize=11.sp)}
       Row(verticalAlignment=Alignment.CenterVertically){Text("● Connected",color=TEAL,fontSize=11.sp,fontWeight=FontWeight.SemiBold)}
