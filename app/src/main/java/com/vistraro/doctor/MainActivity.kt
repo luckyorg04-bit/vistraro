@@ -611,7 +611,7 @@ private fun safeDoctorError(error:Throwable):String {
  var seenBookingIds by remember{mutableStateOf(appointments.map{it.stringValue("id")}.filter{it.isNotBlank()}.toSet())}
  val bookingQueue=remember{mutableStateListOf<String>()}
  var bookingBanner by remember{mutableStateOf("")}
- LaunchedEffect(appointments){val currentIds=appointments.map{it.stringValue("id")}.filter{it.isNotBlank()}.toSet();val fresh=appointments.filter{it.stringValue("id").isNotBlank()&&it.stringValue("id") !in seenBookingIds};seenBookingIds=currentIds;if(page=="Home")fresh.forEach{bookingQueue.add(nameOf(it))}}
+ LaunchedEffect(appointments){val currentIds=appointments.map{it.stringValue("id")}.filter{it.isNotBlank()}.toSet();val fresh=appointments.filter{it.stringValue("id").isNotBlank()&&it.stringValue("id") !in seenBookingIds};seenBookingIds=currentIds;if(page=="Home")fresh.forEach{bookingQueue.add(it.stringValue("patient_name_snapshot").ifBlank{"Patient"})}}
  LaunchedEffect(page){if(page=="Home"){while(page=="Home"){if(bookingQueue.isNotEmpty()){bookingBanner=bookingQueue.removeAt(0);delay(10_000);bookingBanner=""}else delay(150)}}else{bookingBanner=""}}
  val ctx=LocalContext.current
  val clinic=clinics.firstOrNull{it.id==clinicId}
