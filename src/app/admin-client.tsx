@@ -34,7 +34,10 @@ export default function AdminClient() {
   const [appointmentDoctor,setAppointmentDoctor]=useState("");
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
-  const [mobile,setMobile]=useState(false);\n  const [darkTheme,setDarkTheme]=useState(false);\n  useEffect(()=>{setDarkTheme(localStorage.getItem("vistraro-admin-theme")==="dark");},[]);\n  useEffect(()=>{document.documentElement.dataset.adminTheme=darkTheme?"dark":"light";localStorage.setItem("vistraro-admin-theme",darkTheme?"dark":"light");},[darkTheme]);
+  const [mobile,setMobile]=useState(false);
+  const [darkTheme,setDarkTheme]=useState(false);
+  useEffect(()=>{setDarkTheme(localStorage.getItem("vistraro-admin-theme")==="dark");},[]);
+  useEffect(()=>{document.documentElement.dataset.adminTheme=darkTheme?"dark":"light";localStorage.setItem("vistraro-admin-theme",darkTheme?"dark":"light");},[darkTheme]);
   const [feeValue,setFeeValue]=useState("");
   const [savedFee,setSavedFee]=useState(0);
   const feeDraftRef=useRef({value:"",saved:0});
