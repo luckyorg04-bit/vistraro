@@ -138,7 +138,7 @@ private fun writeQrPdf(ctx:Context,uri:Uri,doctor:Profile,clinic:Clinic,bookingU
   paint.color=android.graphics.Color.rgb(18,52,90);paint.textSize=34f;canvas.drawText("Book Now",297.5f,155f,paint)
   paint.typeface=android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL);paint.textSize=21f;canvas.drawText("Dr. "+doctor.name,297.5f,220f,paint)
   paint.color=android.graphics.Color.rgb(82,101,121);paint.textSize=17f;canvas.drawText(clinic.name,297.5f,255f,paint)
-  val qr=qrBitmap(bookingUrl,760);val dest=android.graphics.Rect(102,315,493,706);canvas.drawBitmap(qr,null,dest,paint)
+  val qr=qrBitmap(bookingUrl,1800);val dest=android.graphics.Rect(102,315,493,706);canvas.drawBitmap(qr,null,dest,paint)
   paint.color=android.graphics.Color.rgb(23,100,184);paint.textSize=18f;paint.typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD);canvas.drawText("Scan to book",297.5f,755f,paint)
   document.finishPage(page)
   ctx.contentResolver.openOutputStream(uri)?.use{document.writeTo(it)}?:throw Exception("Could not open PDF destination.")
