@@ -9,7 +9,8 @@ function decodeKey(value:string){const pad="=".repeat((4-value.length%4)%4);cons
 export default function BookingStatusPage(){
  const [order,setOrder]=useState("");
  const [data,setData]=useState<Status|null>(null),[error,setError]=useState(""),[loading,setLoading]=useState(true);
- const [alertState,setAlertState]=useState(""),[alertBusy,setAlertBusy]=useState(false);\n const audioRef=useRef<AudioContext|null>(null);const audioTimerRef=useRef<number|null>(null);const ringTimerRef=useRef<number|null>(null);const vibrationTimerRef=useRef<number|null>(null);const [ringing,setRinging]=useState(false);
+ const [alertState,setAlertState]=useState(""),[alertBusy,setAlertBusy]=useState(false);
+ const audioRef=useRef<AudioContext|null>(null);const audioTimerRef=useRef<number|null>(null);const ringTimerRef=useRef<number|null>(null);const vibrationTimerRef=useRef<number|null>(null);const [ringing,setRinging]=useState(false);
  useEffect(()=>{setOrder(new URLSearchParams(window.location.search).get("order_id")||"")},[]);
  useEffect(()=>{const onMessage=(event:MessageEvent)=>{if(event.data?.type==="VISTRARO_TOKEN_CALLED"){startTurnAlarm(event.data.token_number)}};navigator.serviceWorker?.addEventListener("message",onMessage);return()=>navigator.serviceWorker?.removeEventListener("message",onMessage)},[]);
  function stopTurnAlarm(){if(audioTimerRef.current!==null){window.clearInterval(audioTimerRef.current);audioTimerRef.current=null}if(ringTimerRef.current!==null){window.clearTimeout(ringTimerRef.current);ringTimerRef.current=null}if(vibrationTimerRef.current!==null){window.clearInterval(vibrationTimerRef.current);vibrationTimerRef.current=null}try{navigator.vibrate?.(0)}catch{};setRinging(false);const ctx=audioRef.current;if(ctx){try{void ctx.suspend()}catch{}}}
