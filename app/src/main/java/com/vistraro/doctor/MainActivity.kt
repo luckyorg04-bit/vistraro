@@ -622,7 +622,7 @@ private fun safeDoctorError(error:Throwable):String {
  LaunchedEffect(page){if(page=="Home"){while(page=="Home"){if(bookingQueue.isNotEmpty()){bookingBanner=bookingQueue.removeAt(0);delay(10_000);bookingBanner=""}else delay(150)}}else{bookingBanner=""}}
  val ctx=LocalContext.current
  val clinic=clinics.firstOrNull{it.id==clinicId}
- var qrTemplate by remember{mutableIntStateOf(1)}
+ val qrTemplate=1
  var faqSearch by remember{mutableStateOf("")}
  val pdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri->if(uri!=null&&clinic!=null){try{writeQrPdf(ctx,uri,p,clinic,BOOKING_BASE_URL.trimEnd('/')+"/book/"+clinic.qr,qrTemplate)}catch(t:Throwable){android.widget.Toast.makeText(ctx,t.message?: "PDF export failed",android.widget.Toast.LENGTH_LONG).show()}}}
  var payoutMethod by remember(p.id,settlement.method){mutableStateOf(settlement.method)}
@@ -757,7 +757,7 @@ private fun safeDoctorError(error:Throwable):String {
     "Clinic & QR"->{
      val c=clinic
      if(c==null){heading("Book Now","Clinic profile is not available.")}else{
-      val bookingUrl=BOOKING_BASE_URL.trimEnd("/")+"/book/"+c.qr
+      val bookingUrl=BOOKING_BASE_URL.trimEnd('/')+"/book/"+c.qr
       val qr=remember(c.qr){qrBitmap(bookingUrl,640)}
       Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(18.dp)){
        Text("Book Now",color=BLUE,fontSize=22.sp,fontWeight=FontWeight.SemiBold)
