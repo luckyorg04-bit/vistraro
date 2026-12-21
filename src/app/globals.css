@@ -210,3 +210,29 @@ body{background:#f0f5ff;color:#10264a}
 .site-band,.site-final{background:#eaf2ff}
 .site-doctors .doctor-panel{background:linear-gradient(145deg,#092b67,#0866e8);color:#fff}
 .panel-head b,.panel-foot b{color:#75d9ff}
+
+
+/* Accessible admin theme overrides */
+html[data-admin-theme="light"] .shell{background:#f4f7fb;color:#172b3a}
+html[data-admin-theme="light"] .sidebar{background:#fff;color:#172b3a;border-right:1px solid #dce5ef}
+html[data-admin-theme="light"] .topbar,html[data-admin-theme="light"] .panel,html[data-admin-theme="light"] .stat{background:#fff;color:#172b3a;border-color:#dce5ef}
+html[data-admin-theme="light"] .navlink{color:#52677d}
+html[data-admin-theme="light"] .navlink.selected{background:#e8f2ff;color:#075fc5}
+html[data-admin-theme="light"] .content{color:#172b3a}
+html[data-admin-theme="light"] .heading p,html[data-admin-theme="light"] .hint,html[data-admin-theme="light"] .muted{color:#64748b}
+html[data-admin-theme="light"] .search,html[data-admin-theme="light"] .search input{background:#f8fafc;color:#172b3a;border-color:#dce5ef}
+html[data-admin-theme="light"] .review-field{background:#f8fafc;color:#172b3a;border-color:#dce5ef!important}
+html[data-admin-theme="light"] .review-field input,html[data-admin-theme="light"] .review-field select{background:#fff!important;color:#172b3a!important;border-color:#cbd5e1!important}
+html[data-admin-theme="dark"] .shell{background:#0b1220;color:#e5edf7}
+html[data-admin-theme="dark"] .sidebar{background:#101b2c;color:#e5edf7;border-right:1px solid #26364d}
+html[data-admin-theme="dark"] .topbar,html[data-admin-theme="dark"] .panel,html[data-admin-theme="dark"] .stat{background:#142238;color:#e5edf7;border-color:#26364d}
+html[data-admin-theme="dark"] .navlink{color:#b6c5d8}
+html[data-admin-theme="dark"] .navlink.selected{background:#1d3555;color:#7cc4ff}
+html[data-admin-theme="dark"] .content{color:#e5edf7}
+html[data-admin-theme="dark"] .heading p,html[data-admin-theme="dark"] .hint,html[data-admin-theme="dark"] .muted{color:#9aacc3}
+html[data-admin-theme="dark"] .search,html[data-admin-theme="dark"] .search input{background:#0f1b2d;color:#e5edf7;border-color:#30435d}
+html[data-admin-theme="dark"] .review-field{background:#0f1b2d;color:#e5edf7;border-color:#30435d!important}
+html[data-admin-theme="dark"] .review-field input,html[data-admin-theme="dark"] .review-field select{background:#0b1524!important;color:#e5edf7!important;border-color:#30435d!important}
+html[data-admin-theme="light"] .table-wrap th{background:#edf3f9;color:#52677d}
+html[data-admin-theme="dark"] .table-wrap th{background:#1a2c44;color:#b6c5d8}
+html[data-admin-theme="dark"] .table-wrap td{color:#e5edf7;border-color:#26364d}
