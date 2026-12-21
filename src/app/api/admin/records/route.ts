@@ -3,6 +3,7 @@ import { getAdminContext } from "@/lib/admin-server";
 
 const tables = {
   doctors: "id,full_name,email,phone,specialty,registration_number,status,created_at",
+  patients: "id,full_name,email,phone,city,date_of_birth,status,created_at",
   appointments: "id,booking_code,patient_id,doctor_id,clinic_id,starts_at,service_date,token_number,status,booking_fee_paise,created_at,doctors(full_name)",
   payments: "id,appointment_id,doctor_id,purpose,amount_paise,currency,status,provider_order_id,provider_payment_id,created_at",
   "doctor-settlements": "id,doctor_id,amount_paise,status,payout_details_snapshot,payment_reference,admin_note,receipt_path,requested_at,processed_at,doctors(full_name,phone,email)",
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
 
   if (query) {
     const searchable: Partial<Record<keyof typeof tables, string>> = {
-      doctors: "full_name", appointments: "booking_code", payments: "purpose", "doctor-settlements": "status", notifications: "title", activity: "action"
+      doctors: "full_name", patients: "full_name", appointments: "booking_code", payments: "purpose", "doctor-settlements": "status", notifications: "title", activity: "action"
     };
     const column = searchable[type];
     if (column) builder = builder.ilike(column, `%${query.replace(/[%_,]/g, " ")}%`);
